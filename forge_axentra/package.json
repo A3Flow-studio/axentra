@@ -1,0 +1,10 @@
+{
+  "name": "axentra-forge-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "lint": "forge lint",
+    "deploy": "forge deploy",
+    "build:ui": "npm --prefix static/admin-ui run build"
+  }
+}

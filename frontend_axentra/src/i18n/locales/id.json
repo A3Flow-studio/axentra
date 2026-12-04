@@ -1,0 +1,12 @@
+{
+  "portal": {
+    "signInTitle": "Masuk ke portal pengetahuan Anda",
+    "emailLabel": "Email kantor",
+    "emailPlaceholder": "nama@perusahaan.com…",
+    "sendMagicLink": "Kirim link masuk",
+    "neutralSentMessage": "Jika email terdaftar, link masuk sudah dikirim.",
+    "searchPlaceholder": "Cari artikel…",
+    "askAssistant": "Tanya asisten",
+    "createRequest": "Buat permintaan"
+  }
+}

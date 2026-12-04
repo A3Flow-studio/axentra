@@ -1,0 +1,12 @@
+{
+  "portal": {
+    "signInTitle": "Sign in to your knowledge portal",
+    "emailLabel": "Work email",
+    "emailPlaceholder": "name@company.com…",
+    "sendMagicLink": "Send magic link",
+    "neutralSentMessage": "If your email is registered, a sign-in link has been sent.",
+    "searchPlaceholder": "Search articles…",
+    "askAssistant": "Ask assistant",
+    "createRequest": "Create request"
+  }
+}
