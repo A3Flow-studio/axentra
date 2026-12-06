@@ -1,25 +1,143 @@
+import crypto from 'node:crypto';
+
+export const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+export const LOGIN_RATE_LIMIT_MAX = 5;
+export const NEUTRAL_RATE_LIMIT_MESSAGE =
+  'Too many sign-in requests. Please wait a few minutes and try again.';
+
+const defaultLogger = {
+  warn(meta, msg) {
+    console.warn(JSON.stringify({ level: 'warn', msg, ...meta }));
+  },
+};
+
+function hashForLog(value) {
+  return crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 12);
+}
+
+function normalizeEmail(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().toLowerCase();
+}
+
+function extractClientIp(req) {
+  if (req.ip) return String(req.ip);
+  const forwarded = req.headers?.['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function pruneExpired(store, currentTime) {
+  if (store.size < 1000) return;
+  for (const [key, entry] of store.entries()) {
+    if (currentTime >= entry.resetAt) {
+      store.delete(key);
+    }
+  }
+}
+
+function recordHit(store, key, windowMs, currentTime) {
+  pruneExpired(store, currentTime);
+  let entry = store.get(key);
+  if (!entry || currentTime >= entry.resetAt) {
+    entry = { count: 0, resetAt: currentTime + windowMs };
+  }
+  entry.count += 1;
+  store.set(key, entry);
+  return entry;
+}
+
 /**
- * Rate limiting middleware for login attempts per IP/email (Task I03)
- * and daily/hourly AI usage guards (Task A04).
+ * Generic sliding/fixed-window rate limiter middleware.
  */
-export function rateLimit({ windowMs = 60_000, max = 20 } = {}) {
+export function rateLimit({
+  windowMs = 60_000,
+  max = 20,
+  keyGenerator = (req) => extractClientIp(req),
+  message = 'Too many requests, please try again later.',
+  now = () => Date.now(),
+  log = defaultLogger,
+} = {}) {
   const hits = new Map();
 
   return (req, res, next) => {
-    const key = req.ip || 'unknown';
-    const now = Date.now();
-    const record = hits.get(key) || { count: 0, resetAt: now + windowMs };
+    const currentTime = now();
+    const key = keyGenerator(req);
+    const entry = recordHit(hits, key, windowMs, currentTime);
+    const remaining = Math.max(0, max - entry.count);
+    const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - currentTime) / 1000));
 
-    if (now > record.resetAt) {
-      record.count = 0;
-      record.resetAt = now + windowMs;
+    res.setHeader('RateLimit-Limit', String(max));
+    res.setHeader('RateLimit-Remaining', String(remaining));
+    res.setHeader('RateLimit-Reset', String(retryAfterSec));
+
+    if (entry.count > max) {
+      res.setHeader('Retry-After', String(retryAfterSec));
+      log.warn({ key: hashForLog(key), count: entry.count, max, retryAfterSec }, 'Rate limit exceeded');
+      return res.status(429).json({ error: message });
     }
 
-    record.count += 1;
-    hits.set(key, record);
+    return next();
+  };
+}
 
-    if (record.count > max) {
-      return res.status(429).json({ error: 'Too many requests, please try again later.' });
+/**
+ * Task I03: Login magic-link rate limiter.
+ * Enforces max 5 requests per 15 minutes per client IP AND per normalized email.
+ * Always returns an identical neutral 429 response without leaking whether an email exists.
+ */
+export function createLoginRateLimiter({
+  windowMs = LOGIN_RATE_LIMIT_WINDOW_MS,
+  max = LOGIN_RATE_LIMIT_MAX,
+  now = () => Date.now(),
+  log = defaultLogger,
+} = {}) {
+  const ipHits = new Map();
+  const emailHits = new Map();
+
+  return (req, res, next) => {
+    const currentTime = now();
+    const ip = extractClientIp(req);
+    const email = normalizeEmail(req.body?.email);
+    const slug = req.params?.slug || 'unknown';
+
+    const ipEntry = recordHit(ipHits, ip, windowMs, currentTime);
+    const emailEntry = email ? recordHit(emailHits, email, windowMs, currentTime) : null;
+
+    const ipExceeded = ipEntry.count > max;
+    const emailExceeded = Boolean(emailEntry && emailEntry.count > max);
+
+    const effectiveRemaining = Math.max(
+      0,
+      Math.min(max - ipEntry.count, emailEntry ? max - emailEntry.count : max)
+    );
+    const effectiveResetAt = Math.max(ipEntry.resetAt, emailEntry ? emailEntry.resetAt : 0);
+    const retryAfterSec = Math.max(1, Math.ceil((effectiveResetAt - currentTime) / 1000));
+
+    res.setHeader('RateLimit-Limit', String(max));
+    res.setHeader('RateLimit-Remaining', String(effectiveRemaining));
+    res.setHeader('RateLimit-Reset', String(retryAfterSec));
+
+    if (ipExceeded || emailExceeded) {
+      res.setHeader('Retry-After', String(retryAfterSec));
+      log.warn(
+        {
+          event: 'login_rate_limit_exceeded',
+          slug,
+          ip,
+          emailHash: email ? hashForLog(email) : null,
+          ipExceeded,
+          emailExceeded,
+          ipCount: ipEntry.count,
+          emailCount: emailEntry ? emailEntry.count : 0,
+          max,
+          retryAfterSec,
+        },
+        'Login magic-link rate limit exceeded'
+      );
+      return res.status(429).json({ error: NEUTRAL_RATE_LIMIT_MESSAGE });
     }
 
     return next();
