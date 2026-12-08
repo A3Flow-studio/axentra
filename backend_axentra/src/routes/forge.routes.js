@@ -2,11 +2,13 @@ import { Router } from 'express';
 import { verifyFit } from '../middleware/verifyFit.js';
 import {
   AtlassianApiError,
+  createJsmRequest,
   fetchConfluencePageLabels,
   fetchConfluencePages,
   fetchConfluenceSpaces,
   fetchJsmOrgUsers,
   fetchJsmOrganizations,
+  fetchJsmRequestTypes,
   fetchJsmServiceDesks,
 } from '../clients/atlassian.client.js';
 import { htmlToPlainText } from '../services/htmlToText.service.js';
@@ -176,6 +178,82 @@ async function handleJsmSpike(req, res, next) {
 
 forgeRouter.get('/spike/jsm', handleJsmSpike);
 forgeRouter.post('/spike/jsm', handleJsmSpike);
+
+async function handleJsmRequestSpike(req, res, next) {
+  const systemToken = req.headers['x-forge-oauth-system'];
+  if (typeof systemToken !== 'string' || !systemToken.trim()) {
+    return res.status(401).json({ error: 'Missing x-forge-oauth-system header' });
+  }
+
+  const { cloudId, apiBaseUrl } = req.forgeContext;
+  const requestedDeskId = req.body?.serviceDeskId || null;
+  const requestedTypeId = req.body?.requestTypeId || null;
+  const summary = req.body?.summary || 'Axentra S5 Spike Request';
+  const description = req.body?.description || 'Spike verification for JSM request creation.';
+  const raiseOnBehalfOf = req.body?.raiseOnBehalfOf || null;
+  const reporterEmail = req.body?.reporterEmail || null;
+  const reporterName = req.body?.reporterName || null;
+
+  try {
+    let serviceDeskId = requestedDeskId ? String(requestedDeskId) : null;
+    if (!serviceDeskId) {
+      const desks = await fetchJsmServiceDesks({ apiBaseUrl, cloudId, systemToken });
+      const supportDesk =
+        desks.find((d) => d.projectName.toLowerCase() === 'support') || desks[0] || null;
+      serviceDeskId = supportDesk?.id ?? null;
+    }
+
+    if (!serviceDeskId) {
+      return res.status(404).json({ error: 'No JSM service desk found for this site' });
+    }
+
+    let requestTypeId = requestedTypeId ? String(requestedTypeId) : null;
+    if (!requestTypeId) {
+      const types = await fetchJsmRequestTypes({
+        apiBaseUrl,
+        cloudId,
+        systemToken,
+        serviceDeskId,
+      });
+      requestTypeId = types[0]?.id ?? null;
+    }
+
+    if (!requestTypeId) {
+      return res.status(404).json({ error: 'No JSM request type found for service desk' });
+    }
+
+    const request = await createJsmRequest({
+      apiBaseUrl,
+      cloudId,
+      systemToken,
+      serviceDeskId,
+      requestTypeId,
+      summary,
+      description,
+      raiseOnBehalfOf,
+      reporterName,
+      reporterEmail,
+    });
+
+    logger.info(
+      {
+        cloudId,
+        serviceDeskId,
+        requestTypeId,
+        issueKey: request.issueKey,
+        usedFallback: request.usedFallback,
+        fallbackReason: request.fallbackReason,
+      },
+      'JSM request spike (S5) completed'
+    );
+
+    return res.status(201).json({ ok: true, cloudId, request });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+forgeRouter.post('/spike/jsm-request', handleJsmRequestSpike);
 
 forgeRouter.post('/sync', async (req, res, next) => {
   const triggerSource =

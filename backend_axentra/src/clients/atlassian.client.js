@@ -56,21 +56,33 @@ export function resolveNextPageUrl(baseUrl, nextLink) {
   return `${cleanBase}${normalizedNext}`;
 }
 
-async function atlassianFetchJson({ url, systemToken, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+async function atlassianFetchJson({
+  url,
+  systemToken,
+  method = 'GET',
+  body = undefined,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+}) {
   if (!systemToken) {
     throw new AtlassianApiError('Missing Forge system token', { status: 401 });
   }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const headers = {
+    Authorization: `Bearer ${systemToken}`,
+    Accept: 'application/json',
+  };
+
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
 
   try {
     const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${systemToken}`,
-        Accept: 'application/json',
-      },
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
 
@@ -286,4 +298,144 @@ export async function fetchJsmOrgUsers({
     displayName: user.displayName ?? '',
     active: user.active !== false,
   }));
+}
+
+/**
+ * Lists JSM request types for a service desk (Task S5, Admin Wizard).
+ */
+export async function fetchJsmRequestTypes({
+  apiBaseUrl,
+  cloudId,
+  systemToken,
+  serviceDeskId,
+  limit = 50,
+}) {
+  if (!serviceDeskId) {
+    throw new AtlassianApiError('JSM serviceDeskId is required', { status: 400 });
+  }
+
+  const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
+  const values = await fetchJsmPagedResults({
+    baseUrl,
+    buildPath: (start, pageLimit) =>
+      `/rest/servicedeskapi/servicedesk/${encodeURIComponent(serviceDeskId)}/requesttype?start=${start}&limit=${pageLimit}`,
+    systemToken,
+    limit,
+  });
+
+  return values.map((rt) => ({
+    id: String(rt.id),
+    name: rt.name ?? '',
+    description: rt.description ?? '',
+    helpText: rt.helpText ?? '',
+  }));
+}
+
+function buildFallbackReporterHeader({ reporterName, reporterEmail }) {
+  const parts = [reporterName, reporterEmail].map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean);
+  if (parts.length === 0) return '';
+  if (reporterName && reporterEmail) {
+    return `Reported on behalf of: ${reporterName.trim()} (${reporterEmail.trim()})`;
+  }
+  return `Reported on behalf of: ${parts[0]}`;
+}
+
+function formatCreatedJsmRequest(created, { usedFallback = false, fallbackReason = null } = {}) {
+  return {
+    issueId: created.issueId ? String(created.issueId) : null,
+    issueKey: created.issueKey ?? null,
+    serviceDeskId: created.serviceDeskId ? String(created.serviceDeskId) : null,
+    requestTypeId: created.requestTypeId ? String(created.requestTypeId) : null,
+    status: created.currentStatus?.status ?? 'Open',
+    reporterAccountId: created.reporter?.accountId ?? null,
+    usedFallback,
+    fallbackReason,
+  };
+}
+
+/**
+ * Creates a JSM customer request, optionally on behalf of a customer (`raiseOnBehalfOf`).
+ * Falls back to app-reported ticket with customer details in description if `raiseOnBehalfOf`
+ * is rejected (400/403) for portal-only customers or permission limits (Tasks S5, A05).
+ */
+export async function createJsmRequest({
+  apiBaseUrl,
+  cloudId,
+  systemToken,
+  serviceDeskId,
+  requestTypeId,
+  summary,
+  description = '',
+  raiseOnBehalfOf = null,
+  reporterName = null,
+  reporterEmail = null,
+}) {
+  if (!serviceDeskId || !requestTypeId || !summary?.trim()) {
+    throw new AtlassianApiError('serviceDeskId, requestTypeId, and summary are required', {
+      status: 400,
+    });
+  }
+
+  const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
+  const url = `${baseUrl}/rest/servicedeskapi/request`;
+  const cleanSummary = summary.trim();
+  const cleanDescription = typeof description === 'string' ? description.trim() : '';
+  const reporterHeader = buildFallbackReporterHeader({ reporterName, reporterEmail });
+
+  const buildPayload = ({ includeOnBehalfOf }) => {
+    const finalDescription =
+      !includeOnBehalfOf && reporterHeader
+        ? [reporterHeader, cleanDescription].filter(Boolean).join('\n\n')
+        : cleanDescription;
+
+    const payload = {
+      serviceDeskId: String(serviceDeskId),
+      requestTypeId: String(requestTypeId),
+      requestFieldValues: {
+        summary: cleanSummary,
+        ...(finalDescription ? { description: finalDescription } : {}),
+      },
+    };
+
+    if (includeOnBehalfOf && raiseOnBehalfOf) {
+      payload.raiseOnBehalfOf = String(raiseOnBehalfOf);
+    }
+
+    return payload;
+  };
+
+  if (raiseOnBehalfOf) {
+    try {
+      const created = await atlassianFetchJson({
+        url,
+        systemToken,
+        method: 'POST',
+        body: buildPayload({ includeOnBehalfOf: true }),
+      });
+      return formatCreatedJsmRequest(created, { usedFallback: false });
+    } catch (err) {
+      if (!(err instanceof AtlassianApiError) || ![400, 403].includes(err.status)) {
+        throw err;
+      }
+
+      const fallbackCreated = await atlassianFetchJson({
+        url,
+        systemToken,
+        method: 'POST',
+        body: buildPayload({ includeOnBehalfOf: false }),
+      });
+      return formatCreatedJsmRequest(fallbackCreated, {
+        usedFallback: true,
+        fallbackReason: `raiseOnBehalfOf rejected with HTTP ${err.status}`,
+      });
+    }
+  }
+
+  const created = await atlassianFetchJson({
+    url,
+    systemToken,
+    method: 'POST',
+    body: buildPayload({ includeOnBehalfOf: false }),
+  });
+  return formatCreatedJsmRequest(created, { usedFallback: false });
 }
