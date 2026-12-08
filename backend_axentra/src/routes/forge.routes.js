@@ -1,5 +1,16 @@
 import { Router } from 'express';
 import { verifyFit } from '../middleware/verifyFit.js';
+import {
+  AtlassianApiError,
+  fetchConfluencePageLabels,
+  fetchConfluencePages,
+  fetchConfluenceSpaces,
+  fetchJsmOrgUsers,
+  fetchJsmOrganizations,
+  fetchJsmServiceDesks,
+} from '../clients/atlassian.client.js';
+import { htmlToPlainText } from '../services/htmlToText.service.js';
+import { logger } from '../config/logger.js';
 
 export const forgeRouter = Router();
 
@@ -15,8 +26,154 @@ function handleFitPing(req, res) {
   });
 }
 
+async function handleConfluenceSpike(req, res, next) {
+  const systemToken = req.headers['x-forge-oauth-system'];
+  if (typeof systemToken !== 'string' || !systemToken.trim()) {
+    return res.status(401).json({ error: 'Missing x-forge-oauth-system header' });
+  }
+
+  const { cloudId, apiBaseUrl } = req.forgeContext;
+  const requestedSpaceId = req.body?.spaceId || req.query?.spaceId || null;
+  const requestedSpaceName = req.body?.spaceName || req.query?.spaceName || 'Panduan Klien';
+
+  try {
+    let targetSpace = requestedSpaceId ? { id: String(requestedSpaceId), name: null } : null;
+
+    if (!targetSpace) {
+      const spaces = await fetchConfluenceSpaces({ apiBaseUrl, cloudId, systemToken });
+      targetSpace =
+        spaces.find((s) => s.name.toLowerCase() === String(requestedSpaceName).toLowerCase()) ||
+        spaces[0] ||
+        null;
+    }
+
+    if (!targetSpace) {
+      return res.status(404).json({ error: 'No Confluence space found for this site' });
+    }
+
+    const pages = await fetchConfluencePages({
+      apiBaseUrl,
+      cloudId,
+      systemToken,
+      spaceId: targetSpace.id,
+    });
+
+    const firstPage = pages[0] || null;
+    let samplePage = null;
+
+    if (firstPage) {
+      const labels = await fetchConfluencePageLabels({
+        apiBaseUrl,
+        cloudId,
+        systemToken,
+        pageId: firstPage.id,
+      });
+      const bodyPreview200 = htmlToPlainText(firstPage.bodyStorage).slice(0, 200);
+      samplePage = {
+        id: firstPage.id,
+        title: firstPage.title,
+        labels,
+        bodyPreview200,
+      };
+    }
+
+    logger.info(
+      {
+        cloudId,
+        spaceId: targetSpace.id,
+        spaceName: targetSpace.name,
+        totalPages: pages.length,
+        samplePage,
+      },
+      'Confluence spike (S3) completed'
+    );
+
+    return res.json({
+      ok: true,
+      cloudId,
+      space: targetSpace,
+      totalPages: pages.length,
+      samplePage,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 forgeRouter.get('/ping', handleFitPing);
 forgeRouter.post('/ping', handleFitPing);
+forgeRouter.get('/spike/confluence', handleConfluenceSpike);
+forgeRouter.post('/spike/confluence', handleConfluenceSpike);
+
+async function handleJsmSpike(req, res, next) {
+  const systemToken = req.headers['x-forge-oauth-system'];
+  if (typeof systemToken !== 'string' || !systemToken.trim()) {
+    return res.status(401).json({ error: 'Missing x-forge-oauth-system header' });
+  }
+
+  const { cloudId, apiBaseUrl } = req.forgeContext;
+  const serviceDeskId = req.body?.serviceDeskId || req.query?.serviceDeskId || null;
+  const requestedOrgId = req.body?.organizationId || req.query?.organizationId || null;
+
+  try {
+    const serviceDesks = await fetchJsmServiceDesks({ apiBaseUrl, cloudId, systemToken });
+    const organizations = await fetchJsmOrganizations({
+      apiBaseUrl,
+      cloudId,
+      systemToken,
+      serviceDeskId,
+    });
+
+    const sampleOrg = requestedOrgId
+      ? organizations.find((o) => o.id === String(requestedOrgId)) || {
+          id: String(requestedOrgId),
+          name: null,
+        }
+      : organizations[0] || null;
+
+    let members = [];
+    if (sampleOrg) {
+      members = await fetchJsmOrgUsers({
+        apiBaseUrl,
+        cloudId,
+        systemToken,
+        organizationId: sampleOrg.id,
+      });
+    }
+
+    logger.info(
+      {
+        cloudId,
+        serviceDeskCount: serviceDesks.length,
+        orgCount: organizations.length,
+        sampleOrg,
+        memberCount: members.length,
+        membersWithEmailCount: members.filter((m) => Boolean(m.emailAddress)).length,
+      },
+      'JSM spike (S4) completed'
+    );
+
+    return res.json({
+      ok: true,
+      cloudId,
+      serviceDesks,
+      organizations,
+      sampleOrg,
+      members,
+    });
+  } catch (err) {
+    if (err instanceof AtlassianApiError && err.status === 403) {
+      logger.warn(
+        { cloudId, details: err.details },
+        'JSM spike (S4) received 403; check app role in JSM project or read:user:jira scope (fallback: manual org mapping)'
+      );
+    }
+    return next(err);
+  }
+}
+
+forgeRouter.get('/spike/jsm', handleJsmSpike);
+forgeRouter.post('/spike/jsm', handleJsmSpike);
 
 forgeRouter.post('/sync', (_req, res) => {
   res.status(501).json({ error: 'Not implemented yet (Tasks B05-B09)' });
