@@ -1,17 +1,29 @@
 import type {
   AdminArticle,
   AdminOverview,
+  AdminSettings,
+  DashboardStats,
+  DemoActionResult,
   OrgsResponse,
+  PreviewSearchResponse,
   RemoteResult,
   SyncSummary,
+  UnansweredQuestionGroup,
   WizardConfig,
 } from '../types/admin';
 import {
+  mockClearDemoData,
+  mockGetAdminSettings,
   mockGetArticles,
+  mockGetDashboardStats,
   mockGetOrgs,
   mockGetOverview,
+  mockGetUnansweredQuestions,
+  mockLoadDemoData,
+  mockPreviewSearch,
   mockRunInitialSync,
   mockSaveWizardConfig,
+  mockUpdateAdminSettings,
   mockUpdateOrgCode,
 } from './mockAdminApi';
 
@@ -113,5 +125,64 @@ export function fetchAdminArticles(): Promise<RemoteResult<AdminArticle[]>> {
   return withMockFallback(
     () => callAdminRemote<AdminArticle[]>('/forge/admin/articles', 'GET'),
     () => mockGetArticles()
+  );
+}
+
+export function fetchPreviewSearch(
+  orgCodes: string[],
+  q: string
+): Promise<RemoteResult<PreviewSearchResponse>> {
+  const params = new URLSearchParams();
+  if (orgCodes.length > 0) params.set('orgs', orgCodes.join(','));
+  if (q.trim()) params.set('q', q.trim());
+  const queryStr = params.toString() ? `?${params.toString()}` : '';
+
+  return withMockFallback(
+    () => callAdminRemote<PreviewSearchResponse>(`/forge/admin/preview/search${queryStr}`, 'GET'),
+    () => mockPreviewSearch(orgCodes, q)
+  );
+}
+
+export function fetchUnansweredQuestions(): Promise<RemoteResult<UnansweredQuestionGroup[]>> {
+  return withMockFallback(
+    () => callAdminRemote<UnansweredQuestionGroup[]>('/forge/admin/questions', 'GET'),
+    () => mockGetUnansweredQuestions()
+  );
+}
+
+export function fetchDashboardStats(): Promise<RemoteResult<DashboardStats>> {
+  return withMockFallback(
+    () => callAdminRemote<DashboardStats>('/forge/admin/stats', 'GET'),
+    () => mockGetDashboardStats()
+  );
+}
+
+export function fetchAdminSettings(): Promise<RemoteResult<AdminSettings>> {
+  return withMockFallback(
+    () => callAdminRemote<AdminSettings>('/forge/admin/settings', 'GET'),
+    () => mockGetAdminSettings()
+  );
+}
+
+export function updateAdminSettings(
+  partial: Partial<AdminSettings>
+): Promise<RemoteResult<AdminSettings>> {
+  return withMockFallback(
+    () => callAdminRemote<AdminSettings>('/forge/admin/settings', 'PUT', partial),
+    () => mockUpdateAdminSettings(partial)
+  );
+}
+
+export function loadDemoDataRemote(): Promise<RemoteResult<DemoActionResult>> {
+  return withMockFallback(
+    () => callAdminRemote<DemoActionResult>('/forge/admin/demo/load', 'POST'),
+    () => mockLoadDemoData()
+  );
+}
+
+export function clearDemoDataRemote(): Promise<RemoteResult<DemoActionResult>> {
+  return withMockFallback(
+    () => callAdminRemote<DemoActionResult>('/forge/admin/demo/clear', 'POST'),
+    () => mockClearDemoData()
   );
 }

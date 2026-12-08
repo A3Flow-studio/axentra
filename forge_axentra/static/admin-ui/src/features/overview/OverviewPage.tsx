@@ -1,0 +1,411 @@
+import { useEffect, useState } from 'react';
+import { AudienceBadge } from '../../components/ui/AudienceBadge';
+import { Button } from '../../components/ui/Button';
+import {
+  IconAlert,
+  IconArrowRight,
+  IconBuilding,
+  IconEye,
+  IconFileText,
+  IconRefresh,
+  IconShield,
+  IconSparkles,
+  IconWizard,
+} from '../../components/ui/Icons';
+import { SkeletonList } from '../../components/ui/Skeleton';
+import {
+  fetchAdminArticles,
+  fetchAdminOrgs,
+  fetchDashboardStats,
+  fetchUnansweredQuestions,
+} from '../../services/forgeRemote';
+import type {
+  AdminArticle,
+  AdminOverview,
+  AdminTab,
+  ClientOrg,
+  DashboardStats,
+  DataSourceMode,
+  UnansweredQuestionGroup,
+} from '../../types/admin';
+import { ActionQueueCard } from './ActionQueueCard';
+import { PortalActivityChart } from './PortalActivityChart';
+import { ReadinessDock } from './ReadinessDock';
+
+interface OverviewPageProps {
+  overview: AdminOverview;
+  source: DataSourceMode;
+  syncing: boolean;
+  onSyncNow: () => void;
+  onNavigate: (tab: AdminTab) => void;
+}
+
+export function OverviewPage({
+  overview,
+  source,
+  syncing,
+  onSyncNow,
+  onNavigate,
+}: OverviewPageProps) {
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [orgs, setOrgs] = useState<ClientOrg[]>([]);
+  const [orphanLabels, setOrphanLabels] = useState<string[]>([]);
+  const [articles, setArticles] = useState<AdminArticle[]>([]);
+  const [questions, setQuestions] = useState<UnansweredQuestionGroup[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetchDashboardStats(),
+      fetchAdminOrgs(),
+      fetchAdminArticles(),
+      fetchUnansweredQuestions(),
+    ])
+      .then(([statsRes, orgsRes, articlesRes, questionsRes]) => {
+        if (!active) return;
+        setStats(statsRes.data);
+        setOrgs(orgsRes.data.orgs);
+        setOrphanLabels(orgsRes.data.orphanOrgLabels);
+        setArticles(articlesRes.data);
+        setQuestions(questionsRes.data);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedSpace = overview.spaces.find((s) => s.id === overview.config.kbSpaceId);
+  const selectedProject = overview.jsmProjects.find((p) => p.key === overview.config.jsmProjectKey);
+  const hasSynced = Boolean(overview.lastSyncAt);
+
+  const visibleCount = articles.filter((a) => a.visibility === 'visible').length;
+  const internalCount = articles.filter((a) => a.visibility === 'hidden_internal').length;
+  const unlabeledCount = articles.filter((a) => a.visibility === 'hidden_unlabeled').length;
+  const totalArticles = articles.length;
+
+  const visiblePct = totalArticles > 0 ? Math.round((visibleCount / totalArticles) * 100) : 0;
+  const internalPct = totalArticles > 0 ? Math.round((internalCount / totalArticles) * 100) : 0;
+  const unlabeledPct = totalArticles > 0 ? Math.max(0, 100 - visiblePct - internalPct) : 0;
+
+  const totalMembers = orgs.reduce((sum, o) => sum + o.memberCount, 0);
+  const answeredCount = stats
+    ? Math.round((stats.questionsLast7Days * stats.answeredRatePct) / 100)
+    : 0;
+
+  const deflectionPct = stats?.answeredRatePct ?? 0;
+  const ringRadius = 15;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference - (deflectionPct / 100) * ringCircumference;
+
+  const sparkBars = stats?.dailyActivity?.length
+    ? stats.dailyActivity.map((d) => d.questions)
+    : [18, 24, 21, 27, 23, 14, 15];
+  const maxSpark = Math.max(1, ...sparkBars);
+
+  return (
+    <section aria-labelledby="overview-heading" className="space-y-5">
+      {/* Compact Control Center Header Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[8px] border border-[#DFE1E6] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(9,30,66,0.04)] sm:px-5">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 id="overview-heading" className="text-lg font-semibold tracking-tight text-[#172B4D]">
+              Control Center
+            </h1>
+            <AudienceBadge
+              label={hasSynced ? 'Synced' : 'Not synced'}
+              tone={hasSynced ? 'success' : 'neutral'}
+            />
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#E9F2FF] px-2 py-0.5 text-[11px] font-medium text-[#0C66E4]">
+              <IconShield size={11} />
+              Default-Deny Active
+            </span>
+          </div>
+          <p className="text-xs text-[#44546F]">
+            Confluence{' '}
+            <strong className="font-medium text-[#172B4D]">
+              {selectedSpace ? `${selectedSpace.name} (${selectedSpace.key})` : overview.config.kbSpaceId}
+            </strong>{' '}
+            <span aria-hidden="true">↔</span> JSM{' '}
+            <strong className="font-medium text-[#172B4D]">
+              {selectedProject ? `${selectedProject.name} (${selectedProject.key})` : overview.config.jsmProjectKey}
+            </strong>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => onNavigate('audience')}>
+            <IconEye size={14} />
+            <span>Preview as client</span>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => onNavigate('wizard')}>
+            <IconWizard size={14} />
+            <span>Setup wizard</span>
+          </Button>
+          <Button variant="primary" size="sm" disabled={syncing} onClick={onSyncNow}>
+            <IconRefresh size={14} className={syncing ? 'animate-spin' : ''} />
+            <span>{syncing ? 'Synchronizing…' : 'Sync now'}</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Conditional Setup Banner */}
+      {!overview.setupCompleted && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#CCE0FF] bg-[#E9F2FF] px-4 py-3 text-xs text-[#172B4D]">
+          <span className="flex items-center gap-2 font-medium">
+            <IconAlert size={15} className="text-[#0C66E4]" />
+            Complete the 4-step setup wizard to connect your Confluence space, JSM project, and run an initial sync.
+          </span>
+          <Button size="sm" onClick={() => onNavigate('wizard')}>
+            Complete 4-step setup
+          </Button>
+        </div>
+      )}
+
+      {loading || !stats ? (
+        <SkeletonList rows={5} />
+      ) : (
+        <>
+          {/* 4-Card KPI Bento Row */}
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+            {/* 1. AI Deflection Rate */}
+            <div className="ax-enter rounded-[8px] border border-[#DFE1E6] bg-white p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#44546F]">AI Deflection Rate</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#E9F2FF] text-[#0C66E4]">
+                  <IconSparkles size={14} />
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-2xl font-semibold tracking-tight tabular-nums text-[#172B4D]">
+                    {stats.answeredRatePct}%
+                  </div>
+                  <div className="mt-0.5 text-xs tabular-nums text-[#626F86]">
+                    {answeredCount} of {stats.questionsLast7Days} resolved
+                  </div>
+                </div>
+                <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true" className="-rotate-90 shrink-0">
+                  <circle cx="19" cy="19" r={ringRadius} fill="none" stroke="#EBECF0" strokeWidth="4" />
+                  <circle
+                    cx="19"
+                    cy="19"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="#0C66E4"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringDashOffset}
+                  />
+                </svg>
+              </div>
+            </div>
+
+            {/* 2. Portal Questions (7d) */}
+            <div className="ax-enter rounded-[8px] border border-[#DFE1E6] bg-white p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#44546F]">Portal Questions (7d)</span>
+                <span className="rounded-full bg-[#DCFFF1] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#1F845A]">
+                  {stats.requestsCreated7Days} JSM
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-end justify-between gap-3">
+                <div>
+                  <div className="text-2xl font-semibold tracking-tight tabular-nums text-[#172B4D]">
+                    {stats.questionsLast7Days}
+                  </div>
+                  <div className="mt-0.5 text-xs tabular-nums text-[#626F86]">
+                    {stats.requestsCreated7Days} escalated to JSM
+                  </div>
+                </div>
+                <div className="flex h-8 items-end gap-1" aria-hidden="true">
+                  {sparkBars.map((val, idx) => (
+                    <span
+                      key={idx}
+                      className={`w-1.5 rounded-t-[2px] ${
+                        idx === sparkBars.length - 1 ? 'bg-[#0C66E4]' : 'bg-[#CCE0FF]'
+                      }`}
+                      style={{ height: `${Math.max(20, Math.round((val / maxSpark) * 100))}%` }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Visible KB Coverage */}
+            <button
+              type="button"
+              onClick={() => onNavigate('kb')}
+              className="ax-enter group rounded-[8px] border border-[#DFE1E6] bg-white p-4 text-left shadow-[0_1px_2px_rgba(9,30,66,0.04)] transition-colors hover:border-[#0C66E4]/60 hover:bg-[#FAFCFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#44546F]">Visible KB Coverage</span>
+                <IconFileText size={15} className="text-[#0C66E4]" />
+              </div>
+              <div className="mt-2.5 flex items-baseline justify-between gap-2">
+                <div className="text-2xl font-semibold tracking-tight tabular-nums text-[#172B4D]">
+                  {visibleCount}
+                  <span className="text-sm font-normal text-[#626F86]">/{totalArticles}</span>
+                </div>
+                <span className="text-xs font-medium text-[#0C66E4] opacity-0 transition-opacity group-hover:opacity-100">
+                  Manage →
+                </span>
+              </div>
+              <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-[#EBECF0]">
+                {visiblePct > 0 && <div className="bg-[#0C66E4]" style={{ width: `${visiblePct}%` }} />}
+                {internalPct > 0 && <div className="bg-[#626F86]" style={{ width: `${internalPct}%` }} />}
+                {unlabeledPct > 0 && <div className="bg-[#CF9F02]" style={{ width: `${unlabeledPct}%` }} />}
+              </div>
+              <div className="mt-1.5 text-xs tabular-nums text-[#626F86]">
+                {unlabeledCount} unlabeled · {internalCount} internal
+              </div>
+            </button>
+
+            {/* 4. Client Organizations */}
+            <button
+              type="button"
+              onClick={() => onNavigate('audience')}
+              className="ax-enter group rounded-[8px] border border-[#DFE1E6] bg-white p-4 text-left shadow-[0_1px_2px_rgba(9,30,66,0.04)] transition-colors hover:border-[#0C66E4]/60 hover:bg-[#FAFCFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#44546F]">Client Organizations</span>
+                <IconBuilding size={15} className="text-[#0C66E4]" />
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-2xl font-semibold tracking-tight tabular-nums text-[#172B4D]">
+                    {orgs.length}
+                  </div>
+                  <div className="mt-0.5 text-xs tabular-nums text-[#626F86]">
+                    {totalMembers} total members
+                  </div>
+                </div>
+                <div className="flex -space-x-1.5" aria-hidden="true">
+                  {orgs.slice(0, 4).map((org) => (
+                    <span
+                      key={org.id}
+                      className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#E9F2FF] text-[11px] font-semibold text-[#0C66E4]"
+                    >
+                      {org.name.replace(/^PT\s+/i, '').charAt(0).toUpperCase() || 'O'}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </button>
+          </div>
+
+          {/* Asymmetric 12-Column Control Center Grid */}
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+            {/* Left (8 cols): Admin Desk */}
+            <div className="space-y-4 xl:col-span-8">
+              <PortalActivityChart stats={stats} />
+
+              <ActionQueueCard
+                articles={articles}
+                orphanLabels={orphanLabels}
+                questions={questions}
+                onNavigate={onNavigate}
+              />
+
+              {/* Top Articles by Organization */}
+              <div className="ax-enter rounded-[8px] border border-[#DFE1E6] bg-white shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DFE1E6] px-4 py-3.5 sm:px-5">
+                  <div>
+                    <h2 className="text-sm font-semibold text-[#172B4D]">
+                      Top articles by organization
+                    </h2>
+                    <p className="text-xs text-[#44546F]">
+                      Most viewed portal documentation and client helpfulness score.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('kb')}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+                  >
+                    <span>All pages</span>
+                    <IconArrowRight size={12} />
+                  </button>
+                </div>
+
+                {stats.topArticlesByOrg.length === 0 ? (
+                  <div className="px-5 py-6 text-xs text-[#626F86]">
+                    No client article view telemetry recorded yet.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#EBECF0] bg-[#F7F8F9] text-[#44546F]">
+                          <th scope="col" className="px-4 py-2.5 font-semibold sm:px-5">
+                            Article
+                          </th>
+                          <th scope="col" className="px-3 py-2.5 font-semibold">
+                            Audience
+                          </th>
+                          <th scope="col" className="px-3 py-2.5 text-right font-semibold">
+                            Views
+                          </th>
+                          <th scope="col" className="px-4 py-2.5 font-semibold sm:px-5">
+                            Helpful
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EBECF0]">
+                        {stats.topArticlesByOrg.map((item) => (
+                          <tr key={item.id} className="hover:bg-[#FAFBFC]">
+                            <td className="px-4 py-2.5 font-medium text-[#172B4D] sm:px-5">
+                              {item.title}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <AudienceBadge
+                                label={item.orgName}
+                                tone={item.orgCode === 'all' ? 'info' : 'neutral'}
+                              />
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-medium tabular-nums text-[#172B4D]">
+                              {item.views}
+                            </td>
+                            <td className="px-4 py-2.5 sm:px-5">
+                              <div className="flex items-center gap-2">
+                                <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[#EBECF0]">
+                                  <div
+                                    className="h-full rounded-full bg-[#1F845A]"
+                                    style={{ width: `${Math.min(100, Math.max(0, item.helpfulRate))}%` }}
+                                  />
+                                </div>
+                                <span className="tabular-nums text-[#44546F]">{item.helpfulRate}%</span>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right (4 cols): Progress Dock */}
+            <div className="xl:col-span-4">
+              <ReadinessDock
+                overview={overview}
+                source={source}
+                orgs={orgs}
+                articles={articles}
+                orphanLabels={orphanLabels}
+                syncing={syncing}
+                onSyncNow={onSyncNow}
+                onNavigate={onNavigate}
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

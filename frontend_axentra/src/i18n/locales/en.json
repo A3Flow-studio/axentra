@@ -1,12 +1,45 @@
 {
   "portal": {
+    "brandLabel": "Client portal",
     "signInTitle": "Sign in to your knowledge portal",
+    "signInSubtitle": "Enter your work email and we will send a single-use sign-in link.",
     "emailLabel": "Work email",
-    "emailPlaceholder": "name@company.com…",
+    "emailPlaceholder": "name@company.com",
     "sendMagicLink": "Send magic link",
-    "neutralSentMessage": "If your email is registered, a sign-in link has been sent.",
-    "searchPlaceholder": "Search articles…",
+    "sendingLink": "Sending sign-in link…",
+    "sentTitle": "Check your email",
+    "neutralSentMessage": "If your email is registered with an organization, a single-use sign-in link valid for 15 minutes has been sent.",
+    "resendCountdown": "Resend available in {{seconds}}s",
+    "resendReady": "Resend sign-in link",
+    "differentEmail": "Use a different email",
+    "demoPreview": "Preview portal directly as {{name}}",
+    "testExpiredLink": "Preview invalid link screen",
+    "openPortalSession": "Open portal session",
+    "invalidLinkTitle": "Sign-in link is invalid or expired",
+    "invalidLinkBody": "This sign-in link has expired or has already been used. Request a new link to continue.",
+    "backToSignIn": "Return to sign in",
+    "nav": {
+      "home": "Home",
+      "search": "Search",
+      "assistant": "Assistant",
+      "requests": "Requests",
+      "profile": "Profile",
+      "signOut": "Sign out"
+    },
+    "homeTitle": "Knowledge Hub",
+    "searchPlaceholder": "Search documentation",
     "askAssistant": "Ask assistant",
-    "createRequest": "Create request"
+    "createRequest": "Create JSM request",
+    "orgArticles": "Organization guides",
+    "generalArticles": "General documentation",
+    "viewAll": "All articles",
+    "scopeDesk": "Scope Desk",
+    "recentRequests": "My recent requests",
+    "stats": {
+      "visibleDocs": "Visible guides",
+      "orgScoped": "Organization only",
+      "openRequests": "JSM requests",
+      "organizations": "Connected orgs"
+    }
   }
 }

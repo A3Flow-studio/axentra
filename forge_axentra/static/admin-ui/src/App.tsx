@@ -1,29 +1,27 @@
 import { useEffect, useState } from 'react';
+import { OverviewPage } from './features/overview/OverviewPage';
+import { KnowledgeBasePage } from './features/kb/KnowledgeBasePage';
+import { AudiencePage } from './features/audience/AudiencePage';
 import { WizardSection } from './features/wizard/WizardSection';
-import { OrgsSection } from './features/orgs/OrgsSection';
-import { ArticlesSection } from './features/articles/ArticlesSection';
-import { PreviewSection } from './features/preview/PreviewSection';
-import { QuestionsSection } from './features/questions/QuestionsSection';
-import { DashboardSection } from './features/dashboard/DashboardSection';
 import { SettingsSection } from './features/settings/SettingsSection';
-import { fetchAdminOverview } from './services/forgeRemote';
+import { Button } from './components/ui/Button';
+import { BrandMark, IconSettings } from './components/ui/Icons';
+import { SkeletonList } from './components/ui/Skeleton';
+import { fetchAdminOverview, triggerInitialSync } from './services/forgeRemote';
 import type { AdminOverview, AdminTab, DataSourceMode } from './types/admin';
 
-const TABS: { key: AdminTab; label: string }[] = [
-  { key: 'wizard', label: 'Setup Wizard' },
-  { key: 'orgs', label: 'Organizations' },
-  { key: 'articles', label: 'Articles' },
-  { key: 'preview', label: 'View as Client' },
-  { key: 'questions', label: 'Unanswered' },
-  { key: 'dashboard', label: 'Dashboard' },
-  { key: 'settings', label: 'Settings' },
+const PRIMARY_TABS: { key: Extract<AdminTab, 'overview' | 'kb' | 'audience'>; label: string }[] = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'kb', label: 'Knowledge base' },
+  { key: 'audience', label: 'Audience' },
 ];
 
 export function App() {
-  const [tab, setTab] = useState<AdminTab>('wizard');
+  const [tab, setTab] = useState<AdminTab>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [source, setSource] = useState<DataSourceMode>('mock');
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -32,6 +30,7 @@ export function App() {
         if (!active) return;
         setOverview(result.data);
         setSource(result.source);
+        setTab(result.data.setupCompleted ? 'overview' : 'wizard');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -41,95 +40,170 @@ export function App() {
     };
   }, []);
 
+  async function handleSyncNow() {
+    setSyncing(true);
+    try {
+      const { data } = await triggerInitialSync();
+      setOverview((prev) =>
+        prev
+          ? {
+              ...prev,
+              lastSyncAt: data.syncedAt,
+              lastSyncSummary: data,
+              setupCompleted: true,
+            }
+          : prev
+      );
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        <header className="mb-6 space-y-4 border-b border-slate-200 pb-4">
+    <div className="min-h-screen bg-[#F7F8F9] text-[#172B4D]">
+      {/* Elevated Native Confluence Application Header (Zero Double Sidebar) */}
+      <header className="border-b border-[#DFE1E6] bg-white">
+        <div className="w-full max-w-[1260px] px-4 pt-3.5 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-                Axentra Admin Console
-              </h1>
-              {overview ? (
-                <p className="mt-0.5 text-xs text-slate-600">{overview.message}</p>
-              ) : null}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <BrandMark size={22} />
+              <span className="text-base font-semibold tracking-tight text-[#172B4D]">Axentra</span>
+              <span className="rounded-[4px] bg-[#E9F2FF] px-2 py-0.5 text-[11px] font-medium text-[#0C66E4]">
+                Admin Console
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-[#626F86]">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    source === 'remote' ? 'bg-[#1F845A]' : 'bg-[#CF9F02]'
+                  }`}
+                />
+                {source === 'remote' ? 'Forge Remote' : 'Mock preview'}
+              </span>
             </div>
-            <span
-              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ring-1 ${
-                source === 'remote'
-                  ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-                  : 'bg-amber-50 text-amber-800 ring-amber-200'
-              }`}
-            >
-              {source === 'remote' ? 'Connected: Forge Remote' : 'Mode: Mock Data'}
-            </span>
+
+            <div className="flex items-center gap-2.5">
+              {overview && (
+                <code className="hidden rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] px-2 py-1 font-mono text-[11px] text-[#44546F] sm:inline-block">
+                  /portal/{overview.config.slug}
+                </code>
+              )}
+              <Button
+                variant={tab === 'settings' ? 'secondary' : 'subtle'}
+                size="sm"
+                onClick={() => setTab(tab === 'settings' ? 'overview' : 'settings')}
+                aria-current={tab === 'settings' ? 'page' : undefined}
+              >
+                <IconSettings size={14} />
+                <span>Settings</span>
+              </Button>
+            </div>
           </div>
 
-          <nav aria-label="Admin sections" className="flex flex-wrap gap-2">
-            {TABS.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                aria-current={tab === key ? 'page' : undefined}
-                className={`min-h-10 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
-                  tab === key
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+          {/* 3 Primary Navigation Tabs */}
+          <nav
+            aria-label="Axentra administration"
+            className="mt-2.5 flex items-center gap-5"
+          >
+            {PRIMARY_TABS.map(({ key, label }) => {
+              const active = tab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTab(key)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`-mb-px border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4] ${
+                    active
+                      ? 'border-[#0C66E4] text-[#0C66E4]'
+                      : 'border-transparent text-[#44546F] hover:text-[#172B4D]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </nav>
-        </header>
+        </div>
+      </header>
 
-        <main>
-          {loading || !overview ? (
-            <div role="status" aria-live="polite" className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-              Loading Axentra Admin Console…
-            </div>
-          ) : (
-            <>
-              {tab === 'wizard' && (
-                <WizardSection
-                  overview={overview}
-                  onConfigUpdated={(nextConfig) =>
-                    setOverview((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            config: nextConfig,
-                            setupCompleted: nextConfig.setupCompleted,
-                          }
-                        : prev
-                    )
-                  }
-                  onSyncCompleted={(summary) =>
-                    setOverview((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            lastSyncAt: summary.syncedAt,
-                            lastSyncSummary: summary,
-                            setupCompleted: true,
-                          }
-                        : prev
-                    )
-                  }
-                  onNavigate={setTab}
-                />
-              )}
-              {tab === 'orgs' && <OrgsSection />}
-              {tab === 'articles' && <ArticlesSection />}
-              {tab === 'preview' && <PreviewSection />}
-              {tab === 'questions' && <QuestionsSection />}
-              {tab === 'dashboard' && <DashboardSection />}
-              {tab === 'settings' && <SettingsSection />}
-            </>
-          )}
-        </main>
-      </div>
+      {/* Main Content */}
+      <main className="w-full max-w-[1260px] px-4 py-5 sm:px-6">
+        {loading || !overview ? (
+          <SkeletonList rows={4} />
+        ) : (
+          <>
+            {tab === 'overview' && (
+              <OverviewPage
+                overview={overview}
+                source={source}
+                syncing={syncing}
+                onSyncNow={() => void handleSyncNow()}
+                onNavigate={setTab}
+              />
+            )}
+
+            {tab === 'kb' && (
+              <KnowledgeBasePage
+                overview={overview}
+                syncing={syncing}
+                onSyncNow={() => void handleSyncNow()}
+                onNavigate={setTab}
+              />
+            )}
+
+            {tab === 'audience' && (
+              <AudiencePage
+                syncing={syncing}
+                onSyncNow={() => void handleSyncNow()}
+                onNavigate={setTab}
+              />
+            )}
+
+            {tab === 'wizard' && (
+              <WizardSection
+                overview={overview}
+                onConfigUpdated={(nextConfig) =>
+                  setOverview((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          config: nextConfig,
+                          setupCompleted: nextConfig.setupCompleted,
+                        }
+                      : prev
+                  )
+                }
+                onSyncCompleted={(summary) =>
+                  setOverview((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          lastSyncAt: summary.syncedAt,
+                          lastSyncSummary: summary,
+                          setupCompleted: true,
+                        }
+                      : prev
+                  )
+                }
+                onNavigate={setTab}
+              />
+            )}
+
+            {tab === 'settings' && (
+              <SettingsSection
+                onSyncCompleted={(summary) =>
+                  setOverview((prev) =>
+                    prev
+                      ? { ...prev, lastSyncAt: summary.syncedAt, lastSyncSummary: summary }
+                      : prev
+                  )
+                }
+                onNavigate={setTab}
+              />
+            )}
+          </>
+        )}
+      </main>
     </div>
   );
 }

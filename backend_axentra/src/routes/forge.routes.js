@@ -11,6 +11,8 @@ import {
 } from '../clients/atlassian.client.js';
 import { htmlToPlainText } from '../services/htmlToText.service.js';
 import { logger } from '../config/logger.js';
+import { query } from '../db/pool.js';
+import { runTenantSync } from '../services/sync.service.js';
 
 export const forgeRouter = Router();
 
@@ -175,8 +177,42 @@ async function handleJsmSpike(req, res, next) {
 forgeRouter.get('/spike/jsm', handleJsmSpike);
 forgeRouter.post('/spike/jsm', handleJsmSpike);
 
-forgeRouter.post('/sync', (_req, res) => {
-  res.status(501).json({ error: 'Not implemented yet (Tasks B05-B09)' });
+forgeRouter.post('/sync', async (req, res, next) => {
+  const triggerSource =
+    req.headers['x-axentra-trigger'] || req.body?.trigger || 'scheduled';
+
+  try {
+    const cloudId = req.forgeContext?.cloudId;
+    const tenantRes = cloudId
+      ? await query('SELECT id FROM tenants WHERE cloud_id = $1', [cloudId])
+      : { rows: [] };
+    const tenantId = tenantRes.rows[0]?.id;
+
+    if (!tenantId) {
+      return res.status(404).json({
+        error: 'Tenant not registered yet (Task B03)',
+        triggerSource,
+      });
+    }
+
+    const summary = await runTenantSync({
+      tenantId,
+      apiBaseUrl: req.forgeContext.apiBaseUrl,
+      systemToken: req.headers['x-forge-oauth-system'] || null,
+      triggerSource,
+    });
+
+    return res.json(summary);
+  } catch (err) {
+    if (err?.code === 'SYNC_CONNECTOR_NOT_IMPLEMENTED') {
+      return res.status(501).json({
+        error: err.message,
+        runId: err.runId ?? null,
+        triggerSource,
+      });
+    }
+    return next(err);
+  }
 });
 
 forgeRouter.post('/token-refresh', (_req, res) => {

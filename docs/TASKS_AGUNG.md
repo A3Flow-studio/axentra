@@ -7,25 +7,17 @@
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 6 | 20 jam |
-| **Belum mulai** | 12 | 39 jam |
-| **Total Aktif** | **18** | **59 jam** |
+| **Dalam Proses** | 1 | 3 jam |
+| **Belum mulai** | 9 | 32 jam |
+| **Total Aktif** | **10** | **35 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
-| [ ] | [S7 Uji cepat - cek event Confluence untuk memicu sinkron](https://app.notion.com/p/42b9281641a98065bc76f0127b075985) | Dalam Proses | Rendah | Forge | 2026-12-05 -> 2026-12-05 | 2 j |
 | [ ] | [I02 Kirim email link masuk](https://app.notion.com/p/42b9281641a98091be3ec0792772a460) | Dalam Proses | Tinggi | Backend | 2026-12-11 -> 2026-12-12 | 3 j |
-| [ ] | [K05 Bangun Lihat sebagai klien](https://app.notion.com/p/42b9281641a9802ea7d5c64231b79a17) | Dalam Proses | Tinggi | Konsol admin | 2026-12-13 -> 2026-12-14 | 5 j |
-| [ ] | [K06 Bangun halaman Pertanyaan tak terjawab](https://app.notion.com/p/42b9281641a9800084b0cbaa7401b5d1) | Dalam Proses | Sedang | Konsol admin | 2026-12-14 -> 2026-12-14 | 3 j |
-| [ ] | [K07 Bangun dasbor angka](https://app.notion.com/p/42b9281641a9800990aee27f02079a04) | Dalam Proses | Rendah | Konsol admin | 2026-12-14 -> 2026-12-15 | 4 j |
-| [ ] | [K08 Bangun halaman Pengaturan](https://app.notion.com/p/42b9281641a980ac9418e66b2aca2509) | Dalam Proses | Sedang | Konsol admin | 2026-12-15 -> 2026-12-16 | 3 j |
-| [ ] | [B12 Riwayat sinkron dan tombol Sinkron sekarang](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6) | Belum mulai | Sedang | Forge | 2026-12-08 -> 2026-12-10 | 3 j |
-| [ ] | [A04 Batas pemakaian AI](https://app.notion.com/p/42b9281641a980caaba7e2c799777d24) | Belum mulai | Tinggi | Backend | 2026-12-14 -> 2026-12-15 | 2 j |
 | [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Belum mulai | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
 | [ ] | [J01 Skrip pembuat data demo di Confluence dan JSM](https://app.notion.com/p/42b9281641a9806bb90dfdbda2a13b9f) | Belum mulai | Tinggi | Forge | 2026-12-15 -> 2026-12-18 | 6 j |
-| [ ] | [J03 Tombol Muat dan Hapus data demo](https://app.notion.com/p/42b9281641a9805ea84acd079bff92f1) | Belum mulai | Tinggi | Konsol admin | 2026-12-18 -> 2026-12-18 | 2 j |
 | [ ] | [J06 Buat link instalasi production](https://app.notion.com/p/42b9281641a98075a669ee868ef9f4ec) | Belum mulai | Tinggi | Forge | 2026-12-17 -> 2026-12-18 | 2 j |
 | [ ] | [Q05 Pasang pemantauan server](https://app.notion.com/p/42b9281641a980ba91bdd6dada4d9c2a) | Belum mulai | Tinggi | Backend | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | [J08 Opsional - Rovo agent Audience Auditor dan modul MCP](https://app.notion.com/p/42b9281641a980f1a289c775f29d24dd) | Belum mulai | Rendah | Forge | 2026-12-19 -> 2026-12-20 | 6 j |
@@ -36,26 +28,7 @@
 
 ---
 
-## 1. Dalam Proses (6 Task)
-
-### S7 Uji cepat - cek event Confluence untuk memicu sinkron
-
-- **Status:** Dalam Proses | **Prioritas:** Rendah | **Estimasi:** 2 jam
-- **Fase:** 02 Uji cepat | **Bagian:** Forge
-- **Jadwal:** 2026-12-05 s/d 2026-12-05 | **Kerjakan Setelah:** -
-- **Selesai Bila:** Daftar event yang tersedia tercatat, atau diputuskan hanya memakai sinkron terjadwal
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98065bc76f0127b075985)
-
-**Deskripsi:**  
-Event membuat artikel terbarui hampir seketika setelah diedit. Ini nilai tambah, bukan kewajiban.
-
-**Tutorial & Langkah Kerja:**
-1. Buka dokumentasi event produk Confluence di Forge.
-2. Cari event halaman diubah atau label ditambah.
-3. Bila ada, uji satu event ke endpoint sinkron.
-4. Bila tidak ada atau rumit, catat keputusan: cukup sinkron terjadwal dan tombol Sinkron sekarang.
-
----
+## 1. Dalam Proses (1 Task)
 
 ### I02 Kirim email link masuk
 
@@ -76,121 +49,7 @@ Kalau email masuk spam, klien tidak bisa login.
 
 ---
 
-### K05 Bangun Lihat sebagai klien
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 5 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-13 s/d 2026-12-14 | **Kerjakan Setelah:** B10, K02
-- **Selesai Bila:** Pratinjau sama persis dengan yang dilihat klien dan memakai fungsi penyaring yang sama
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9802ea7d5c64231b79a17)
-
-**Deskripsi:**  
-Fitur ini membuktikan izin bekerja. Admin dan juri bisa melihat dunia dari sisi klien mana pun.
-
-**Tutorial & Langkah Kerja:**
-1. Pilih organisasi dan, bila perlu, pengguna.
-2. Panggil alamat pratinjau yang memakai fungsi penyaring yang sama dengan portal.
-3. Tampilkan hasil dalam tampilan seperti portal dengan spanduk Mode pratinjau.
-4. Pastikan tidak ada jalur kode terpisah untuk pratinjau.
-
----
-
-### K06 Bangun halaman Pertanyaan tak terjawab
-
-- **Status:** Dalam Proses | **Prioritas:** Sedang | **Estimasi:** 3 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-14 s/d 2026-12-14 | **Kerjakan Setelah:** A03, K02
-- **Selesai Bila:** Pertanyaan yang tidak terjawab dikelompokkan dengan jumlahnya
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9800084b0cbaa7401b5d1)
-
-**Deskripsi:**  
-Daftar ini memberi tahu admin artikel apa yang perlu ditulis.
-
-**Tutorial & Langkah Kerja:**
-1. Ambil pesan dengan answered=false.
-2. Kelompokkan pertanyaan yang mirip dan hitung jumlahnya.
-3. Tampilkan terakhir ditanyakan dan organisasinya.
-4. Tambahkan tombol Tulis artikel di Confluence.
-
----
-
-### K07 Bangun dasbor angka
-
-- **Status:** Dalam Proses | **Prioritas:** Rendah | **Estimasi:** 4 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-14 s/d 2026-12-15 | **Kerjakan Setelah:** K02
-- **Selesai Bila:** Kartu angka sesuai data asli
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9800990aee27f02079a04)
-
-**Deskripsi:**  
-Dasbor menunjukkan dampak: berapa banyak pertanyaan terjawab dan berapa tiket yang tertangani. Bila waktu mepet, cukup tiga kartu angka.
-
-**Tutorial & Langkah Kerja:**
-1. Kartu: pertanyaan 7 hari terakhir, persentase terjawab, permintaan dibuat.
-2. Daftar artikel terpopuler per organisasi.
-3. Kartu artikel tanpa label.
-4. Cocokkan angka dengan data di database sebagai uji.
-
----
-
-### K08 Bangun halaman Pengaturan
-
-- **Status:** Dalam Proses | **Prioritas:** Sedang | **Estimasi:** 3 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-15 s/d 2026-12-16 | **Kerjakan Setelah:** K02, B12
-- **Selesai Bila:** Semua pengaturan tersimpan dan berpengaruh nyata
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980ac9418e66b2aca2509)
-
-**Deskripsi:**  
-Admin perlu mengendalikan asisten, bahasa, batas, dan data demo.
-
-**Tutorial & Langkah Kerja:**
-1. Saklar asisten aktif atau nonaktif.
-2. Pilihan bahasa bawaan dan batas pertanyaan per hari.
-3. Teks pemberitahuan privasi tentang pengiriman isi artikel ke penyedia AI.
-4. Tombol Sinkron sekarang, Muat data demo, dan Hapus data demo.
-
----
-
-## 2. Belum Mulai (12 Task)
-
-### B12 Riwayat sinkron dan tombol Sinkron sekarang
-
-- **Status:** Belum mulai | **Prioritas:** Sedang | **Estimasi:** 3 jam
-- **Fase:** 05 Backend dan sinkron | **Bagian:** Forge
-- **Jadwal:** 2026-12-08 s/d 2026-12-10 | **Kerjakan Setelah:** B05, B09
-- **Selesai Bila:** Setiap sinkron tercatat di sync_runs dan web trigger Sinkron sekarang memicu sinkron nyata
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6)
-
-**Deskripsi:**  
-Admin dan tim perlu tahu kapan terakhir sinkron dan apakah berhasil.
-
-**Tutorial & Langkah Kerja:**
-1. Catat awal dan akhir, jumlah artikel, jumlah organisasi, dan error di sync_runs.
-2. Pastikan web trigger memanggil endpoint sinkron yang sama dengan trigger terjadwal.
-3. Tampilkan status sinkron terakhir di konsol admin nanti.
-4. Uji dengan sinkron bergantian dari trigger dan tombol.
-
----
-
-### A04 Batas pemakaian AI
-
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 2 jam
-- **Fase:** 07 Asisten dan eskalasi | **Bagian:** Backend
-- **Jadwal:** 2026-12-14 s/d 2026-12-15 | **Kerjakan Setelah:** A02
-- **Selesai Bila:** Batas per tenant per hari dan per pengguna per jam aktif dengan pesan jelas
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980caaba7e2c799777d24)
-
-**Deskripsi:**  
-Mencegah tagihan membengkak, terutama saat juri mencoba.
-
-**Tutorial & Langkah Kerja:**
-1. Baca daily_ai_limit dari tenant.
-2. Bandingkan dengan ai_usage hari ini sebelum memanggil AI.
-3. Tambah batas per pengguna per jam.
-4. Tampilkan pesan yang jelas bila tercapai.
-
----
+## 2. Belum Mulai (9 Task)
 
 ### J05 Pasang perlindungan biaya dan penyalahgunaan
 
@@ -228,25 +87,6 @@ Juri memasang app di site kosong. Tanpa data contoh mereka tidak bisa mencoba ap
 3. Buat organisasi dan pelanggan di JSM bila diizinkan.
 4. Tandai semua data dengan is_demo agar bisa dihapus.
 5. Buat skrip bisa dijalankan berulang tanpa membuat data ganda.
-
----
-
-### J03 Tombol Muat dan Hapus data demo
-
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 2 jam
-- **Fase:** 09 Demo dan juri | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-18 s/d 2026-12-18 | **Kerjakan Setelah:** J01, K08
-- **Selesai Bila:** Hapus data demo tidak menyentuh data asli
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9805ea84acd079bff92f1)
-
-**Deskripsi:**  
-Admin atau juri bisa membersihkan data contoh kapan saja.
-
-**Tutorial & Langkah Kerja:**
-1. Tambahkan konfirmasi sebelum menghapus.
-2. Hapus hanya baris yang is_demo=true.
-3. Tampilkan ringkasan setelah selesai.
-4. Uji dengan data asli di samping data demo.
 
 ---
 

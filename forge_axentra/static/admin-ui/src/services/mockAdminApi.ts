@@ -1,12 +1,19 @@
 import type {
   AdminArticle,
   AdminOverview,
+  AdminSettings,
   ArticleVisibility,
   ClientOrg,
   ConfluenceSpace,
+  DashboardStats,
+  DemoActionResult,
   JsmProject,
   OrgsResponse,
+  PreviewArticleItem,
+  PreviewSearchResponse,
+  PreviewUserOption,
   SyncSummary,
+  UnansweredQuestionGroup,
   WizardConfig,
 } from '../types/admin';
 
@@ -300,4 +307,266 @@ export async function mockGetArticles(): Promise<AdminArticle[]> {
   const orgSeeds = loadMockOrgs();
   const validCodes = new Set(orgSeeds.map((o) => o.code.toLowerCase()));
   return MOCK_ARTICLE_SEEDS.map((seed) => computeArticleMeta(seed, validCodes));
+}
+
+const MOCK_ARTICLE_BODIES: Record<number, { excerpt: string; bodyText: string }> = {
+  101: {
+    excerpt: 'Langkah cepat melakukan reset password atau meminta link masuk baru di portal.',
+    bodyText:
+      'Buka halaman login portal, masukkan email kantor Anda, lalu klik Send magic link. Tautan berlaku 15 menit dan hanya dapat dipakai sekali.',
+  },
+  102: {
+    excerpt: 'Dokumentasi autentikasi token, rate limit, dan contoh payload API v2 untuk seluruh klien.',
+    bodyText:
+      'Gunakan Bearer token pada header Authorization. Endpoint v2 mendukung JSON UTF-8 dengan batas 120 request per menit.',
+  },
+  103: {
+    excerpt: 'Panduan instalasi profil WireGuard dan gateway VPN khusus karyawan PT Alfa.',
+    bodyText:
+      'Unduh profil vpn-alfa.conf dari IT Alfa, arahkan endpoint ke vpn.alfa.internal:51820, lalu aktifkan MFA sebelum terhubung.',
+  },
+  104: {
+    excerpt: 'Jadwal pemeliharaan rutin sistem PT Beta setiap hari Minggu pukul 01.00–03.00 WIB.',
+    bodyText:
+      'Selama jendela maintenance, sinkronisasi ERP PT Beta dijeda sementara. Hubungi tim support JSM jika ada kebutuhan darurat.',
+  },
+  105: {
+    excerpt: 'Rincian SLA prioritas tinggi dan jalur eskalasi khusus kontrak PT Gamma.',
+    bodyText:
+      'Tiket severity-1 dari PT Gamma ditargetkan mendapat respons pertama dalam 15 menit dengan eskalasi langsung ke on-call engineer.',
+  },
+  106: {
+    excerpt: 'Prosedur integrasi inventaris gudang bersama antara PT Alfa dan PT Beta.',
+    bodyText:
+      'Webhook stok dikirim setiap 5 menit ke endpoint gudang bersama. Pastikan header X-Partner-Org sesuai kode organisasi masing-masing.',
+  },
+};
+
+export const MOCK_PREVIEW_USERS: PreviewUserOption[] = [
+  { id: 1, name: 'Bima (PT Alfa)', email: 'bima@alfa.example', orgCodes: ['alfa'] },
+  { id: 2, name: 'Cici (PT Beta)', email: 'cici@beta.example', orgCodes: ['beta'] },
+  { id: 3, name: 'Dodi (PT Gamma)', email: 'dodi@gamma.example', orgCodes: ['gamma'] },
+  {
+    id: 4,
+    name: 'Rina (Multi-org: Alfa + Beta)',
+    email: 'rina@partner.example',
+    orgCodes: ['alfa', 'beta'],
+  },
+];
+
+/**
+ * Single audience-filtering predicate mirroring backend audienceFilter.service.js:
+ * - aud-internal always denies
+ * - aud-all OR any aud-org-<code in orgCodes> allows
+ * - unlabeled defaults to deny
+ */
+function filterArticlesByAudience(
+  orgCodes: string[],
+  searchQuery: string
+): PreviewArticleItem[] {
+  const allowedCodes = new Set(orgCodes.map((c) => c.toLowerCase()));
+  const q = searchQuery.trim().toLowerCase();
+
+  return MOCK_ARTICLE_SEEDS.filter((article) => {
+    const labels = article.rawLabels.map((l) => l.toLowerCase());
+    if (labels.includes('aud-internal')) return false;
+
+    const isPublic = labels.includes('aud-all');
+    const matchedOrgs = labels
+      .filter((l) => l.startsWith('aud-org-'))
+      .map((l) => l.slice('aud-org-'.length))
+      .filter((code) => allowedCodes.has(code));
+
+    if (!isPublic && matchedOrgs.length === 0) return false;
+
+    if (!q) return true;
+    const body = MOCK_ARTICLE_BODIES[article.id]?.bodyText || '';
+    return article.title.toLowerCase().includes(q) || body.toLowerCase().includes(q);
+  }).map((article) => {
+    const labels = article.rawLabels.map((l) => l.toLowerCase());
+    const matchedOrgCodes = labels
+      .filter((l) => l.startsWith('aud-org-'))
+      .map((l) => l.slice('aud-org-'.length))
+      .filter((code) => allowedCodes.has(code));
+
+    const content = MOCK_ARTICLE_BODIES[article.id] || {
+      excerpt: 'Article content preview.',
+      bodyText: 'Article content preview.',
+    };
+
+    return {
+      id: article.id,
+      title: article.title,
+      excerpt: content.excerpt,
+      bodyText: content.bodyText,
+      audienceBadge: matchedOrgCodes.length > 0 ? 'org' : 'all',
+      matchedOrgCodes,
+      updatedAt: article.syncedAt,
+    };
+  });
+}
+
+export async function mockPreviewSearch(
+  orgCodes: string[],
+  q: string
+): Promise<PreviewSearchResponse> {
+  await delay(140);
+  return {
+    orgCodes,
+    query: q,
+    articles: filterArticlesByAudience(orgCodes, q),
+  };
+}
+
+const MOCK_UNANSWERED_QUESTIONS: UnansweredQuestionGroup[] = [
+  {
+    id: 'q-1',
+    normalizedQuestion: 'How to configure SSO / SAML login for new employees?',
+    sampleQuestions: [
+      'Bagaimana cara mengaktifkan SSO SAML untuk karyawan baru?',
+      'Does the portal support Okta SSO login?',
+    ],
+    count: 7,
+    orgs: ['PT Alfa', 'PT Beta'],
+    lastAskedAt: '2026-12-08T05:10:00Z',
+    createArticleUrl:
+      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=SSO%20and%20SAML%20Login%20Guide',
+  },
+  {
+    id: 'q-2',
+    normalizedQuestion: 'How to whitelist static IP addresses for webhook delivery?',
+    sampleQuestions: [
+      'Daftar IP statis mana yang harus di-whitelist untuk webhook?',
+      'Webhook IP allowlist for production',
+    ],
+    count: 5,
+    orgs: ['PT Alfa'],
+    lastAskedAt: '2026-12-08T02:45:00Z',
+    createArticleUrl:
+      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=Webhook%20IP%20Allowlist',
+  },
+  {
+    id: 'q-3',
+    normalizedQuestion: 'Where can we download monthly SLA & uptime reports?',
+    sampleQuestions: ['Cara unduh laporan SLA bulanan untuk audit?'],
+    count: 3,
+    orgs: ['PT Gamma'],
+    lastAskedAt: '2026-12-07T14:20:00Z',
+    createArticleUrl:
+      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=Monthly%20SLA%20and%20Uptime%20Reports',
+  },
+  {
+    id: 'q-4',
+    normalizedQuestion: 'How to rotate API keys without downtime?',
+    sampleQuestions: ['Prosedur rotasi API key v2 tanpa memutus integrasi'],
+    count: 2,
+    orgs: ['PT Beta', 'PT Gamma'],
+    lastAskedAt: '2026-12-06T09:15:00Z',
+    createArticleUrl:
+      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=Zero-Downtime%20API%20Key%20Rotation',
+  },
+];
+
+export async function mockGetUnansweredQuestions(): Promise<UnansweredQuestionGroup[]> {
+  await delay(150);
+  return MOCK_UNANSWERED_QUESTIONS;
+}
+
+const SETTINGS_STORAGE_KEY = 'axentra_admin_settings_mock_v1';
+
+const DEFAULT_SETTINGS: AdminSettings = {
+  assistantEnabled: true,
+  defaultLanguage: 'en',
+  dailyAiLimit: 200,
+  demoDataLoaded: true,
+  lastSyncAt: '2026-12-08T03:30:00Z',
+};
+
+function loadMockSettings(): AdminSettings {
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (raw) {
+      return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AdminSettings>) };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { ...DEFAULT_SETTINGS };
+}
+
+function saveMockSettings(settings: AdminSettings): void {
+  try {
+    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function mockGetDashboardStats(): Promise<DashboardStats> {
+  await delay(160);
+  const orgSeeds = loadMockOrgs();
+  const validCodes = new Set(orgSeeds.map((o) => o.code.toLowerCase()));
+  const unlabeled = MOCK_ARTICLE_SEEDS.filter(
+    (s) => computeArticleMeta(s, validCodes).visibility === 'hidden_unlabeled'
+  ).length;
+
+  return {
+    questionsLast7Days: 142,
+    answeredRatePct: 84,
+    requestsCreated7Days: 19,
+    unlabeledArticlesCount: unlabeled,
+    topArticlesByOrg: [
+      { id: 103, title: 'Konfigurasi VPN kantor Alfa', orgName: 'PT Alfa', orgCode: 'alfa', views: 64, helpfulRate: 94 },
+      { id: 104, title: 'Jadwal maintenance Beta', orgName: 'PT Beta', orgCode: 'beta', views: 41, helpfulRate: 89 },
+      { id: 105, title: 'Perjanjian layanan khusus Gamma', orgName: 'PT Gamma', orgCode: 'gamma', views: 28, helpfulRate: 92 },
+      { id: 101, title: 'Cara reset password', orgName: 'All Organizations', orgCode: 'all', views: 87, helpfulRate: 97 },
+    ],
+    dailyActivity: [
+      { day: 'Mon', date: '2026-12-02', questions: 18, answeredByAi: 15, jsmRequests: 2 },
+      { day: 'Tue', date: '2026-12-03', questions: 24, answeredByAi: 20, jsmRequests: 3 },
+      { day: 'Wed', date: '2026-12-04', questions: 21, answeredByAi: 18, jsmRequests: 3 },
+      { day: 'Thu', date: '2026-12-05', questions: 27, answeredByAi: 23, jsmRequests: 4 },
+      { day: 'Fri', date: '2026-12-06', questions: 23, answeredByAi: 19, jsmRequests: 3 },
+      { day: 'Sat', date: '2026-12-07', questions: 14, answeredByAi: 11, jsmRequests: 2 },
+      { day: 'Sun', date: '2026-12-08', questions: 15, answeredByAi: 13, jsmRequests: 2 },
+    ],
+  };
+}
+
+export async function mockGetAdminSettings(): Promise<AdminSettings> {
+  await delay(140);
+  return loadMockSettings();
+}
+
+export async function mockUpdateAdminSettings(
+  partial: Partial<AdminSettings>
+): Promise<AdminSettings> {
+  await delay(180);
+  const next: AdminSettings = { ...loadMockSettings(), ...partial };
+  saveMockSettings(next);
+  return next;
+}
+
+export async function mockLoadDemoData(): Promise<DemoActionResult> {
+  await delay(450);
+  const current = loadMockSettings();
+  saveMockSettings({ ...current, demoDataLoaded: true, lastSyncAt: new Date().toISOString() });
+  return {
+    action: 'loaded',
+    orgsAffected: 3,
+    articlesAffected: 8,
+    message: 'Loaded 3 demo organizations (Alfa, Beta, Gamma) and 8 labeled articles.',
+  };
+}
+
+export async function mockClearDemoData(): Promise<DemoActionResult> {
+  await delay(400);
+  const current = loadMockSettings();
+  saveMockSettings({ ...current, demoDataLoaded: false });
+  return {
+    action: 'cleared',
+    orgsAffected: 3,
+    articlesAffected: 8,
+    message: 'Cleared all demo rows (is_demo = true). Real customer data was not touched.',
+  };
 }

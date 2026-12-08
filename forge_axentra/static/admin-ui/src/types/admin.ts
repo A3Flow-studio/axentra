@@ -1,11 +1,4 @@
-export type AdminTab =
-  | 'wizard'
-  | 'orgs'
-  | 'articles'
-  | 'preview'
-  | 'questions'
-  | 'dashboard'
-  | 'settings';
+export type AdminTab = 'overview' | 'kb' | 'audience' | 'settings' | 'wizard';
 
 export type DataSourceMode = 'remote' | 'mock';
 
@@ -84,4 +77,80 @@ export interface AdminArticle {
   syncedAt: string;
   confluenceUrl: string;
 }
+
+export interface PreviewUserOption {
+  id: number;
+  name: string;
+  email: string;
+  orgCodes: string[];
+}
+
+export interface PreviewArticleItem {
+  id: number;
+  title: string;
+  excerpt: string;
+  bodyText: string;
+  audienceBadge: 'all' | 'org';
+  matchedOrgCodes: string[];
+  updatedAt: string;
+}
+
+export interface PreviewSearchResponse {
+  orgCodes: string[];
+  query: string;
+  articles: PreviewArticleItem[];
+}
+
+export interface UnansweredQuestionGroup {
+  id: string;
+  normalizedQuestion: string;
+  sampleQuestions: string[];
+  count: number;
+  orgs: string[];
+  lastAskedAt: string;
+  createArticleUrl: string;
+}
+
+export interface TopArticleStat {
+  id: number;
+  title: string;
+  orgName: string;
+  orgCode: string;
+  views: number;
+  helpfulRate: number;
+}
+
+export interface DailyActivityPoint {
+  day: string;
+  date: string;
+  questions: number;
+  answeredByAi: number;
+  jsmRequests: number;
+}
+
+export interface DashboardStats {
+  questionsLast7Days: number;
+  answeredRatePct: number;
+  requestsCreated7Days: number;
+  unlabeledArticlesCount: number;
+  topArticlesByOrg: TopArticleStat[];
+  dailyActivity?: DailyActivityPoint[];
+}
+
+export interface AdminSettings {
+  assistantEnabled: boolean;
+  defaultLanguage: 'en' | 'id';
+  dailyAiLimit: number;
+  demoDataLoaded: boolean;
+  lastSyncAt: string | null;
+}
+
+export interface DemoActionResult {
+  action: 'loaded' | 'cleared';
+  orgsAffected: number;
+  articlesAffected: number;
+  message: string;
+}
+
+
 
