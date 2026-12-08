@@ -133,7 +133,13 @@ export function App() {
                 />
               )}
 
-              {tab === 'audience' && <AudiencePage />}
+              {tab === 'audience' && (
+                <AudiencePage
+                  syncing={syncing}
+                  onSyncNow={() => void handleSyncNow()}
+                  onNavigate={setTab}
+                />
+              )}
 
               {tab === 'wizard' && (
                 <WizardSection
