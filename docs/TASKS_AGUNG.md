@@ -1,32 +1,28 @@
 # Daftar Task Axentra — Agung Nugroho
 
-> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) pada **7 Desember 2026**.
+> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) pada **8 Desember 2026**.
 > Mencakup seluruh task milik **Agung Nugroho** yang berstatus **Dalam Proses** dan **Belum mulai**.
 
 ## Ringkasan
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 8 | 33 jam |
-| **Belum mulai** | 14 | 46 jam |
-| **Total Aktif** | **22** | **79 jam** |
+| **Dalam Proses** | 6 | 20 jam |
+| **Belum mulai** | 12 | 39 jam |
+| **Total Aktif** | **18** | **59 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
 | [ ] | [S7 Uji cepat - cek event Confluence untuk memicu sinkron](https://app.notion.com/p/42b9281641a98065bc76f0127b075985) | Dalam Proses | Rendah | Forge | 2026-12-05 -> 2026-12-05 | 2 j |
-| [ ] | [K01 Pilih modul halaman admin dan buat kerangka Forge](https://app.notion.com/p/42b9281641a98091bbf7f2a55e6cc448) | Dalam Proses | Tinggi | Konsol admin | 2026-12-07 -> 2026-12-09 | 6 j |
-| [ ] | [K02 Bangun wizard pengaturan awal](https://app.notion.com/p/42b9281641a980308169c08dad1f7900) | Dalam Proses | Tinggi | Konsol admin | 2026-12-09 -> 2026-12-11 | 6 j |
 | [ ] | [I02 Kirim email link masuk](https://app.notion.com/p/42b9281641a98091be3ec0792772a460) | Dalam Proses | Tinggi | Backend | 2026-12-11 -> 2026-12-12 | 3 j |
-| [ ] | [K03 Bangun halaman Organisasi](https://app.notion.com/p/42b9281641a9800db6c7e57562418dce) | Dalam Proses | Tinggi | Konsol admin | 2026-12-11 -> 2026-12-12 | 4 j |
-| [ ] | [K04 Bangun halaman Artikel dan filter Tanpa label](https://app.notion.com/p/42b9281641a980b0b8f8dd584fe5332b) | Dalam Proses | Tinggi | Konsol admin | 2026-12-12 -> 2026-12-13 | 4 j |
 | [ ] | [K05 Bangun Lihat sebagai klien](https://app.notion.com/p/42b9281641a9802ea7d5c64231b79a17) | Dalam Proses | Tinggi | Konsol admin | 2026-12-13 -> 2026-12-14 | 5 j |
 | [ ] | [K06 Bangun halaman Pertanyaan tak terjawab](https://app.notion.com/p/42b9281641a9800084b0cbaa7401b5d1) | Dalam Proses | Sedang | Konsol admin | 2026-12-14 -> 2026-12-14 | 3 j |
+| [ ] | [K07 Bangun dasbor angka](https://app.notion.com/p/42b9281641a9800990aee27f02079a04) | Dalam Proses | Rendah | Konsol admin | 2026-12-14 -> 2026-12-15 | 4 j |
+| [ ] | [K08 Bangun halaman Pengaturan](https://app.notion.com/p/42b9281641a980ac9418e66b2aca2509) | Dalam Proses | Sedang | Konsol admin | 2026-12-15 -> 2026-12-16 | 3 j |
 | [ ] | [B12 Riwayat sinkron dan tombol Sinkron sekarang](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6) | Belum mulai | Sedang | Forge | 2026-12-08 -> 2026-12-10 | 3 j |
 | [ ] | [A04 Batas pemakaian AI](https://app.notion.com/p/42b9281641a980caaba7e2c799777d24) | Belum mulai | Tinggi | Backend | 2026-12-14 -> 2026-12-15 | 2 j |
-| [ ] | [K07 Bangun dasbor angka](https://app.notion.com/p/42b9281641a9800990aee27f02079a04) | Belum mulai | Rendah | Konsol admin | 2026-12-14 -> 2026-12-15 | 4 j |
-| [ ] | [K08 Bangun halaman Pengaturan](https://app.notion.com/p/42b9281641a980ac9418e66b2aca2509) | Belum mulai | Sedang | Konsol admin | 2026-12-15 -> 2026-12-16 | 3 j |
 | [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Belum mulai | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
 | [ ] | [J01 Skrip pembuat data demo di Confluence dan JSM](https://app.notion.com/p/42b9281641a9806bb90dfdbda2a13b9f) | Belum mulai | Tinggi | Forge | 2026-12-15 -> 2026-12-18 | 6 j |
 | [ ] | [J03 Tombol Muat dan Hapus data demo](https://app.notion.com/p/42b9281641a9805ea84acd079bff92f1) | Belum mulai | Tinggi | Konsol admin | 2026-12-18 -> 2026-12-18 | 2 j |
@@ -40,7 +36,7 @@
 
 ---
 
-## 1. Dalam Proses (8 Task)
+## 1. Dalam Proses (6 Task)
 
 ### S7 Uji cepat - cek event Confluence untuk memicu sinkron
 
@@ -61,48 +57,6 @@ Event membuat artikel terbarui hampir seketika setelah diedit. Ini nilai tambah,
 
 ---
 
-### K01 Pilih modul halaman admin dan buat kerangka Forge
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 6 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-07 s/d 2026-12-09 | **Kerjakan Setelah:** S1, S2, D03
-- **Selesai Bila:** Halaman admin muncul di Confluence dan menampilkan satu kalimat yang berasal dari server kita
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98091bbf7f2a55e6cc448)
-
-**Deskripsi:**  
-Konsol admin tampil di dalam Atlassian. Pertama kita buat kerangkanya dan pastikan bisa memanggil server.
-
-**Tutorial & Langkah Kerja:**
-1. Cari di dokumentasi daftar modul halaman admin Confluence dan pilih yang cocok.
-2. Tambahkan modulnya ke manifest.yml dengan tampilan React (Custom UI) di folder terpisah.
-3. Dari tampilan, panggil server kita lewat fitur resmi Forge (invokeRemote dari @forge/bridge).
-4. Di server, buat alamat /forge/admin/overview yang menjawab satu kalimat contoh.
-5. Deploy, install ulang, buka halaman dan pastikan kalimat muncul.
-Kalau macet: Panggilan gagal: cek pengaturan autentikasi endpoint untuk panggilan dari tampilan di manifest.
-Referensi: https://developer.atlassian.com/platform/forge/remote/calling-from-frontend | https://developer.atlassian.com/platform/forge/manifest-reference/endpoint
-
----
-
-### K02 Bangun wizard pengaturan awal
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 6 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-09 s/d 2026-12-11 | **Kerjakan Setelah:** K01, B12
-- **Selesai Bila:** Admin baru menyelesaikan pengaturan dalam 5 menit tanpa bantuan
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980308169c08dad1f7900)
-
-**Deskripsi:**  
-Wizard adalah kesan pertama juri. Empat langkah: ruang Confluence, project JSM, nama dan alamat portal, sinkron pertama. Bila waktu mepet, cukup dua langkah: pilih ruang Confluence dan project JSM, lalu sinkron.
-
-**Tutorial & Langkah Kerja:**
-1. Buat langkah 1: pilih ruang Confluence (daftar dari API).
-2. Langkah 2: pilih project JSM.
-3. Langkah 3: isi nama portal, alamat singkat (slug), dan bahasa bawaan.
-4. Langkah 4: tekan Sinkron dan tampilkan ringkasan: jumlah artikel, organisasi, dan artikel tanpa label.
-5. Simpan kemajuan agar bisa dilanjutkan.
-
----
-
 ### I02 Kirim email link masuk
 
 - **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 3 jam
@@ -119,43 +73,6 @@ Kalau email masuk spam, klien tidak bisa login.
 2. Pasang pustaka layanan email dan kirim dari alamat domain yang sudah diatur.
 3. Kirim ke Gmail dan Outlook, cek di kotak masuk.
 4. Bila masuk spam, cek ulang DNS SPF dan DKIM.
-
----
-
-### K03 Bangun halaman Organisasi
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 4 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-11 s/d 2026-12-12 | **Kerjakan Setelah:** K02, B09
-- **Selesai Bila:** Kode organisasi bisa diubah dan tersimpan
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9800db6c7e57562418dce)
-
-**Deskripsi:**  
-Admin mencocokkan organisasi JSM dengan kode yang dipakai di label.
-
-**Tutorial & Langkah Kerja:**
-1. Tabel: nama organisasi, kode, jumlah anggota, jumlah artikel yang terlihat.
-2. Kode bisa diedit dengan validasi: huruf kecil, angka, dan tanda hubung.
-3. Tampilkan peringatan bila ada label aud-org yang tidak punya organisasi.
-
----
-
-### K04 Bangun halaman Artikel dan filter Tanpa label
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 4 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-12 s/d 2026-12-13 | **Kerjakan Setelah:** K02, B07
-- **Selesai Bila:** Artikel tanpa label mudah terlihat dan ada tombol buka di Confluence
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980b0b8f8dd584fe5332b)
-
-**Deskripsi:**  
-Artikel tanpa label tidak tampil ke klien. Admin harus tahu daftarnya agar tidak ada yang terlewat.
-
-**Tutorial & Langkah Kerja:**
-1. Tabel: judul, audiens, status tampil atau tersembunyi, waktu sinkron terakhir.
-2. Filter Tanpa label dan filter menurut organisasi.
-3. Tombol Buka di Confluence.
-4. Teks bantuan Cara memberi label.
 
 ---
 
@@ -197,7 +114,45 @@ Daftar ini memberi tahu admin artikel apa yang perlu ditulis.
 
 ---
 
-## 2. Belum Mulai (14 Task)
+### K07 Bangun dasbor angka
+
+- **Status:** Dalam Proses | **Prioritas:** Rendah | **Estimasi:** 4 jam
+- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
+- **Jadwal:** 2026-12-14 s/d 2026-12-15 | **Kerjakan Setelah:** K02
+- **Selesai Bila:** Kartu angka sesuai data asli
+- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9800990aee27f02079a04)
+
+**Deskripsi:**  
+Dasbor menunjukkan dampak: berapa banyak pertanyaan terjawab dan berapa tiket yang tertangani. Bila waktu mepet, cukup tiga kartu angka.
+
+**Tutorial & Langkah Kerja:**
+1. Kartu: pertanyaan 7 hari terakhir, persentase terjawab, permintaan dibuat.
+2. Daftar artikel terpopuler per organisasi.
+3. Kartu artikel tanpa label.
+4. Cocokkan angka dengan data di database sebagai uji.
+
+---
+
+### K08 Bangun halaman Pengaturan
+
+- **Status:** Dalam Proses | **Prioritas:** Sedang | **Estimasi:** 3 jam
+- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
+- **Jadwal:** 2026-12-15 s/d 2026-12-16 | **Kerjakan Setelah:** K02, B12
+- **Selesai Bila:** Semua pengaturan tersimpan dan berpengaruh nyata
+- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980ac9418e66b2aca2509)
+
+**Deskripsi:**  
+Admin perlu mengendalikan asisten, bahasa, batas, dan data demo.
+
+**Tutorial & Langkah Kerja:**
+1. Saklar asisten aktif atau nonaktif.
+2. Pilihan bahasa bawaan dan batas pertanyaan per hari.
+3. Teks pemberitahuan privasi tentang pengiriman isi artikel ke penyedia AI.
+4. Tombol Sinkron sekarang, Muat data demo, dan Hapus data demo.
+
+---
+
+## 2. Belum Mulai (12 Task)
 
 ### B12 Riwayat sinkron dan tombol Sinkron sekarang
 
@@ -234,44 +189,6 @@ Mencegah tagihan membengkak, terutama saat juri mencoba.
 2. Bandingkan dengan ai_usage hari ini sebelum memanggil AI.
 3. Tambah batas per pengguna per jam.
 4. Tampilkan pesan yang jelas bila tercapai.
-
----
-
-### K07 Bangun dasbor angka
-
-- **Status:** Belum mulai | **Prioritas:** Rendah | **Estimasi:** 4 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-14 s/d 2026-12-15 | **Kerjakan Setelah:** K02
-- **Selesai Bila:** Kartu angka sesuai data asli
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9800990aee27f02079a04)
-
-**Deskripsi:**  
-Dasbor menunjukkan dampak: berapa banyak pertanyaan terjawab dan berapa tiket yang tertangani. Bila waktu mepet, cukup tiga kartu angka.
-
-**Tutorial & Langkah Kerja:**
-1. Kartu: pertanyaan 7 hari terakhir, persentase terjawab, permintaan dibuat.
-2. Daftar artikel terpopuler per organisasi.
-3. Kartu artikel tanpa label.
-4. Cocokkan angka dengan data di database sebagai uji.
-
----
-
-### K08 Bangun halaman Pengaturan
-
-- **Status:** Belum mulai | **Prioritas:** Sedang | **Estimasi:** 3 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-15 s/d 2026-12-16 | **Kerjakan Setelah:** K02, B12
-- **Selesai Bila:** Semua pengaturan tersimpan dan berpengaruh nyata
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980ac9418e66b2aca2509)
-
-**Deskripsi:**  
-Admin perlu mengendalikan asisten, bahasa, batas, dan data demo.
-
-**Tutorial & Langkah Kerja:**
-1. Saklar asisten aktif atau nonaktif.
-2. Pilihan bahasa bawaan dan batas pertanyaan per hari.
-3. Teks pemberitahuan privasi tentang pengiriman isi artikel ke penyedia AI.
-4. Tombol Sinkron sekarang, Muat data demo, dan Hapus data demo.
 
 ---
 

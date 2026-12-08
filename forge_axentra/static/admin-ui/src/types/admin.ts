@@ -57,3 +57,31 @@ export interface RemoteResult<T> {
   data: T;
   source: DataSourceMode;
 }
+
+export interface ClientOrg {
+  id: number;
+  jsmOrgId: string;
+  name: string;
+  code: string;
+  memberCount: number;
+  visibleArticleCount: number;
+}
+
+export interface OrgsResponse {
+  orgs: ClientOrg[];
+  orphanOrgLabels: string[];
+}
+
+export type ArticleVisibility = 'visible' | 'hidden_unlabeled' | 'hidden_internal' | 'hidden_unmatched';
+
+export interface AdminArticle {
+  id: number;
+  confluencePageId: string;
+  title: string;
+  rawLabels: string[];
+  audiences: string[];
+  visibility: ArticleVisibility;
+  syncedAt: string;
+  confluenceUrl: string;
+}
+
