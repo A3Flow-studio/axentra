@@ -7,18 +7,19 @@
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 6 | 20 jam |
+| **Dalam Proses** | 7 | 25 jam |
 | **Belum mulai** | 12 | 39 jam |
-| **Total Aktif** | **18** | **59 jam** |
+| **Total Aktif** | **19** | **64 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
 | [ ] | [S7 Uji cepat - cek event Confluence untuk memicu sinkron](https://app.notion.com/p/42b9281641a98065bc76f0127b075985) | Dalam Proses | Rendah | Forge | 2026-12-05 -> 2026-12-05 | 2 j |
+| [ ] | [D06 Siapkan proyek portal React dengan data tiruan](https://app.notion.com/p/42b9281641a9808eb97af612e0987854) | Dalam Proses | Tinggi | Portal | 2026-12-06 -> 2026-12-07 | 4 j |
+| [ ] | [D07 Bangun layar Masuk dan Link tidak valid](https://app.notion.com/p/42b9281641a9804ba385dc63995efee7) | Dalam Proses | Tinggi | Portal | 2026-12-07 -> 2026-12-08 | 4 j |
+| [ ] | [D08 Bangun layar Beranda](https://app.notion.com/p/42b9281641a980b2abccf4047aec787a) | Dalam Proses | Tinggi | Portal | 2026-12-08 -> 2026-12-09 | 5 j |
 | [ ] | [I02 Kirim email link masuk](https://app.notion.com/p/42b9281641a98091be3ec0792772a460) | Dalam Proses | Tinggi | Backend | 2026-12-11 -> 2026-12-12 | 3 j |
-| [ ] | [K05 Bangun Lihat sebagai klien](https://app.notion.com/p/42b9281641a9802ea7d5c64231b79a17) | Dalam Proses | Tinggi | Konsol admin | 2026-12-13 -> 2026-12-14 | 5 j |
-| [ ] | [K06 Bangun halaman Pertanyaan tak terjawab](https://app.notion.com/p/42b9281641a9800084b0cbaa7401b5d1) | Dalam Proses | Sedang | Konsol admin | 2026-12-14 -> 2026-12-14 | 3 j |
 | [ ] | [K07 Bangun dasbor angka](https://app.notion.com/p/42b9281641a9800990aee27f02079a04) | Dalam Proses | Rendah | Konsol admin | 2026-12-14 -> 2026-12-15 | 4 j |
 | [ ] | [K08 Bangun halaman Pengaturan](https://app.notion.com/p/42b9281641a980ac9418e66b2aca2509) | Dalam Proses | Sedang | Konsol admin | 2026-12-15 -> 2026-12-16 | 3 j |
 | [ ] | [B12 Riwayat sinkron dan tombol Sinkron sekarang](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6) | Belum mulai | Sedang | Forge | 2026-12-08 -> 2026-12-10 | 3 j |
@@ -36,7 +37,7 @@
 
 ---
 
-## 1. Dalam Proses (6 Task)
+## 1. Dalam Proses (7 Task)
 
 ### S7 Uji cepat - cek event Confluence untuk memicu sinkron
 
@@ -57,6 +58,71 @@ Event membuat artikel terbarui hampir seketika setelah diedit. Ini nilai tambah,
 
 ---
 
+### D06 Siapkan proyek portal React dengan data tiruan
+
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 4 jam
+- **Fase:** 04 Desain dan UI | **Bagian:** Portal
+- **Jadwal:** 2026-12-06 s/d 2026-12-07 | **Kerjakan Setelah:** D04
+- **Selesai Bila:** Proyek portal berjalan, punya komponen dasar, dan sudah ter-deploy ke Vercel atau Netlify memakai data tiruan
+- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9808eb97af612e0987854)
+
+**Deskripsi:**  
+Kita membangun tampilan lebih dulu dengan data tiruan (data contoh di dalam kode) supaya UI maju tanpa menunggu backend.
+
+**Tutorial & Langkah Kerja:**
+1. Di folder portal jalankan `npm create vite@latest . -- --template react`.
+2. Pasang Tailwind CSS, react-router-dom, dan react-i18next.
+3. Susun folder: src/pages, src/components, src/api, src/i18n.
+4. Buat komponen dasar: Button, Input, Card, Chip, EmptyState, Spinner.
+5. Buat src/api dengan fungsi palsu yang mengembalikan data contoh JSON setelah jeda 300 milidetik.
+6. Deploy ke Vercel atau Netlify: hubungkan GitHub, root folder portal.
+7. Kalau macet saat deploy atau pengaturan server, minta bantuan Agung atau Zanuar.
+Kalau macet: Halaman putih di server: cek pengaturan arah ulang (rewrite) ke index.html untuk router.
+
+---
+
+### D07 Bangun layar Masuk dan Link tidak valid
+
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 4 jam
+- **Fase:** 04 Desain dan UI | **Bagian:** Portal
+- **Jadwal:** 2026-12-07 s/d 2026-12-08 | **Kerjakan Setelah:** D05, D06
+- **Selesai Bila:** Layar Masuk menampilkan semua keadaan: awal, mengirim, terkirim dengan hitung mundur kirim ulang, dan error
+- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9804ba385dc63995efee7)
+
+**Deskripsi:**  
+Layar pertama yang dilihat klien. Harus jelas dan tidak membocorkan apakah email terdaftar.
+
+**Tutorial & Langkah Kerja:**
+1. Ikuti desain final layar Masuk.
+2. Buat kolom email dan tombol Kirim link masuk.
+3. Setelah kirim, tampilkan pesan netral: jika email terdaftar, link masuk sudah dikirim.
+4. Tombol kirim ulang aktif setelah 60 detik.
+5. Buat layar Link tidak valid dengan tombol kembali ke Masuk.
+6. Hubungkan ke fungsi api palsu dulu.
+
+---
+
+### D08 Bangun layar Beranda
+
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 5 jam
+- **Fase:** 04 Desain dan UI | **Bagian:** Portal
+- **Jadwal:** 2026-12-08 s/d 2026-12-09 | **Kerjakan Setelah:** D07
+- **Selesai Bila:** Beranda menampilkan pencarian, tombol Tanya asisten, artikel untuk organisasi, artikel umum, dan permintaan terakhir
+- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980b2abccf4047aec787a)
+
+**Deskripsi:**  
+Beranda adalah titik awal klien setiap hari.
+
+**Tutorial & Langkah Kerja:**
+1. Ikuti desain final.
+2. Buat kotak pencarian besar dan tombol Tanya asisten.
+3. Buat daftar Artikel untuk organisasi dan Artikel umum dengan chip label.
+4. Buat bagian Permintaan terakhir saya.
+5. Untuk pengguna di beberapa organisasi, tampilkan kelompok per organisasi.
+6. Pastikan tampilan rapi di ponsel.
+
+---
+
 ### I02 Kirim email link masuk
 
 - **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 3 jam
@@ -73,44 +139,6 @@ Kalau email masuk spam, klien tidak bisa login.
 2. Pasang pustaka layanan email dan kirim dari alamat domain yang sudah diatur.
 3. Kirim ke Gmail dan Outlook, cek di kotak masuk.
 4. Bila masuk spam, cek ulang DNS SPF dan DKIM.
-
----
-
-### K05 Bangun Lihat sebagai klien
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 5 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-13 s/d 2026-12-14 | **Kerjakan Setelah:** B10, K02
-- **Selesai Bila:** Pratinjau sama persis dengan yang dilihat klien dan memakai fungsi penyaring yang sama
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9802ea7d5c64231b79a17)
-
-**Deskripsi:**  
-Fitur ini membuktikan izin bekerja. Admin dan juri bisa melihat dunia dari sisi klien mana pun.
-
-**Tutorial & Langkah Kerja:**
-1. Pilih organisasi dan, bila perlu, pengguna.
-2. Panggil alamat pratinjau yang memakai fungsi penyaring yang sama dengan portal.
-3. Tampilkan hasil dalam tampilan seperti portal dengan spanduk Mode pratinjau.
-4. Pastikan tidak ada jalur kode terpisah untuk pratinjau.
-
----
-
-### K06 Bangun halaman Pertanyaan tak terjawab
-
-- **Status:** Dalam Proses | **Prioritas:** Sedang | **Estimasi:** 3 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-14 s/d 2026-12-14 | **Kerjakan Setelah:** A03, K02
-- **Selesai Bila:** Pertanyaan yang tidak terjawab dikelompokkan dengan jumlahnya
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9800084b0cbaa7401b5d1)
-
-**Deskripsi:**  
-Daftar ini memberi tahu admin artikel apa yang perlu ditulis.
-
-**Tutorial & Langkah Kerja:**
-1. Ambil pesan dengan answered=false.
-2. Kelompokkan pertanyaan yang mirip dan hitung jumlahnya.
-3. Tampilkan terakhir ditanyakan dan organisasinya.
-4. Tambahkan tombol Tulis artikel di Confluence.
 
 ---
 

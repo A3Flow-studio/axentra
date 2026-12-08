@@ -1,9 +1,12 @@
 import type {
   AdminArticle,
   AdminOverview,
+  AdminSettings,
   ArticleVisibility,
   ClientOrg,
   ConfluenceSpace,
+  DashboardStats,
+  DemoActionResult,
   JsmProject,
   OrgsResponse,
   PreviewArticleItem,
@@ -467,4 +470,94 @@ const MOCK_UNANSWERED_QUESTIONS: UnansweredQuestionGroup[] = [
 export async function mockGetUnansweredQuestions(): Promise<UnansweredQuestionGroup[]> {
   await delay(150);
   return MOCK_UNANSWERED_QUESTIONS;
+}
+
+const SETTINGS_STORAGE_KEY = 'axentra_admin_settings_mock_v1';
+
+const DEFAULT_SETTINGS: AdminSettings = {
+  assistantEnabled: true,
+  defaultLanguage: 'en',
+  dailyAiLimit: 200,
+  demoDataLoaded: true,
+  lastSyncAt: '2026-12-08T03:30:00Z',
+};
+
+function loadMockSettings(): AdminSettings {
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (raw) {
+      return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AdminSettings>) };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { ...DEFAULT_SETTINGS };
+}
+
+function saveMockSettings(settings: AdminSettings): void {
+  try {
+    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function mockGetDashboardStats(): Promise<DashboardStats> {
+  await delay(160);
+  const orgSeeds = loadMockOrgs();
+  const validCodes = new Set(orgSeeds.map((o) => o.code.toLowerCase()));
+  const unlabeled = MOCK_ARTICLE_SEEDS.filter(
+    (s) => computeArticleMeta(s, validCodes).visibility === 'hidden_unlabeled'
+  ).length;
+
+  return {
+    questionsLast7Days: 142,
+    answeredRatePct: 84,
+    requestsCreated7Days: 19,
+    unlabeledArticlesCount: unlabeled,
+    topArticlesByOrg: [
+      { id: 103, title: 'Konfigurasi VPN kantor Alfa', orgName: 'PT Alfa', orgCode: 'alfa', views: 64, helpfulRate: 94 },
+      { id: 104, title: 'Jadwal maintenance Beta', orgName: 'PT Beta', orgCode: 'beta', views: 41, helpfulRate: 89 },
+      { id: 105, title: 'Perjanjian layanan khusus Gamma', orgName: 'PT Gamma', orgCode: 'gamma', views: 28, helpfulRate: 92 },
+      { id: 101, title: 'Cara reset password', orgName: 'All Organizations', orgCode: 'all', views: 87, helpfulRate: 97 },
+    ],
+  };
+}
+
+export async function mockGetAdminSettings(): Promise<AdminSettings> {
+  await delay(140);
+  return loadMockSettings();
+}
+
+export async function mockUpdateAdminSettings(
+  partial: Partial<AdminSettings>
+): Promise<AdminSettings> {
+  await delay(180);
+  const next: AdminSettings = { ...loadMockSettings(), ...partial };
+  saveMockSettings(next);
+  return next;
+}
+
+export async function mockLoadDemoData(): Promise<DemoActionResult> {
+  await delay(450);
+  const current = loadMockSettings();
+  saveMockSettings({ ...current, demoDataLoaded: true, lastSyncAt: new Date().toISOString() });
+  return {
+    action: 'loaded',
+    orgsAffected: 3,
+    articlesAffected: 8,
+    message: 'Loaded 3 demo organizations (Alfa, Beta, Gamma) and 8 labeled articles.',
+  };
+}
+
+export async function mockClearDemoData(): Promise<DemoActionResult> {
+  await delay(400);
+  const current = loadMockSettings();
+  saveMockSettings({ ...current, demoDataLoaded: false });
+  return {
+    action: 'cleared',
+    orgsAffected: 3,
+    articlesAffected: 8,
+    message: 'Cleared all demo rows (is_demo = true). Real customer data was not touched.',
+  };
 }
