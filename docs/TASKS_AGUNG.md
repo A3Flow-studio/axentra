@@ -7,23 +7,19 @@
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 4 | 16 jam |
-| **Belum mulai** | 12 | 39 jam |
-| **Total Aktif** | **16** | **55 jam** |
+| **Dalam Proses** | 3 | 8 jam |
+| **Belum mulai** | 9 | 32 jam |
+| **Total Aktif** | **12** | **40 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
-| [ ] | [D06 Siapkan proyek portal React dengan data tiruan](https://app.notion.com/p/42b9281641a9808eb97af612e0987854) | Dalam Proses | Tinggi | Portal | 2026-12-06 -> 2026-12-07 | 4 j |
-| [ ] | [D07 Bangun layar Masuk dan Link tidak valid](https://app.notion.com/p/42b9281641a9804ba385dc63995efee7) | Dalam Proses | Tinggi | Portal | 2026-12-07 -> 2026-12-08 | 4 j |
-| [ ] | [D08 Bangun layar Beranda](https://app.notion.com/p/42b9281641a980b2abccf4047aec787a) | Dalam Proses | Tinggi | Portal | 2026-12-08 -> 2026-12-09 | 5 j |
+| [ ] | [B12 Riwayat sinkron dan tombol Sinkron sekarang](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6) | Dalam Proses | Sedang | Forge | 2026-12-08 -> 2026-12-10 | 3 j |
 | [ ] | [I02 Kirim email link masuk](https://app.notion.com/p/42b9281641a98091be3ec0792772a460) | Dalam Proses | Tinggi | Backend | 2026-12-11 -> 2026-12-12 | 3 j |
-| [ ] | [B12 Riwayat sinkron dan tombol Sinkron sekarang](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6) | Belum mulai | Sedang | Forge | 2026-12-08 -> 2026-12-10 | 3 j |
-| [ ] | [A04 Batas pemakaian AI](https://app.notion.com/p/42b9281641a980caaba7e2c799777d24) | Belum mulai | Tinggi | Backend | 2026-12-14 -> 2026-12-15 | 2 j |
+| [ ] | [J03 Tombol Muat dan Hapus data demo](https://app.notion.com/p/42b9281641a9805ea84acd079bff92f1) | Dalam Proses | Tinggi | Konsol admin | 2026-12-18 -> 2026-12-18 | 2 j |
 | [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Belum mulai | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
 | [ ] | [J01 Skrip pembuat data demo di Confluence dan JSM](https://app.notion.com/p/42b9281641a9806bb90dfdbda2a13b9f) | Belum mulai | Tinggi | Forge | 2026-12-15 -> 2026-12-18 | 6 j |
-| [ ] | [J03 Tombol Muat dan Hapus data demo](https://app.notion.com/p/42b9281641a9805ea84acd079bff92f1) | Belum mulai | Tinggi | Konsol admin | 2026-12-18 -> 2026-12-18 | 2 j |
 | [ ] | [J06 Buat link instalasi production](https://app.notion.com/p/42b9281641a98075a669ee868ef9f4ec) | Belum mulai | Tinggi | Forge | 2026-12-17 -> 2026-12-18 | 2 j |
 | [ ] | [Q05 Pasang pemantauan server](https://app.notion.com/p/42b9281641a980ba91bdd6dada4d9c2a) | Belum mulai | Tinggi | Backend | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | [J08 Opsional - Rovo agent Audience Auditor dan modul MCP](https://app.notion.com/p/42b9281641a980f1a289c775f29d24dd) | Belum mulai | Rendah | Forge | 2026-12-19 -> 2026-12-20 | 6 j |
@@ -34,70 +30,24 @@
 
 ---
 
-## 1. Dalam Proses (4 Task)
+## 1. Dalam Proses (3 Task)
 
-### D06 Siapkan proyek portal React dengan data tiruan
+### B12 Riwayat sinkron dan tombol Sinkron sekarang
 
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 4 jam
-- **Fase:** 04 Desain dan UI | **Bagian:** Portal
-- **Jadwal:** 2026-12-06 s/d 2026-12-07 | **Kerjakan Setelah:** D04
-- **Selesai Bila:** Proyek portal berjalan, punya komponen dasar, dan sudah ter-deploy ke Vercel atau Netlify memakai data tiruan
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9808eb97af612e0987854)
-
-**Deskripsi:**  
-Kita membangun tampilan lebih dulu dengan data tiruan (data contoh di dalam kode) supaya UI maju tanpa menunggu backend.
-
-**Tutorial & Langkah Kerja:**
-1. Di folder portal jalankan `npm create vite@latest . -- --template react`.
-2. Pasang Tailwind CSS, react-router-dom, dan react-i18next.
-3. Susun folder: src/pages, src/components, src/api, src/i18n.
-4. Buat komponen dasar: Button, Input, Card, Chip, EmptyState, Spinner.
-5. Buat src/api dengan fungsi palsu yang mengembalikan data contoh JSON setelah jeda 300 milidetik.
-6. Deploy ke Vercel atau Netlify: hubungkan GitHub, root folder portal.
-7. Kalau macet saat deploy atau pengaturan server, minta bantuan Agung atau Zanuar.
-Kalau macet: Halaman putih di server: cek pengaturan arah ulang (rewrite) ke index.html untuk router.
-
----
-
-### D07 Bangun layar Masuk dan Link tidak valid
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 4 jam
-- **Fase:** 04 Desain dan UI | **Bagian:** Portal
-- **Jadwal:** 2026-12-07 s/d 2026-12-08 | **Kerjakan Setelah:** D05, D06
-- **Selesai Bila:** Layar Masuk menampilkan semua keadaan: awal, mengirim, terkirim dengan hitung mundur kirim ulang, dan error
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9804ba385dc63995efee7)
+- **Status:** Dalam Proses | **Prioritas:** Sedang | **Estimasi:** 3 jam
+- **Fase:** 05 Backend dan sinkron | **Bagian:** Forge
+- **Jadwal:** 2026-12-08 s/d 2026-12-10 | **Kerjakan Setelah:** B05, B09
+- **Selesai Bila:** Setiap sinkron tercatat di sync_runs dan web trigger Sinkron sekarang memicu sinkron nyata
+- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6)
 
 **Deskripsi:**  
-Layar pertama yang dilihat klien. Harus jelas dan tidak membocorkan apakah email terdaftar.
+Admin dan tim perlu tahu kapan terakhir sinkron dan apakah berhasil.
 
 **Tutorial & Langkah Kerja:**
-1. Ikuti desain final layar Masuk.
-2. Buat kolom email dan tombol Kirim link masuk.
-3. Setelah kirim, tampilkan pesan netral: jika email terdaftar, link masuk sudah dikirim.
-4. Tombol kirim ulang aktif setelah 60 detik.
-5. Buat layar Link tidak valid dengan tombol kembali ke Masuk.
-6. Hubungkan ke fungsi api palsu dulu.
-
----
-
-### D08 Bangun layar Beranda
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 5 jam
-- **Fase:** 04 Desain dan UI | **Bagian:** Portal
-- **Jadwal:** 2026-12-08 s/d 2026-12-09 | **Kerjakan Setelah:** D07
-- **Selesai Bila:** Beranda menampilkan pencarian, tombol Tanya asisten, artikel untuk organisasi, artikel umum, dan permintaan terakhir
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980b2abccf4047aec787a)
-
-**Deskripsi:**  
-Beranda adalah titik awal klien setiap hari.
-
-**Tutorial & Langkah Kerja:**
-1. Ikuti desain final.
-2. Buat kotak pencarian besar dan tombol Tanya asisten.
-3. Buat daftar Artikel untuk organisasi dan Artikel umum dengan chip label.
-4. Buat bagian Permintaan terakhir saya.
-5. Untuk pengguna di beberapa organisasi, tampilkan kelompok per organisasi.
-6. Pastikan tampilan rapi di ponsel.
+1. Catat awal dan akhir, jumlah artikel, jumlah organisasi, dan error di sync_runs.
+2. Pastikan web trigger memanggil endpoint sinkron yang sama dengan trigger terjadwal.
+3. Tampilkan status sinkron terakhir di konsol admin nanti.
+4. Uji dengan sinkron bergantian dari trigger dan tombol.
 
 ---
 
@@ -120,45 +70,26 @@ Kalau email masuk spam, klien tidak bisa login.
 
 ---
 
-## 2. Belum Mulai (12 Task)
+### J03 Tombol Muat dan Hapus data demo
 
-### B12 Riwayat sinkron dan tombol Sinkron sekarang
-
-- **Status:** Belum mulai | **Prioritas:** Sedang | **Estimasi:** 3 jam
-- **Fase:** 05 Backend dan sinkron | **Bagian:** Forge
-- **Jadwal:** 2026-12-08 s/d 2026-12-10 | **Kerjakan Setelah:** B05, B09
-- **Selesai Bila:** Setiap sinkron tercatat di sync_runs dan web trigger Sinkron sekarang memicu sinkron nyata
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6)
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 2 jam
+- **Fase:** 09 Demo dan juri | **Bagian:** Konsol admin
+- **Jadwal:** 2026-12-18 s/d 2026-12-18 | **Kerjakan Setelah:** J01, K08
+- **Selesai Bila:** Hapus data demo tidak menyentuh data asli
+- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9805ea84acd079bff92f1)
 
 **Deskripsi:**  
-Admin dan tim perlu tahu kapan terakhir sinkron dan apakah berhasil.
+Admin atau juri bisa membersihkan data contoh kapan saja.
 
 **Tutorial & Langkah Kerja:**
-1. Catat awal dan akhir, jumlah artikel, jumlah organisasi, dan error di sync_runs.
-2. Pastikan web trigger memanggil endpoint sinkron yang sama dengan trigger terjadwal.
-3. Tampilkan status sinkron terakhir di konsol admin nanti.
-4. Uji dengan sinkron bergantian dari trigger dan tombol.
+1. Tambahkan konfirmasi sebelum menghapus.
+2. Hapus hanya baris yang is_demo=true.
+3. Tampilkan ringkasan setelah selesai.
+4. Uji dengan data asli di samping data demo.
 
 ---
 
-### A04 Batas pemakaian AI
-
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 2 jam
-- **Fase:** 07 Asisten dan eskalasi | **Bagian:** Backend
-- **Jadwal:** 2026-12-14 s/d 2026-12-15 | **Kerjakan Setelah:** A02
-- **Selesai Bila:** Batas per tenant per hari dan per pengguna per jam aktif dengan pesan jelas
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980caaba7e2c799777d24)
-
-**Deskripsi:**  
-Mencegah tagihan membengkak, terutama saat juri mencoba.
-
-**Tutorial & Langkah Kerja:**
-1. Baca daily_ai_limit dari tenant.
-2. Bandingkan dengan ai_usage hari ini sebelum memanggil AI.
-3. Tambah batas per pengguna per jam.
-4. Tampilkan pesan yang jelas bila tercapai.
-
----
+## 2. Belum Mulai (9 Task)
 
 ### J05 Pasang perlindungan biaya dan penyalahgunaan
 
@@ -196,25 +127,6 @@ Juri memasang app di site kosong. Tanpa data contoh mereka tidak bisa mencoba ap
 3. Buat organisasi dan pelanggan di JSM bila diizinkan.
 4. Tandai semua data dengan is_demo agar bisa dihapus.
 5. Buat skrip bisa dijalankan berulang tanpa membuat data ganda.
-
----
-
-### J03 Tombol Muat dan Hapus data demo
-
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 2 jam
-- **Fase:** 09 Demo dan juri | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-18 s/d 2026-12-18 | **Kerjakan Setelah:** J01, K08
-- **Selesai Bila:** Hapus data demo tidak menyentuh data asli
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9805ea84acd079bff92f1)
-
-**Deskripsi:**  
-Admin atau juri bisa membersihkan data contoh kapan saja.
-
-**Tutorial & Langkah Kerja:**
-1. Tambahkan konfirmasi sebelum menghapus.
-2. Hapus hanya baris yang is_demo=true.
-3. Tampilkan ringkasan setelah selesai.
-4. Uji dengan data asli di samping data demo.
 
 ---
 
