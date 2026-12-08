@@ -2,14 +2,18 @@ import type {
   AdminArticle,
   AdminOverview,
   OrgsResponse,
+  PreviewSearchResponse,
   RemoteResult,
   SyncSummary,
+  UnansweredQuestionGroup,
   WizardConfig,
 } from '../types/admin';
 import {
   mockGetArticles,
   mockGetOrgs,
   mockGetOverview,
+  mockGetUnansweredQuestions,
+  mockPreviewSearch,
   mockRunInitialSync,
   mockSaveWizardConfig,
   mockUpdateOrgCode,
@@ -113,5 +117,27 @@ export function fetchAdminArticles(): Promise<RemoteResult<AdminArticle[]>> {
   return withMockFallback(
     () => callAdminRemote<AdminArticle[]>('/forge/admin/articles', 'GET'),
     () => mockGetArticles()
+  );
+}
+
+export function fetchPreviewSearch(
+  orgCodes: string[],
+  q: string
+): Promise<RemoteResult<PreviewSearchResponse>> {
+  const params = new URLSearchParams();
+  if (orgCodes.length > 0) params.set('orgs', orgCodes.join(','));
+  if (q.trim()) params.set('q', q.trim());
+  const queryStr = params.toString() ? `?${params.toString()}` : '';
+
+  return withMockFallback(
+    () => callAdminRemote<PreviewSearchResponse>(`/forge/admin/preview/search${queryStr}`, 'GET'),
+    () => mockPreviewSearch(orgCodes, q)
+  );
+}
+
+export function fetchUnansweredQuestions(): Promise<RemoteResult<UnansweredQuestionGroup[]>> {
+  return withMockFallback(
+    () => callAdminRemote<UnansweredQuestionGroup[]>('/forge/admin/questions', 'GET'),
+    () => mockGetUnansweredQuestions()
   );
 }

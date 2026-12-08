@@ -6,7 +6,11 @@ import type {
   ConfluenceSpace,
   JsmProject,
   OrgsResponse,
+  PreviewArticleItem,
+  PreviewSearchResponse,
+  PreviewUserOption,
   SyncSummary,
+  UnansweredQuestionGroup,
   WizardConfig,
 } from '../types/admin';
 
@@ -300,4 +304,167 @@ export async function mockGetArticles(): Promise<AdminArticle[]> {
   const orgSeeds = loadMockOrgs();
   const validCodes = new Set(orgSeeds.map((o) => o.code.toLowerCase()));
   return MOCK_ARTICLE_SEEDS.map((seed) => computeArticleMeta(seed, validCodes));
+}
+
+const MOCK_ARTICLE_BODIES: Record<number, { excerpt: string; bodyText: string }> = {
+  101: {
+    excerpt: 'Langkah cepat melakukan reset password atau meminta link masuk baru di portal.',
+    bodyText:
+      'Buka halaman login portal, masukkan email kantor Anda, lalu klik Send magic link. Tautan berlaku 15 menit dan hanya dapat dipakai sekali.',
+  },
+  102: {
+    excerpt: 'Dokumentasi autentikasi token, rate limit, dan contoh payload API v2 untuk seluruh klien.',
+    bodyText:
+      'Gunakan Bearer token pada header Authorization. Endpoint v2 mendukung JSON UTF-8 dengan batas 120 request per menit.',
+  },
+  103: {
+    excerpt: 'Panduan instalasi profil WireGuard dan gateway VPN khusus karyawan PT Alfa.',
+    bodyText:
+      'Unduh profil vpn-alfa.conf dari IT Alfa, arahkan endpoint ke vpn.alfa.internal:51820, lalu aktifkan MFA sebelum terhubung.',
+  },
+  104: {
+    excerpt: 'Jadwal pemeliharaan rutin sistem PT Beta setiap hari Minggu pukul 01.00–03.00 WIB.',
+    bodyText:
+      'Selama jendela maintenance, sinkronisasi ERP PT Beta dijeda sementara. Hubungi tim support JSM jika ada kebutuhan darurat.',
+  },
+  105: {
+    excerpt: 'Rincian SLA prioritas tinggi dan jalur eskalasi khusus kontrak PT Gamma.',
+    bodyText:
+      'Tiket severity-1 dari PT Gamma ditargetkan mendapat respons pertama dalam 15 menit dengan eskalasi langsung ke on-call engineer.',
+  },
+  106: {
+    excerpt: 'Prosedur integrasi inventaris gudang bersama antara PT Alfa dan PT Beta.',
+    bodyText:
+      'Webhook stok dikirim setiap 5 menit ke endpoint gudang bersama. Pastikan header X-Partner-Org sesuai kode organisasi masing-masing.',
+  },
+};
+
+export const MOCK_PREVIEW_USERS: PreviewUserOption[] = [
+  { id: 1, name: 'Bima (PT Alfa)', email: 'bima@alfa.example', orgCodes: ['alfa'] },
+  { id: 2, name: 'Cici (PT Beta)', email: 'cici@beta.example', orgCodes: ['beta'] },
+  { id: 3, name: 'Dodi (PT Gamma)', email: 'dodi@gamma.example', orgCodes: ['gamma'] },
+  {
+    id: 4,
+    name: 'Rina (Multi-org: Alfa + Beta)',
+    email: 'rina@partner.example',
+    orgCodes: ['alfa', 'beta'],
+  },
+];
+
+/**
+ * Single audience-filtering predicate mirroring backend audienceFilter.service.js:
+ * - aud-internal always denies
+ * - aud-all OR any aud-org-<code in orgCodes> allows
+ * - unlabeled defaults to deny
+ */
+function filterArticlesByAudience(
+  orgCodes: string[],
+  searchQuery: string
+): PreviewArticleItem[] {
+  const allowedCodes = new Set(orgCodes.map((c) => c.toLowerCase()));
+  const q = searchQuery.trim().toLowerCase();
+
+  return MOCK_ARTICLE_SEEDS.filter((article) => {
+    const labels = article.rawLabels.map((l) => l.toLowerCase());
+    if (labels.includes('aud-internal')) return false;
+
+    const isPublic = labels.includes('aud-all');
+    const matchedOrgs = labels
+      .filter((l) => l.startsWith('aud-org-'))
+      .map((l) => l.slice('aud-org-'.length))
+      .filter((code) => allowedCodes.has(code));
+
+    if (!isPublic && matchedOrgs.length === 0) return false;
+
+    if (!q) return true;
+    const body = MOCK_ARTICLE_BODIES[article.id]?.bodyText || '';
+    return article.title.toLowerCase().includes(q) || body.toLowerCase().includes(q);
+  }).map((article) => {
+    const labels = article.rawLabels.map((l) => l.toLowerCase());
+    const matchedOrgCodes = labels
+      .filter((l) => l.startsWith('aud-org-'))
+      .map((l) => l.slice('aud-org-'.length))
+      .filter((code) => allowedCodes.has(code));
+
+    const content = MOCK_ARTICLE_BODIES[article.id] || {
+      excerpt: 'Article content preview.',
+      bodyText: 'Article content preview.',
+    };
+
+    return {
+      id: article.id,
+      title: article.title,
+      excerpt: content.excerpt,
+      bodyText: content.bodyText,
+      audienceBadge: matchedOrgCodes.length > 0 ? 'org' : 'all',
+      matchedOrgCodes,
+      updatedAt: article.syncedAt,
+    };
+  });
+}
+
+export async function mockPreviewSearch(
+  orgCodes: string[],
+  q: string
+): Promise<PreviewSearchResponse> {
+  await delay(140);
+  return {
+    orgCodes,
+    query: q,
+    articles: filterArticlesByAudience(orgCodes, q),
+  };
+}
+
+const MOCK_UNANSWERED_QUESTIONS: UnansweredQuestionGroup[] = [
+  {
+    id: 'q-1',
+    normalizedQuestion: 'How to configure SSO / SAML login for new employees?',
+    sampleQuestions: [
+      'Bagaimana cara mengaktifkan SSO SAML untuk karyawan baru?',
+      'Does the portal support Okta SSO login?',
+    ],
+    count: 7,
+    orgs: ['PT Alfa', 'PT Beta'],
+    lastAskedAt: '2026-12-08T05:10:00Z',
+    createArticleUrl:
+      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=SSO%20and%20SAML%20Login%20Guide',
+  },
+  {
+    id: 'q-2',
+    normalizedQuestion: 'How to whitelist static IP addresses for webhook delivery?',
+    sampleQuestions: [
+      'Daftar IP statis mana yang harus di-whitelist untuk webhook?',
+      'Webhook IP allowlist for production',
+    ],
+    count: 5,
+    orgs: ['PT Alfa'],
+    lastAskedAt: '2026-12-08T02:45:00Z',
+    createArticleUrl:
+      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=Webhook%20IP%20Allowlist',
+  },
+  {
+    id: 'q-3',
+    normalizedQuestion: 'Where can we download monthly SLA & uptime reports?',
+    sampleQuestions: ['Cara unduh laporan SLA bulanan untuk audit?'],
+    count: 3,
+    orgs: ['PT Gamma'],
+    lastAskedAt: '2026-12-07T14:20:00Z',
+    createArticleUrl:
+      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=Monthly%20SLA%20and%20Uptime%20Reports',
+  },
+  {
+    id: 'q-4',
+    normalizedQuestion: 'How to rotate API keys without downtime?',
+    sampleQuestions: ['Prosedur rotasi API key v2 tanpa memutus integrasi'],
+    count: 2,
+    orgs: ['PT Beta', 'PT Gamma'],
+    lastAskedAt: '2026-12-06T09:15:00Z',
+    createArticleUrl:
+      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=Zero-Downtime%20API%20Key%20Rotation',
+  },
+];
+
+export async function mockGetUnansweredQuestions(): Promise<UnansweredQuestionGroup[]> {
+  await delay(150);
+  return MOCK_UNANSWERED_QUESTIONS;
 }

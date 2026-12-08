@@ -85,3 +85,37 @@ export interface AdminArticle {
   confluenceUrl: string;
 }
 
+export interface PreviewUserOption {
+  id: number;
+  name: string;
+  email: string;
+  orgCodes: string[];
+}
+
+export interface PreviewArticleItem {
+  id: number;
+  title: string;
+  excerpt: string;
+  bodyText: string;
+  audienceBadge: 'all' | 'org';
+  matchedOrgCodes: string[];
+  updatedAt: string;
+}
+
+export interface PreviewSearchResponse {
+  orgCodes: string[];
+  query: string;
+  articles: PreviewArticleItem[];
+}
+
+export interface UnansweredQuestionGroup {
+  id: string;
+  normalizedQuestion: string;
+  sampleQuestions: string[];
+  count: number;
+  orgs: string[];
+  lastAskedAt: string;
+  createArticleUrl: string;
+}
+
+
