@@ -21,7 +21,10 @@ modules:
       interval: hour
   webtrigger:
     - key: kb-sync-now
-      endpoint: kb-endpoint-sync
+      function: kb-sync-now-fn
+  function:
+    - key: kb-sync-now-fn
+      handler: index.syncNow
   confluence:globalPage:
     - key: axentra-admin-console
       resource: admin-ui
