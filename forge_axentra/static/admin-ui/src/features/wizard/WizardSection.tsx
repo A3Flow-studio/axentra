@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { AudienceBadge } from '../../components/ui/AudienceBadge';
+import { Button } from '../../components/ui/Button';
+import { IconArrowRight, IconCheck, IconRefresh } from '../../components/ui/Icons';
 import type {
   AdminOverview,
   AdminTab,
@@ -94,24 +97,23 @@ export function WizardSection({
 
   return (
     <section aria-labelledby="wizard-heading" className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 id="wizard-heading" className="text-lg font-semibold text-slate-900">
-            Initial Setup Wizard
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="max-w-[65ch]">
+          <h2
+            id="wizard-heading"
+            className="text-2xl font-bold tracking-[-0.025em] text-[#101C36] sm:text-[32px] sm:leading-[1.2]"
+          >
+            Set up your client portal.
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Configure your Confluence knowledge base, JSM project, and client portal in four quick steps.
+          <p className="mt-2 text-sm text-[#5B6784]">
+            Connect your Confluence knowledge base, JSM project, and portal URL in four steps.
           </p>
         </div>
-        {config.setupCompleted ? (
-          <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
-            Setup complete
-          </span>
-        ) : null}
+        {config.setupCompleted ? <AudienceBadge label="Setup complete" tone="alfa" /> : null}
       </div>
 
       {/* Stepper navigation */}
-      <ol aria-label="Setup steps" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <ol aria-label="Setup steps" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {STEPS.map((item) => {
           const isCurrent = step === item.id;
           const isDone = step > item.id || (item.id === 4 && Boolean(syncSummary));
@@ -121,38 +123,45 @@ export function WizardSection({
                 type="button"
                 onClick={() => setStep(item.id)}
                 aria-current={isCurrent ? 'step' : undefined}
-                className={`flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
+                className={`flex min-h-11 w-full items-center gap-2.5 rounded-[8px] border px-3.5 py-2 text-left text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] focus-visible:ring-offset-2 ${
                   isCurrent
-                    ? 'border-blue-600 bg-blue-50 text-blue-800'
+                    ? 'border-[#315CEB] bg-white text-[#315CEB] shadow-[0_1px_2px_rgba(49,92,235,0.12)]'
                     : isDone
-                      ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800 hover:bg-emerald-50'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      ? 'border-[#37C9D0] bg-white text-[#101C36] hover:bg-[#F4F7FB]'
+                      : 'border-[#DCE3EF] bg-white text-[#5B6784] hover:text-[#101C36]'
                 }`}
               >
-                <span className="truncate">{item.short}</span>
-                {isDone && !isCurrent ? (
-                  <span aria-hidden="true" className="text-xs font-semibold text-emerald-700">
-                    Done
-                  </span>
-                ) : null}
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                    isCurrent
+                      ? 'bg-[#315CEB] text-white'
+                      : isDone
+                        ? 'bg-[#37C9D0] text-[#101C36]'
+                        : 'bg-[#F4F7FB] text-[#5B6784]'
+                  }`}
+                >
+                  {isDone && !isCurrent ? <IconCheck size={12} /> : item.id}
+                </span>
+                <span className="truncate">{item.title}</span>
               </button>
             </li>
           );
         })}
       </ol>
 
-      <div aria-live="polite" className="min-h-5 text-sm text-slate-600">
+      <div aria-live="polite" className="min-h-5 text-sm text-[#5B6784]">
         {statusMessage}
       </div>
 
       {/* Step 1: Confluence Space */}
       {step === 1 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="rounded-[8px] border border-[#DCE3EF] bg-white p-6">
           <fieldset className="space-y-4">
-            <legend className="text-base font-semibold text-slate-900">
-              Step 1: Choose your Confluence Knowledge Base space
+            <legend className="text-base font-bold text-[#101C36]">
+              Choose your Confluence Knowledge Base space
             </legend>
-            <p className="text-sm text-slate-600">
+            <p className="max-w-[65ch] text-sm text-[#5B6784]">
               Axentra syncs pages from this space and enforces audience visibility based on labels.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -161,10 +170,10 @@ export function WizardSection({
                 return (
                   <label
                     key={space.id}
-                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
+                    className={`flex cursor-pointer items-start gap-3 rounded-[6px] border p-4 transition-colors duration-150 ${
                       selected
-                        ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600'
-                        : 'border-slate-200 hover:border-slate-300'
+                        ? 'border-[#315CEB] bg-[#F4F7FB]'
+                        : 'border-[#DCE3EF] bg-white hover:border-[#315CEB]/50'
                     }`}
                   >
                     <input
@@ -173,11 +182,11 @@ export function WizardSection({
                       value={space.id}
                       checked={selected}
                       onChange={() => setConfig({ ...config, kbSpaceId: space.id })}
-                      className="mt-1 h-4 w-4 text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600"
+                      className="mt-1 h-4 w-4 accent-[#315CEB]"
                     />
                     <div className="min-w-0">
-                      <div className="truncate font-medium text-slate-900">{space.name}</div>
-                      <div className="text-xs text-slate-500">
+                      <div className="truncate font-semibold text-[#101C36]">{space.name}</div>
+                      <div className="mt-0.5 text-xs text-[#5B6784]">
                         Key: {space.key} · {space.pageCount} pages
                       </div>
                     </div>
@@ -188,26 +197,24 @@ export function WizardSection({
           </fieldset>
 
           <div className="mt-6 flex justify-end">
-            <button
-              type="button"
+            <Button
               disabled={!config.kbSpaceId || saving}
               onClick={() => void persistAndGo(2)}
-              className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-50"
             >
-              {saving ? 'Saving…' : 'Save & Continue'}
-            </button>
+              {saving ? 'Saving…' : 'Save & Continue →'}
+            </Button>
           </div>
         </div>
       )}
 
       {/* Step 2: JSM Project */}
       {step === 2 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="rounded-[8px] border border-[#DCE3EF] bg-white p-6">
           <fieldset className="space-y-4">
-            <legend className="text-base font-semibold text-slate-900">
-              Step 2: Choose your Jira Service Management project
+            <legend className="text-base font-bold text-[#101C36]">
+              Choose your Jira Service Management project
             </legend>
-            <p className="text-sm text-slate-600">
+            <p className="max-w-[65ch] text-sm text-[#5B6784]">
               Client organizations are synced from this project, and unanswered portal questions escalate here.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -216,10 +223,10 @@ export function WizardSection({
                 return (
                   <label
                     key={project.id}
-                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
+                    className={`flex cursor-pointer items-start gap-3 rounded-[6px] border p-4 transition-colors duration-150 ${
                       selected
-                        ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600'
-                        : 'border-slate-200 hover:border-slate-300'
+                        ? 'border-[#315CEB] bg-[#F4F7FB]'
+                        : 'border-[#DCE3EF] bg-white hover:border-[#315CEB]/50'
                     }`}
                   >
                     <input
@@ -228,11 +235,11 @@ export function WizardSection({
                       value={project.key}
                       checked={selected}
                       onChange={() => setConfig({ ...config, jsmProjectKey: project.key })}
-                      className="mt-1 h-4 w-4 text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600"
+                      className="mt-1 h-4 w-4 accent-[#315CEB]"
                     />
                     <div className="min-w-0">
-                      <div className="truncate font-medium text-slate-900">{project.name}</div>
-                      <div className="text-xs text-slate-500">
+                      <div className="truncate font-semibold text-[#101C36]">{project.name}</div>
+                      <div className="mt-0.5 text-xs text-[#5B6784]">
                         Key: {project.key} · {project.orgCount} client organizations
                       </div>
                     </div>
@@ -243,21 +250,15 @@ export function WizardSection({
           </fieldset>
 
           <div className="mt-6 flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setStep(1)}
-              className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-            >
+            <Button variant="secondary" onClick={() => setStep(1)}>
               Back
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               disabled={!config.jsmProjectKey || saving}
               onClick={() => void persistAndGo(3)}
-              className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-50"
             >
-              {saving ? 'Saving…' : 'Save & Continue'}
-            </button>
+              {saving ? 'Saving…' : 'Save & Continue →'}
+            </Button>
           </div>
         </div>
       )}
@@ -266,15 +267,15 @@ export function WizardSection({
       {step === 3 && (
         <form
           onSubmit={handleStep3Submit}
-          className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
+          className="rounded-[8px] border border-[#DCE3EF] bg-white p-6"
           noValidate
         >
-          <h3 className="text-base font-semibold text-slate-900">
-            Step 3: Portal name, URL slug, and default language
+          <h3 className="text-base font-bold text-[#101C36]">
+            Portal name, URL slug, and default language
           </h3>
-          <div className="mt-4 space-y-4">
+          <div className="mt-5 space-y-4">
             <div>
-              <label htmlFor="portal-title" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="portal-title" className="block text-xs font-semibold text-[#101C36]">
                 Portal display name
               </label>
               <input
@@ -285,16 +286,16 @@ export function WizardSection({
                 value={config.portalTitle}
                 onChange={(e) => setConfig({ ...config, portalTitle: e.target.value })}
                 placeholder="Nusa Support Portal…"
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="mt-1.5 min-h-11 w-full rounded-[6px] border border-[#DCE3EF] px-3.5 py-2 text-base text-[#101C36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
               />
             </div>
 
             <div>
-              <label htmlFor="portal-slug" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="portal-slug" className="block text-xs font-semibold text-[#101C36]">
                 Portal URL slug
               </label>
-              <div className="mt-1 flex items-center rounded-lg border border-slate-300 focus-within:ring-2 focus-within:ring-blue-600">
-                <span className="select-none border-r border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
+              <div className="mt-1.5 flex items-center rounded-[6px] border border-[#DCE3EF] focus-within:ring-2 focus-within:ring-[#315CEB]">
+                <span className="select-none border-r border-[#DCE3EF] bg-[#F4F7FB] px-3 py-2.5 text-sm text-[#5B6784]">
                   /portal/
                 </span>
                 <input
@@ -311,22 +312,25 @@ export function WizardSection({
                   }}
                   placeholder="nusa…"
                   aria-invalid={Boolean(slugError)}
-                  className="block w-full min-w-0 rounded-r-lg px-3 py-2 text-base focus:outline-none"
+                  className="block min-h-11 w-full min-w-0 rounded-r-[6px] px-3.5 py-2 text-base text-[#101C36] focus:outline-none"
                 />
               </div>
               {slugError ? (
-                <p role="alert" className="mt-1 text-sm text-red-600">
+                <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
                   {slugError}
                 </p>
               ) : (
-                <p className="mt-1 text-xs text-slate-500">
-                  Clients will sign in at <code className="rounded bg-slate-100 px-1 py-0.5">/portal/{config.slug || 'your-slug'}</code>
+                <p className="mt-1.5 text-xs text-[#5B6784]">
+                  Clients sign in at{' '}
+                  <code className="rounded bg-[#F4F7FB] px-1.5 py-0.5 font-mono text-[#101C36]">
+                    /portal/{config.slug || 'your-slug'}
+                  </code>
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="default-lang" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="default-lang" className="block text-xs font-semibold text-[#101C36]">
                 Default interface language
               </label>
               <select
@@ -336,7 +340,7 @@ export function WizardSection({
                 onChange={(e) =>
                   setConfig({ ...config, defaultLanguage: e.target.value as 'en' | 'id' })
                 }
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:max-w-xs"
+                className="mt-1.5 min-h-11 w-full rounded-[6px] border border-[#DCE3EF] bg-white px-3.5 py-2 text-base text-[#101C36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] sm:max-w-xs"
               >
                 <option value="en">English (recommended default)</option>
                 <option value="id">Bahasa Indonesia</option>
@@ -345,83 +349,69 @@ export function WizardSection({
           </div>
 
           <div className="mt-6 flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setStep(2)}
-              className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-            >
+            <Button variant="secondary" onClick={() => setStep(2)}>
               Back
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-50"
-            >
-              {saving ? 'Saving…' : 'Save & Continue'}
-            </button>
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Saving…' : 'Save & Continue →'}
+            </Button>
           </div>
         </form>
       )}
 
       {/* Step 4: Initial Sync */}
       {step === 4 && (
-        <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="space-y-5 rounded-[8px] border border-[#DCE3EF] bg-white p-6">
           <div>
-            <h3 className="text-base font-semibold text-slate-900">Step 4: Run initial sync</h3>
-            <p className="mt-1 text-sm text-slate-600">
-              Review your selections and sync articles from Confluence and client organizations from JSM.
+            <h3 className="text-base font-bold text-[#101C36]">Run initial sync</h3>
+            <p className="mt-1 max-w-[65ch] text-sm text-[#5B6784]">
+              Sync articles from Confluence and client organizations from JSM.
             </p>
           </div>
 
-          <dl className="grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-3">
+          <dl className="grid gap-4 rounded-[6px] border border-[#DCE3EF] bg-[#F4F7FB] p-4 text-sm sm:grid-cols-3">
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Confluence Space</dt>
-              <dd className="mt-0.5 font-medium text-slate-900">
+              <dt className="text-xs font-medium text-[#5B6784]">Confluence Space</dt>
+              <dd className="mt-0.5 font-semibold text-[#101C36]">
                 {selectedSpace ? `${selectedSpace.name} (${selectedSpace.key})` : config.kbSpaceId}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">JSM Project</dt>
-              <dd className="mt-0.5 font-medium text-slate-900">
+              <dt className="text-xs font-medium text-[#5B6784]">JSM Project</dt>
+              <dd className="mt-0.5 font-semibold text-[#101C36]">
                 {selectedProject ? `${selectedProject.name} (${selectedProject.key})` : config.jsmProjectKey}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Portal URL</dt>
-              <dd className="mt-0.5 font-medium text-slate-900">/portal/{config.slug}</dd>
+              <dt className="text-xs font-medium text-[#5B6784]">Portal URL</dt>
+              <dd className="mt-0.5 font-mono text-xs font-semibold text-[#101C36]">
+                /portal/{config.slug}
+              </dd>
             </div>
           </dl>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              disabled={syncing}
-              onClick={() => void handleRunSync()}
-              className="inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-50"
-            >
+            <Button disabled={syncing} onClick={() => void handleRunSync()}>
+              <IconRefresh size={14} className={syncing ? 'animate-spin' : ''} />
               {syncing ? 'Syncing…' : syncSummary ? 'Sync again' : 'Run initial sync'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowLabelGuide((prev) => !prev)}
-              className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-            >
+            </Button>
+            <Button variant="secondary" onClick={() => setShowLabelGuide((prev) => !prev)}>
               {showLabelGuide ? 'Hide labeling guide' : 'How to label articles'}
-            </button>
+            </Button>
           </div>
 
           {showLabelGuide && (
-            <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-4 text-sm text-slate-700">
-              <p className="font-semibold text-slate-900">Confluence Audience Labels (Default Deny)</p>
+            <div className="rounded-[6px] border border-[#DCE3EF] bg-[#F4F7FB] p-4 text-sm text-[#5B6784]">
+              <p className="font-semibold text-[#101C36]">Confluence Audience Labels (Default Deny)</p>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 <li>
-                  <code className="rounded bg-white px-1.5 py-0.5 font-mono text-xs">aud-all</code> — Visible to all signed-in clients.
+                  <code className="font-mono text-xs text-[#101C36]">aud-all</code> — Visible to all signed-in clients.
                 </li>
                 <li>
-                  <code className="rounded bg-white px-1.5 py-0.5 font-mono text-xs">aud-org-CODE</code> — Visible only to the organization matching <code className="font-mono text-xs">CODE</code> (e.g., <code className="font-mono text-xs">aud-org-alfa</code>).
+                  <code className="font-mono text-xs text-[#101C36]">aud-org-CODE</code> — Visible only to the matching organization.
                 </li>
                 <li>
-                  <code className="rounded bg-white px-1.5 py-0.5 font-mono text-xs">aud-internal</code> — Never shown in the portal (overrides all other labels).
+                  <code className="font-mono text-xs text-[#101C36]">aud-internal</code> — Never shown in the portal.
                 </li>
                 <li>
                   <strong>No label</strong> — Hidden by default until labeled.
@@ -431,60 +421,49 @@ export function WizardSection({
           )}
 
           {syncSummary && (
-            <div className="space-y-4 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
+            <div className="space-y-4 rounded-[6px] border border-[#37C9D0] bg-[#F4F7FB] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="font-semibold text-emerald-900">Latest Sync Summary</h4>
-                <span className="text-xs text-emerald-800">
+                <h4 className="font-bold text-[#101C36]">Latest Sync Summary</h4>
+                <span className="text-xs text-[#5B6784]">
                   Run #{syncSummary.runId} · {new Date(syncSummary.syncedAt).toLocaleString()}
                 </span>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-lg bg-white p-3 ring-1 ring-slate-200">
-                  <div className="text-xs text-slate-500">Articles found</div>
-                  <div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
+                <div className="rounded-[6px] border border-[#DCE3EF] bg-white p-3.5">
+                  <div className="text-xs text-[#5B6784]">Articles found</div>
+                  <div className="mt-1 text-2xl font-bold tabular-nums text-[#101C36]">
                     {syncSummary.articlesFound}
                   </div>
                 </div>
-                <div className="rounded-lg bg-white p-3 ring-1 ring-slate-200">
-                  <div className="text-xs text-slate-500">Client organizations</div>
-                  <div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
+                <div className="rounded-[6px] border border-[#DCE3EF] bg-white p-3.5">
+                  <div className="text-xs text-[#5B6784]">Client organizations</div>
+                  <div className="mt-1 text-2xl font-bold tabular-nums text-[#101C36]">
                     {syncSummary.orgsFound}
                   </div>
                 </div>
-                <div className="rounded-lg bg-white p-3 ring-1 ring-amber-200">
-                  <div className="text-xs text-amber-700">Unlabeled (hidden)</div>
-                  <div className="mt-1 text-2xl font-semibold tabular-nums text-amber-800">
+                <div className="rounded-[6px] border border-amber-300 bg-amber-50 p-3.5">
+                  <div className="text-xs text-amber-900">Unlabeled (hidden)</div>
+                  <div className="mt-1 text-2xl font-bold tabular-nums text-amber-900">
                     {syncSummary.unlabeledCount}
                   </div>
                 </div>
               </div>
               <div className="flex flex-wrap gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('orgs')}
-                  className="inline-flex min-h-11 items-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-                >
+                <Button variant="primary" size="sm" onClick={() => onNavigate('orgs')}>
                   Configure Organization Codes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('articles')}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-                >
+                  <IconArrowRight size={13} />
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => onNavigate('articles')}>
                   Review Unlabeled Articles
-                </button>
+                </Button>
               </div>
             </div>
           )}
 
           <div className="flex justify-start">
-            <button
-              type="button"
-              onClick={() => setStep(3)}
-              className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-            >
+            <Button variant="secondary" onClick={() => setStep(3)}>
               Back
-            </button>
+            </Button>
           </div>
         </div>
       )}

@@ -118,4 +118,37 @@ export interface UnansweredQuestionGroup {
   createArticleUrl: string;
 }
 
+export interface TopArticleStat {
+  id: number;
+  title: string;
+  orgName: string;
+  orgCode: string;
+  views: number;
+  helpfulRate: number;
+}
+
+export interface DashboardStats {
+  questionsLast7Days: number;
+  answeredRatePct: number;
+  requestsCreated7Days: number;
+  unlabeledArticlesCount: number;
+  topArticlesByOrg: TopArticleStat[];
+}
+
+export interface AdminSettings {
+  assistantEnabled: boolean;
+  defaultLanguage: 'en' | 'id';
+  dailyAiLimit: number;
+  demoDataLoaded: boolean;
+  lastSyncAt: string | null;
+}
+
+export interface DemoActionResult {
+  action: 'loaded' | 'cleared';
+  orgsAffected: number;
+  articlesAffected: number;
+  message: string;
+}
+
+
 

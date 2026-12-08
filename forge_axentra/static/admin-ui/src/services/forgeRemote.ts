@@ -1,6 +1,9 @@
 import type {
   AdminArticle,
   AdminOverview,
+  AdminSettings,
+  DashboardStats,
+  DemoActionResult,
   OrgsResponse,
   PreviewSearchResponse,
   RemoteResult,
@@ -9,13 +12,18 @@ import type {
   WizardConfig,
 } from '../types/admin';
 import {
+  mockClearDemoData,
+  mockGetAdminSettings,
   mockGetArticles,
+  mockGetDashboardStats,
   mockGetOrgs,
   mockGetOverview,
   mockGetUnansweredQuestions,
+  mockLoadDemoData,
   mockPreviewSearch,
   mockRunInitialSync,
   mockSaveWizardConfig,
+  mockUpdateAdminSettings,
   mockUpdateOrgCode,
 } from './mockAdminApi';
 
@@ -139,5 +147,42 @@ export function fetchUnansweredQuestions(): Promise<RemoteResult<UnansweredQuest
   return withMockFallback(
     () => callAdminRemote<UnansweredQuestionGroup[]>('/forge/admin/questions', 'GET'),
     () => mockGetUnansweredQuestions()
+  );
+}
+
+export function fetchDashboardStats(): Promise<RemoteResult<DashboardStats>> {
+  return withMockFallback(
+    () => callAdminRemote<DashboardStats>('/forge/admin/stats', 'GET'),
+    () => mockGetDashboardStats()
+  );
+}
+
+export function fetchAdminSettings(): Promise<RemoteResult<AdminSettings>> {
+  return withMockFallback(
+    () => callAdminRemote<AdminSettings>('/forge/admin/settings', 'GET'),
+    () => mockGetAdminSettings()
+  );
+}
+
+export function updateAdminSettings(
+  partial: Partial<AdminSettings>
+): Promise<RemoteResult<AdminSettings>> {
+  return withMockFallback(
+    () => callAdminRemote<AdminSettings>('/forge/admin/settings', 'PUT', partial),
+    () => mockUpdateAdminSettings(partial)
+  );
+}
+
+export function loadDemoDataRemote(): Promise<RemoteResult<DemoActionResult>> {
+  return withMockFallback(
+    () => callAdminRemote<DemoActionResult>('/forge/admin/demo/load', 'POST'),
+    () => mockLoadDemoData()
+  );
+}
+
+export function clearDemoDataRemote(): Promise<RemoteResult<DemoActionResult>> {
+  return withMockFallback(
+    () => callAdminRemote<DemoActionResult>('/forge/admin/demo/clear', 'POST'),
+    () => mockClearDemoData()
   );
 }
