@@ -1,12 +1,45 @@
 {
   "portal": {
+    "brandLabel": "Portal klien",
     "signInTitle": "Masuk ke portal pengetahuan Anda",
+    "signInSubtitle": "Masukkan email kantor Anda untuk menerima tautan masuk sekali pakai.",
     "emailLabel": "Email kantor",
-    "emailPlaceholder": "nama@perusahaan.com…",
+    "emailPlaceholder": "nama@perusahaan.com",
     "sendMagicLink": "Kirim link masuk",
-    "neutralSentMessage": "Jika email terdaftar, link masuk sudah dikirim.",
-    "searchPlaceholder": "Cari artikel…",
+    "sendingLink": "Mengirim link masuk…",
+    "sentTitle": "Periksa kotak masuk Anda",
+    "neutralSentMessage": "Jika email terdaftar pada organisasi klien, link masuk sekali pakai berdurasi 15 menit sudah dikirim.",
+    "resendCountdown": "Kirim ulang tersedia dalam {{seconds}} detik",
+    "resendReady": "Kirim ulang link masuk",
+    "differentEmail": "Gunakan email lain",
+    "demoPreview": "Buka pratinjau portal sebagai {{name}}",
+    "testExpiredLink": "Pratinjau layar link tidak valid",
+    "openPortalSession": "Buka sesi portal",
+    "invalidLinkTitle": "Link masuk tidak valid atau kedaluwarsa",
+    "invalidLinkBody": "Link masuk ini sudah kedaluwarsa atau pernah digunakan. Minta link baru untuk melanjutkan.",
+    "backToSignIn": "Kembali ke halaman masuk",
+    "nav": {
+      "home": "Beranda",
+      "search": "Cari",
+      "assistant": "Asisten",
+      "requests": "Permintaan",
+      "profile": "Profil",
+      "signOut": "Keluar"
+    },
+    "homeTitle": "Pusat Pengetahuan",
+    "searchPlaceholder": "Cari dokumentasi",
     "askAssistant": "Tanya asisten",
-    "createRequest": "Buat permintaan"
+    "createRequest": "Buat permintaan JSM",
+    "orgArticles": "Panduan organisasi",
+    "generalArticles": "Artikel umum",
+    "viewAll": "Semua artikel",
+    "scopeDesk": "Meja Lingkup",
+    "recentRequests": "Permintaan terakhir saya",
+    "stats": {
+      "visibleDocs": "Artikel terlihat",
+      "orgScoped": "Khusus organisasi",
+      "openRequests": "Permintaan JSM",
+      "organizations": "Organisasi aktif"
+    }
   }
 }

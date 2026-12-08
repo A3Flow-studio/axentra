@@ -7,21 +7,18 @@
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 7 | 25 jam |
+| **Dalam Proses** | 4 | 16 jam |
 | **Belum mulai** | 12 | 39 jam |
-| **Total Aktif** | **19** | **64 jam** |
+| **Total Aktif** | **16** | **55 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
-| [ ] | [S7 Uji cepat - cek event Confluence untuk memicu sinkron](https://app.notion.com/p/42b9281641a98065bc76f0127b075985) | Dalam Proses | Rendah | Forge | 2026-12-05 -> 2026-12-05 | 2 j |
 | [ ] | [D06 Siapkan proyek portal React dengan data tiruan](https://app.notion.com/p/42b9281641a9808eb97af612e0987854) | Dalam Proses | Tinggi | Portal | 2026-12-06 -> 2026-12-07 | 4 j |
 | [ ] | [D07 Bangun layar Masuk dan Link tidak valid](https://app.notion.com/p/42b9281641a9804ba385dc63995efee7) | Dalam Proses | Tinggi | Portal | 2026-12-07 -> 2026-12-08 | 4 j |
 | [ ] | [D08 Bangun layar Beranda](https://app.notion.com/p/42b9281641a980b2abccf4047aec787a) | Dalam Proses | Tinggi | Portal | 2026-12-08 -> 2026-12-09 | 5 j |
 | [ ] | [I02 Kirim email link masuk](https://app.notion.com/p/42b9281641a98091be3ec0792772a460) | Dalam Proses | Tinggi | Backend | 2026-12-11 -> 2026-12-12 | 3 j |
-| [ ] | [K07 Bangun dasbor angka](https://app.notion.com/p/42b9281641a9800990aee27f02079a04) | Dalam Proses | Rendah | Konsol admin | 2026-12-14 -> 2026-12-15 | 4 j |
-| [ ] | [K08 Bangun halaman Pengaturan](https://app.notion.com/p/42b9281641a980ac9418e66b2aca2509) | Dalam Proses | Sedang | Konsol admin | 2026-12-15 -> 2026-12-16 | 3 j |
 | [ ] | [B12 Riwayat sinkron dan tombol Sinkron sekarang](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6) | Belum mulai | Sedang | Forge | 2026-12-08 -> 2026-12-10 | 3 j |
 | [ ] | [A04 Batas pemakaian AI](https://app.notion.com/p/42b9281641a980caaba7e2c799777d24) | Belum mulai | Tinggi | Backend | 2026-12-14 -> 2026-12-15 | 2 j |
 | [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Belum mulai | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
@@ -37,26 +34,7 @@
 
 ---
 
-## 1. Dalam Proses (7 Task)
-
-### S7 Uji cepat - cek event Confluence untuk memicu sinkron
-
-- **Status:** Dalam Proses | **Prioritas:** Rendah | **Estimasi:** 2 jam
-- **Fase:** 02 Uji cepat | **Bagian:** Forge
-- **Jadwal:** 2026-12-05 s/d 2026-12-05 | **Kerjakan Setelah:** -
-- **Selesai Bila:** Daftar event yang tersedia tercatat, atau diputuskan hanya memakai sinkron terjadwal
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98065bc76f0127b075985)
-
-**Deskripsi:**  
-Event membuat artikel terbarui hampir seketika setelah diedit. Ini nilai tambah, bukan kewajiban.
-
-**Tutorial & Langkah Kerja:**
-1. Buka dokumentasi event produk Confluence di Forge.
-2. Cari event halaman diubah atau label ditambah.
-3. Bila ada, uji satu event ke endpoint sinkron.
-4. Bila tidak ada atau rumit, catat keputusan: cukup sinkron terjadwal dan tombol Sinkron sekarang.
-
----
+## 1. Dalam Proses (4 Task)
 
 ### D06 Siapkan proyek portal React dengan data tiruan
 
@@ -139,44 +117,6 @@ Kalau email masuk spam, klien tidak bisa login.
 2. Pasang pustaka layanan email dan kirim dari alamat domain yang sudah diatur.
 3. Kirim ke Gmail dan Outlook, cek di kotak masuk.
 4. Bila masuk spam, cek ulang DNS SPF dan DKIM.
-
----
-
-### K07 Bangun dasbor angka
-
-- **Status:** Dalam Proses | **Prioritas:** Rendah | **Estimasi:** 4 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-14 s/d 2026-12-15 | **Kerjakan Setelah:** K02
-- **Selesai Bila:** Kartu angka sesuai data asli
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9800990aee27f02079a04)
-
-**Deskripsi:**  
-Dasbor menunjukkan dampak: berapa banyak pertanyaan terjawab dan berapa tiket yang tertangani. Bila waktu mepet, cukup tiga kartu angka.
-
-**Tutorial & Langkah Kerja:**
-1. Kartu: pertanyaan 7 hari terakhir, persentase terjawab, permintaan dibuat.
-2. Daftar artikel terpopuler per organisasi.
-3. Kartu artikel tanpa label.
-4. Cocokkan angka dengan data di database sebagai uji.
-
----
-
-### K08 Bangun halaman Pengaturan
-
-- **Status:** Dalam Proses | **Prioritas:** Sedang | **Estimasi:** 3 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-15 s/d 2026-12-16 | **Kerjakan Setelah:** K02, B12
-- **Selesai Bila:** Semua pengaturan tersimpan dan berpengaruh nyata
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980ac9418e66b2aca2509)
-
-**Deskripsi:**  
-Admin perlu mengendalikan asisten, bahasa, batas, dan data demo.
-
-**Tutorial & Langkah Kerja:**
-1. Saklar asisten aktif atau nonaktif.
-2. Pilihan bahasa bawaan dan batas pertanyaan per hari.
-3. Teks pemberitahuan privasi tentang pengiriman isi artikel ke penyedia AI.
-4. Tombol Sinkron sekarang, Muat data demo, dan Hapus data demo.
 
 ---
 
