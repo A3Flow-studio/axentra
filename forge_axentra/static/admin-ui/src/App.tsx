@@ -61,7 +61,7 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-white text-[#172B4D]">
-      <div className="mx-auto max-w-5xl px-6 py-5">
+      <div className="w-full max-w-[1200px] px-1 py-4 sm:px-2">
         {/* Minimal Native Confluence Application Header */}
         <header className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -133,7 +133,13 @@ export function App() {
                 />
               )}
 
-              {tab === 'audience' && <AudiencePage />}
+              {tab === 'audience' && (
+                <AudiencePage
+                  syncing={syncing}
+                  onSyncNow={() => void handleSyncNow()}
+                  onNavigate={setTab}
+                />
+              )}
 
               {tab === 'wizard' && (
                 <WizardSection
