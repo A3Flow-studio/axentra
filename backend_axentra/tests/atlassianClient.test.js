@@ -5,11 +5,13 @@ import express from 'express';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import {
   AtlassianApiError,
+  createJsmRequest,
   fetchConfluencePageLabels,
   fetchConfluencePages,
   fetchConfluenceSpaces,
   fetchJsmOrganizations,
   fetchJsmOrgUsers,
+  fetchJsmRequestTypes,
   fetchJsmServiceDesks,
   resolveNextPageUrl,
   resolveProductBaseUrl,
@@ -447,5 +449,94 @@ test('JSM spike route pattern (Task S4): fetches organizations and members when 
   } finally {
     await closeApp();
     await closeJsm();
+  }
+});
+
+test('JSM request client (Task S5): fetches request types, creates request with raiseOnBehalfOf, and falls back when portal-only rejects', async () => {
+  const capturedRequests = [];
+  const mockJsm = express();
+  mockJsm.use(express.json());
+
+  mockJsm.get('/rest/servicedeskapi/servicedesk/10/requesttype', (_req, res) => {
+    res.json({
+      isLastPage: true,
+      values: [{ id: '101', name: 'Get IT help', description: 'General IT support', helpText: 'Ask here' }],
+    });
+  });
+
+  mockJsm.post('/rest/servicedeskapi/request', (req, res) => {
+    capturedRequests.push(req.body);
+    const { serviceDeskId, requestTypeId, raiseOnBehalfOf } = req.body;
+    if (raiseOnBehalfOf === 'portal-only-rejected') {
+      return res.status(403).json({ errorMessage: 'Cannot raise request on behalf of portal-only customer' });
+    }
+
+    if (raiseOnBehalfOf === 'acc-1') {
+      return res.status(201).json({
+        issueId: '10051',
+        issueKey: 'SUP-101',
+        serviceDeskId,
+        requestTypeId,
+        currentStatus: { status: 'Waiting for support' },
+        reporter: { accountId: 'acc-1' },
+      });
+    }
+
+    return res.status(201).json({
+      issueId: '10052',
+      issueKey: 'SUP-102',
+      serviceDeskId,
+      requestTypeId,
+      currentStatus: { status: 'Waiting for support' },
+      reporter: { accountId: 'app-system-user' },
+    });
+  });
+
+  const { baseUrl, close } = await startServer(mockJsm);
+  try {
+    const requestTypes = await fetchJsmRequestTypes({
+      apiBaseUrl: baseUrl,
+      systemToken: 'sys-token-secret',
+      serviceDeskId: '10',
+    });
+    assert.deepEqual(requestTypes, [
+      { id: '101', name: 'Get IT help', description: 'General IT support', helpText: 'Ask here' },
+    ]);
+
+    const direct = await createJsmRequest({
+      apiBaseUrl: baseUrl,
+      systemToken: 'sys-token-secret',
+      serviceDeskId: '10',
+      requestTypeId: '101',
+      summary: 'VPN issue',
+      description: 'Cannot connect to VPN',
+      raiseOnBehalfOf: 'acc-1',
+      reporterName: 'Bima',
+      reporterEmail: 'bima@alfa.com',
+    });
+    assert.equal(direct.issueKey, 'SUP-101');
+    assert.equal(direct.reporterAccountId, 'acc-1');
+    assert.equal(direct.usedFallback, false);
+
+    const fallback = await createJsmRequest({
+      apiBaseUrl: baseUrl,
+      systemToken: 'sys-token-secret',
+      serviceDeskId: '10',
+      requestTypeId: '101',
+      summary: 'Portal-only issue',
+      description: 'Need password help',
+      raiseOnBehalfOf: 'portal-only-rejected',
+      reporterName: 'Cici',
+      reporterEmail: 'cici@beta.com',
+    });
+    assert.equal(fallback.issueKey, 'SUP-102');
+    assert.equal(fallback.reporterAccountId, 'app-system-user');
+    assert.equal(fallback.usedFallback, true);
+    assert.equal(fallback.fallbackReason, 'raiseOnBehalfOf rejected with HTTP 403');
+    const fallbackSentBody = capturedRequests[capturedRequests.length - 1];
+    assert.equal('raiseOnBehalfOf' in fallbackSentBody, false);
+    assert.match(fallbackSentBody.requestFieldValues.description, /^Reported on behalf of: Cici \(cici@beta\.com\)/);
+  } finally {
+    await close();
   }
 });

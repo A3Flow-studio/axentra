@@ -164,6 +164,7 @@ test('FIT (Tasks S2/B02): /forge/* and /forge/admin/* routes reject missing and 
       ['POST', '/forge/spike/confluence'],
       ['GET', '/forge/spike/jsm'],
       ['POST', '/forge/spike/jsm'],
+      ['POST', '/forge/spike/jsm-request'],
       ['POST', '/forge/sync'],
       ['GET', '/forge/admin/overview'],
     ]) {
