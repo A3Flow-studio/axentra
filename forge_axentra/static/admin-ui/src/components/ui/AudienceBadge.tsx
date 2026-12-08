@@ -1,21 +1,19 @@
-export type AudienceTone = 'general' | 'alfa' | 'beta' | 'org' | 'internal' | 'unlabeled' | 'error';
+export type LozengeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
-export function resolveOrgTone(label: string): AudienceTone {
+export function resolveLabelTone(label: string): LozengeTone {
   const lower = label.toLowerCase();
-  if (lower === 'aud-all' || lower === 'general' || lower === 'public') return 'general';
-  if (lower === 'aud-internal' || lower === 'internal') return 'internal';
-  if (lower.includes('alfa') || lower.includes('alpha')) return 'alfa';
-  if (lower.includes('beta')) return 'beta';
-  return 'org';
+  if (lower === 'aud-all' || lower === 'general' || lower === 'public') return 'success';
+  if (lower === 'aud-internal' || lower === 'internal') return 'neutral';
+  if (lower.startsWith('aud-org-') || lower.includes('only')) return 'info';
+  return 'neutral';
 }
 
 export function formatAudienceDisplay(label: string): string {
   const lower = label.toLowerCase();
-  if (lower === 'aud-all') return 'General';
+  if (lower === 'aud-all') return 'All clients';
   if (lower === 'aud-internal') return 'Internal only';
   if (lower.startsWith('aud-org-')) {
-    const code = lower.slice('aud-org-'.length);
-    return `${code.charAt(0).toUpperCase()}${code.slice(1)} only`;
+    return lower;
   }
   return label;
 }
@@ -25,22 +23,20 @@ export function AudienceBadge({
   tone,
 }: {
   label: string;
-  tone?: AudienceTone;
+  tone?: LozengeTone;
 }) {
-  const resolved = tone ?? resolveOrgTone(label);
-  const styles: Record<AudienceTone, string> = {
-    general: 'bg-[#F4F7FB] text-[#5B6784]',
-    alfa: 'bg-[#37C9D0] text-[#101C36]',
-    beta: 'bg-[#101C36] text-white',
-    org: 'border border-[#DCE3EF] bg-white text-[#101C36]',
-    internal: 'bg-[#101C36]/10 text-[#101C36]',
-    unlabeled: 'border border-amber-300 bg-amber-50 text-amber-900',
-    error: 'border border-red-200 bg-red-50 text-red-700',
+  const resolved = tone ?? resolveLabelTone(label);
+  const styles: Record<LozengeTone, string> = {
+    neutral: 'bg-[#F1F2F4] text-[#44546F]',
+    info: 'bg-[#E9F2FF] text-[#0055CC]',
+    success: 'bg-[#DCFFF1] text-[#216E4E]',
+    warning: 'bg-[#FFF7D6] text-[#974F0C]',
+    danger: 'bg-[#FFECEB] text-[#AE2E24]',
   };
 
   return (
     <span
-      className={`inline-flex items-center rounded-[3px] px-2.5 py-1 text-xs font-medium leading-tight whitespace-nowrap ${styles[resolved]}`}
+      className={`inline-flex items-center rounded-[3px] px-1.5 py-0.5 text-[11px] font-semibold leading-4 whitespace-nowrap ${styles[resolved]}`}
     >
       {label}
     </span>

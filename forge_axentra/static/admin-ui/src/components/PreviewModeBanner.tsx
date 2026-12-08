@@ -5,15 +5,15 @@ export function PreviewModeBanner({ orgName }: { orgName: string }) {
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-[#101C36] px-4 py-3 text-sm text-white shadow-[0_1px_2px_rgba(16,28,54,0.08)]"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-[#CCE0FF] bg-[#E9F2FF] px-3.5 py-2.5 text-xs text-[#172B4D]"
     >
-      <div className="flex items-center gap-2.5">
-        <IconShield size={16} className="text-[#37C9D0]" />
+      <div className="flex items-center gap-2">
+        <IconShield size={15} className="text-[#0C66E4]" />
         <span>
-          Preview mode active — viewing portal as <strong className="font-semibold text-[#37C9D0]">{orgName}</strong>
+          Previewing client portal visibility as <strong className="font-semibold">{orgName}</strong>.
         </span>
       </div>
-      <span className="text-xs text-[#DCE3EF]">Enforced by single audience filter</span>
+      <span className="text-[#44546F]">Uses the same audience filter as live portal</span>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'subtle' | 'danger';
 export type ButtonSize = 'sm' | 'md';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -16,18 +16,18 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    'inline-flex items-center justify-center gap-1.5 rounded-[6px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#DCE3EF] disabled:text-[#5B6784]';
+    'inline-flex items-center justify-center gap-1.5 rounded-[3px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:bg-[#091E4208] disabled:text-[#091E424F] disabled:border-transparent';
 
   const sizes: Record<ButtonSize, string> = {
-    sm: 'min-h-9 px-3 py-1.5 text-xs',
-    md: 'min-h-11 px-[18px] py-2.5 text-sm',
+    sm: 'h-8 px-2.5 text-xs',
+    md: 'h-9 px-3 text-sm',
   };
 
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-[#315CEB] text-white hover:bg-[#244BD1]',
-    secondary: 'border border-[#DCE3EF] bg-white text-[#315CEB] hover:bg-[#F4F7FB]',
-    ghost: 'text-[#5B6784] hover:bg-[#F4F7FB] hover:text-[#101C36]',
-    danger: 'border border-red-200 bg-white text-red-700 hover:bg-red-50',
+    primary: 'bg-[#0C66E4] text-white hover:bg-[#0055CC] active:bg-[#09326C]',
+    secondary: 'border border-[#DFE1E6] bg-white text-[#172B4D] hover:bg-[#F7F8F9] active:bg-[#EBECF0]',
+    subtle: 'bg-transparent text-[#44546F] hover:bg-[#091E420F] hover:text-[#172B4D]',
+    danger: 'bg-[#CA3521] text-white hover:bg-[#AE2E24] active:bg-[#5D1F1A]',
   };
 
   return (
