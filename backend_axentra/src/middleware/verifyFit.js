@@ -1,14 +1,80 @@
-/**
- * Verifies Atlassian Forge Invocation Token (FIT) on /forge/* endpoints (Task B02).
- * Must reject requests without valid Bearer FIT or with mismatched appId.
- */
-export async function verifyFit(req, res, next) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Missing Forge Invocation Token' });
-  }
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
 
-  // TODO(B02): Verify JWT signature against Atlassian JWKS and assert appId === env.FORGE_APP_ID
-  // Attach verified { cloudId, apiBaseUrl, accountId } to req.forgeContext
-  return res.status(501).json({ error: 'FIT verification not implemented yet (Task B02)' });
+export const FORGE_FIT_ISSUER = 'forge/invocation-token';
+export const FORGE_JWKS_URL = 'https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json';
+
+let defaultJwks;
+
+function getDefaultJwks() {
+  if (!defaultJwks) {
+    defaultJwks = createRemoteJWKSet(new URL(FORGE_JWKS_URL));
+  }
+  return defaultJwks;
 }
+
+/**
+ * Creates a Forge Invocation Token (FIT) verification middleware (Tasks S2 / B02).
+ * Accepts optional overrides for deterministic unit testing with local JWKs.
+ */
+export function createVerifyFit({
+  getAppId = () => env.FORGE_APP_ID,
+  jwks = getDefaultJwks(),
+  issuer = FORGE_FIT_ISSUER,
+} = {}) {
+  return async function verifyFit(req, res, next) {
+    const authHeader = req.headers.authorization;
+    if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Missing Forge Invocation Token' });
+    }
+
+    const token = authHeader.slice('Bearer '.length).trim();
+    if (!token) {
+      return res.status(401).json({ error: 'Missing Forge Invocation Token' });
+    }
+
+    const trustedAppId = getAppId();
+    if (!trustedAppId) {
+      logger.error('FORGE_APP_ID is not configured; rejecting FIT verification');
+      return res.status(401).json({ error: 'Invalid Forge Invocation Token' });
+    }
+
+    try {
+      const { payload } = await jwtVerify(token, jwks, {
+        issuer,
+        audience: trustedAppId,
+        algorithms: ['RS256'],
+        clockTolerance: 5,
+      });
+
+      if (payload.app?.id !== trustedAppId) {
+        logger.warn({ tokenAppId: payload.app?.id }, 'FIT rejected due to mismatched app.id');
+        return res.status(401).json({ error: 'Invalid Forge Invocation Token' });
+      }
+
+      const cloudId = payload.context?.cloudId ?? null;
+      const apiBaseUrl = payload.app?.apiBaseUrl ?? null;
+
+      req.forgeContext = {
+        cloudId,
+        apiBaseUrl,
+        installationId: payload.app?.installationId ?? null,
+        accountId: payload.principal ?? null,
+        appId: payload.app.id,
+      };
+
+      logger.info(
+        { cloudId, hasPrincipal: Boolean(req.forgeContext.accountId) },
+        'FIT verified'
+      );
+
+      return next();
+    } catch (err) {
+      logger.warn({ code: err?.code, message: err?.message }, 'FIT verification failed');
+      return res.status(401).json({ error: 'Invalid Forge Invocation Token' });
+    }
+  };
+}
+
+export const verifyFit = createVerifyFit();
