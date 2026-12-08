@@ -1,30 +1,29 @@
 # Daftar Task Axentra — Agung Nugroho
 
-> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) pada **6 Desember 2026**.
+> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) pada **7 Desember 2026**.
 > Mencakup seluruh task milik **Agung Nugroho** yang berstatus **Dalam Proses** dan **Belum mulai**.
 
 ## Ringkasan
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 3 | 7 jam |
-| **Belum mulai** | 20 | 74 jam |
-| **Total Aktif** | **23** | **81 jam** |
+| **Dalam Proses** | 8 | 33 jam |
+| **Belum mulai** | 14 | 46 jam |
+| **Total Aktif** | **22** | **79 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
 | [ ] | [S7 Uji cepat - cek event Confluence untuk memicu sinkron](https://app.notion.com/p/42b9281641a98065bc76f0127b075985) | Dalam Proses | Rendah | Forge | 2026-12-05 -> 2026-12-05 | 2 j |
+| [ ] | [K01 Pilih modul halaman admin dan buat kerangka Forge](https://app.notion.com/p/42b9281641a98091bbf7f2a55e6cc448) | Dalam Proses | Tinggi | Konsol admin | 2026-12-07 -> 2026-12-09 | 6 j |
+| [ ] | [K02 Bangun wizard pengaturan awal](https://app.notion.com/p/42b9281641a980308169c08dad1f7900) | Dalam Proses | Tinggi | Konsol admin | 2026-12-09 -> 2026-12-11 | 6 j |
 | [ ] | [I02 Kirim email link masuk](https://app.notion.com/p/42b9281641a98091be3ec0792772a460) | Dalam Proses | Tinggi | Backend | 2026-12-11 -> 2026-12-12 | 3 j |
-| [ ] | [I03 Pembatasan percobaan login](https://app.notion.com/p/42b9281641a9802391e1c005fde8f042) | Dalam Proses | Tinggi | Backend | 2026-12-12 -> 2026-12-13 | 2 j |
-| [ ] | [K01 Pilih modul halaman admin dan buat kerangka Forge](https://app.notion.com/p/42b9281641a98091bbf7f2a55e6cc448) | Belum mulai | Tinggi | Konsol admin | 2026-12-07 -> 2026-12-09 | 6 j |
+| [ ] | [K03 Bangun halaman Organisasi](https://app.notion.com/p/42b9281641a9800db6c7e57562418dce) | Dalam Proses | Tinggi | Konsol admin | 2026-12-11 -> 2026-12-12 | 4 j |
+| [ ] | [K04 Bangun halaman Artikel dan filter Tanpa label](https://app.notion.com/p/42b9281641a980b0b8f8dd584fe5332b) | Dalam Proses | Tinggi | Konsol admin | 2026-12-12 -> 2026-12-13 | 4 j |
+| [ ] | [K05 Bangun Lihat sebagai klien](https://app.notion.com/p/42b9281641a9802ea7d5c64231b79a17) | Dalam Proses | Tinggi | Konsol admin | 2026-12-13 -> 2026-12-14 | 5 j |
+| [ ] | [K06 Bangun halaman Pertanyaan tak terjawab](https://app.notion.com/p/42b9281641a9800084b0cbaa7401b5d1) | Dalam Proses | Sedang | Konsol admin | 2026-12-14 -> 2026-12-14 | 3 j |
 | [ ] | [B12 Riwayat sinkron dan tombol Sinkron sekarang](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6) | Belum mulai | Sedang | Forge | 2026-12-08 -> 2026-12-10 | 3 j |
-| [ ] | [K02 Bangun wizard pengaturan awal](https://app.notion.com/p/42b9281641a980308169c08dad1f7900) | Belum mulai | Tinggi | Konsol admin | 2026-12-09 -> 2026-12-11 | 6 j |
-| [ ] | [K03 Bangun halaman Organisasi](https://app.notion.com/p/42b9281641a9800db6c7e57562418dce) | Belum mulai | Tinggi | Konsol admin | 2026-12-11 -> 2026-12-12 | 4 j |
-| [ ] | [K04 Bangun halaman Artikel dan filter Tanpa label](https://app.notion.com/p/42b9281641a980b0b8f8dd584fe5332b) | Belum mulai | Tinggi | Konsol admin | 2026-12-12 -> 2026-12-13 | 4 j |
-| [ ] | [K05 Bangun Lihat sebagai klien](https://app.notion.com/p/42b9281641a9802ea7d5c64231b79a17) | Belum mulai | Tinggi | Konsol admin | 2026-12-13 -> 2026-12-14 | 5 j |
-| [ ] | [K06 Bangun halaman Pertanyaan tak terjawab](https://app.notion.com/p/42b9281641a9800084b0cbaa7401b5d1) | Belum mulai | Sedang | Konsol admin | 2026-12-14 -> 2026-12-14 | 3 j |
 | [ ] | [A04 Batas pemakaian AI](https://app.notion.com/p/42b9281641a980caaba7e2c799777d24) | Belum mulai | Tinggi | Backend | 2026-12-14 -> 2026-12-15 | 2 j |
 | [ ] | [K07 Bangun dasbor angka](https://app.notion.com/p/42b9281641a9800990aee27f02079a04) | Belum mulai | Rendah | Konsol admin | 2026-12-14 -> 2026-12-15 | 4 j |
 | [ ] | [K08 Bangun halaman Pengaturan](https://app.notion.com/p/42b9281641a980ac9418e66b2aca2509) | Belum mulai | Sedang | Konsol admin | 2026-12-15 -> 2026-12-16 | 3 j |
@@ -41,7 +40,7 @@
 
 ---
 
-## 1. Dalam Proses (3 Task)
+## 1. Dalam Proses (8 Task)
 
 ### S7 Uji cepat - cek event Confluence untuk memicu sinkron
 
@@ -59,6 +58,48 @@ Event membuat artikel terbarui hampir seketika setelah diedit. Ini nilai tambah,
 2. Cari event halaman diubah atau label ditambah.
 3. Bila ada, uji satu event ke endpoint sinkron.
 4. Bila tidak ada atau rumit, catat keputusan: cukup sinkron terjadwal dan tombol Sinkron sekarang.
+
+---
+
+### K01 Pilih modul halaman admin dan buat kerangka Forge
+
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 6 jam
+- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
+- **Jadwal:** 2026-12-07 s/d 2026-12-09 | **Kerjakan Setelah:** S1, S2, D03
+- **Selesai Bila:** Halaman admin muncul di Confluence dan menampilkan satu kalimat yang berasal dari server kita
+- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98091bbf7f2a55e6cc448)
+
+**Deskripsi:**  
+Konsol admin tampil di dalam Atlassian. Pertama kita buat kerangkanya dan pastikan bisa memanggil server.
+
+**Tutorial & Langkah Kerja:**
+1. Cari di dokumentasi daftar modul halaman admin Confluence dan pilih yang cocok.
+2. Tambahkan modulnya ke manifest.yml dengan tampilan React (Custom UI) di folder terpisah.
+3. Dari tampilan, panggil server kita lewat fitur resmi Forge (invokeRemote dari @forge/bridge).
+4. Di server, buat alamat /forge/admin/overview yang menjawab satu kalimat contoh.
+5. Deploy, install ulang, buka halaman dan pastikan kalimat muncul.
+Kalau macet: Panggilan gagal: cek pengaturan autentikasi endpoint untuk panggilan dari tampilan di manifest.
+Referensi: https://developer.atlassian.com/platform/forge/remote/calling-from-frontend | https://developer.atlassian.com/platform/forge/manifest-reference/endpoint
+
+---
+
+### K02 Bangun wizard pengaturan awal
+
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 6 jam
+- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
+- **Jadwal:** 2026-12-09 s/d 2026-12-11 | **Kerjakan Setelah:** K01, B12
+- **Selesai Bila:** Admin baru menyelesaikan pengaturan dalam 5 menit tanpa bantuan
+- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980308169c08dad1f7900)
+
+**Deskripsi:**  
+Wizard adalah kesan pertama juri. Empat langkah: ruang Confluence, project JSM, nama dan alamat portal, sinkron pertama. Bila waktu mepet, cukup dua langkah: pilih ruang Confluence dan project JSM, lalu sinkron.
+
+**Tutorial & Langkah Kerja:**
+1. Buat langkah 1: pilih ruang Confluence (daftar dari API).
+2. Langkah 2: pilih project JSM.
+3. Langkah 3: isi nama portal, alamat singkat (slug), dan bahasa bawaan.
+4. Langkah 4: tekan Sinkron dan tampilkan ringkasan: jumlah artikel, organisasi, dan artikel tanpa label.
+5. Simpan kemajuan agar bisa dilanjutkan.
 
 ---
 
@@ -81,91 +122,9 @@ Kalau email masuk spam, klien tidak bisa login.
 
 ---
 
-### I03 Pembatasan percobaan login
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 2 jam
-- **Fase:** 06 Integrasi portal | **Bagian:** Backend
-- **Jadwal:** 2026-12-12 s/d 2026-12-13 | **Kerjakan Setelah:** I01
-- **Selesai Bila:** Lebih dari 5 permintaan link per 15 menit per email atau alamat IP ditolak dengan pesan sama
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9802391e1c005fde8f042)
-
-**Deskripsi:**  
-Mencegah penyalahgunaan dan tebak-tebakan email pelanggan.
-
-**Tutorial & Langkah Kerja:**
-1. Pasang express-rate-limit per alamat IP dan per email.
-2. Batas awal: 5 permintaan per 15 menit.
-3. Respons tetap netral dan tidak membocorkan status email.
-4. Catat percobaan berlebih di log.
-
----
-
-## 2. Belum Mulai (20 Task)
-
-### K01 Pilih modul halaman admin dan buat kerangka Forge
-
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 6 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-07 s/d 2026-12-09 | **Kerjakan Setelah:** S1, S2, D03
-- **Selesai Bila:** Halaman admin muncul di Confluence dan menampilkan satu kalimat yang berasal dari server kita
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98091bbf7f2a55e6cc448)
-
-**Deskripsi:**  
-Konsol admin tampil di dalam Atlassian. Pertama kita buat kerangkanya dan pastikan bisa memanggil server.
-
-**Tutorial & Langkah Kerja:**
-1. Cari di dokumentasi daftar modul halaman admin Confluence dan pilih yang cocok.
-2. Tambahkan modulnya ke manifest.yml dengan tampilan React (Custom UI) di folder terpisah.
-3. Dari tampilan, panggil server kita lewat fitur resmi Forge (invokeRemote dari @forge/bridge).
-4. Di server, buat alamat /forge/admin/overview yang menjawab satu kalimat contoh.
-5. Deploy, install ulang, buka halaman dan pastikan kalimat muncul.
-Kalau macet: Panggilan gagal: cek pengaturan autentikasi endpoint untuk panggilan dari tampilan di manifest.
-Referensi: https://developer.atlassian.com/platform/forge/remote/calling-from-frontend | https://developer.atlassian.com/platform/forge/manifest-reference/endpoint
-
----
-
-### B12 Riwayat sinkron dan tombol Sinkron sekarang
-
-- **Status:** Belum mulai | **Prioritas:** Sedang | **Estimasi:** 3 jam
-- **Fase:** 05 Backend dan sinkron | **Bagian:** Forge
-- **Jadwal:** 2026-12-08 s/d 2026-12-10 | **Kerjakan Setelah:** B05, B09
-- **Selesai Bila:** Setiap sinkron tercatat di sync_runs dan web trigger Sinkron sekarang memicu sinkron nyata
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6)
-
-**Deskripsi:**  
-Admin dan tim perlu tahu kapan terakhir sinkron dan apakah berhasil.
-
-**Tutorial & Langkah Kerja:**
-1. Catat awal dan akhir, jumlah artikel, jumlah organisasi, dan error di sync_runs.
-2. Pastikan web trigger memanggil endpoint sinkron yang sama dengan trigger terjadwal.
-3. Tampilkan status sinkron terakhir di konsol admin nanti.
-4. Uji dengan sinkron bergantian dari trigger dan tombol.
-
----
-
-### K02 Bangun wizard pengaturan awal
-
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 6 jam
-- **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-09 s/d 2026-12-11 | **Kerjakan Setelah:** K01, B12
-- **Selesai Bila:** Admin baru menyelesaikan pengaturan dalam 5 menit tanpa bantuan
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980308169c08dad1f7900)
-
-**Deskripsi:**  
-Wizard adalah kesan pertama juri. Empat langkah: ruang Confluence, project JSM, nama dan alamat portal, sinkron pertama. Bila waktu mepet, cukup dua langkah: pilih ruang Confluence dan project JSM, lalu sinkron.
-
-**Tutorial & Langkah Kerja:**
-1. Buat langkah 1: pilih ruang Confluence (daftar dari API).
-2. Langkah 2: pilih project JSM.
-3. Langkah 3: isi nama portal, alamat singkat (slug), dan bahasa bawaan.
-4. Langkah 4: tekan Sinkron dan tampilkan ringkasan: jumlah artikel, organisasi, dan artikel tanpa label.
-5. Simpan kemajuan agar bisa dilanjutkan.
-
----
-
 ### K03 Bangun halaman Organisasi
 
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 4 jam
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 4 jam
 - **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
 - **Jadwal:** 2026-12-11 s/d 2026-12-12 | **Kerjakan Setelah:** K02, B09
 - **Selesai Bila:** Kode organisasi bisa diubah dan tersimpan
@@ -183,7 +142,7 @@ Admin mencocokkan organisasi JSM dengan kode yang dipakai di label.
 
 ### K04 Bangun halaman Artikel dan filter Tanpa label
 
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 4 jam
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 4 jam
 - **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
 - **Jadwal:** 2026-12-12 s/d 2026-12-13 | **Kerjakan Setelah:** K02, B07
 - **Selesai Bila:** Artikel tanpa label mudah terlihat dan ada tombol buka di Confluence
@@ -202,7 +161,7 @@ Artikel tanpa label tidak tampil ke klien. Admin harus tahu daftarnya agar tidak
 
 ### K05 Bangun Lihat sebagai klien
 
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 5 jam
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 5 jam
 - **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
 - **Jadwal:** 2026-12-13 s/d 2026-12-14 | **Kerjakan Setelah:** B10, K02
 - **Selesai Bila:** Pratinjau sama persis dengan yang dilihat klien dan memakai fungsi penyaring yang sama
@@ -221,7 +180,7 @@ Fitur ini membuktikan izin bekerja. Admin dan juri bisa melihat dunia dari sisi 
 
 ### K06 Bangun halaman Pertanyaan tak terjawab
 
-- **Status:** Belum mulai | **Prioritas:** Sedang | **Estimasi:** 3 jam
+- **Status:** Dalam Proses | **Prioritas:** Sedang | **Estimasi:** 3 jam
 - **Fase:** 08 Konsol admin | **Bagian:** Konsol admin
 - **Jadwal:** 2026-12-14 s/d 2026-12-14 | **Kerjakan Setelah:** A03, K02
 - **Selesai Bila:** Pertanyaan yang tidak terjawab dikelompokkan dengan jumlahnya
@@ -235,6 +194,27 @@ Daftar ini memberi tahu admin artikel apa yang perlu ditulis.
 2. Kelompokkan pertanyaan yang mirip dan hitung jumlahnya.
 3. Tampilkan terakhir ditanyakan dan organisasinya.
 4. Tambahkan tombol Tulis artikel di Confluence.
+
+---
+
+## 2. Belum Mulai (14 Task)
+
+### B12 Riwayat sinkron dan tombol Sinkron sekarang
+
+- **Status:** Belum mulai | **Prioritas:** Sedang | **Estimasi:** 3 jam
+- **Fase:** 05 Backend dan sinkron | **Bagian:** Forge
+- **Jadwal:** 2026-12-08 s/d 2026-12-10 | **Kerjakan Setelah:** B05, B09
+- **Selesai Bila:** Setiap sinkron tercatat di sync_runs dan web trigger Sinkron sekarang memicu sinkron nyata
+- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6)
+
+**Deskripsi:**  
+Admin dan tim perlu tahu kapan terakhir sinkron dan apakah berhasil.
+
+**Tutorial & Langkah Kerja:**
+1. Catat awal dan akhir, jumlah artikel, jumlah organisasi, dan error di sync_runs.
+2. Pastikan web trigger memanggil endpoint sinkron yang sama dengan trigger terjadwal.
+3. Tampilkan status sinkron terakhir di konsol admin nanti.
+4. Uji dengan sinkron bergantian dari trigger dan tombol.
 
 ---
 

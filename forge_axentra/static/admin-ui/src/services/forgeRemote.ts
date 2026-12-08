@@ -1,20 +1,83 @@
-import { invokeRemote } from '@forge/bridge';
+import type { AdminOverview, RemoteResult, SyncSummary, WizardConfig } from '../types/admin';
+import {
+  mockGetOverview,
+  mockRunInitialSync,
+  mockSaveWizardConfig,
+} from './mockAdminApi';
+
+interface ForgeRemoteResponse<T> {
+  ok: boolean;
+  status: number;
+  body: T;
+}
+
+const FORCE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+
+function isRunningInsideIframe(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
 
 export async function callAdminRemote<T>(
   path: string,
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
   body?: unknown
 ): Promise<T> {
-  const response = await invokeRemote({
+  // Dynamically import @forge/bridge so standalone local preview (localhost:5173)
+  // never crashes when the Atlassian Forge parent iframe is absent.
+  const { invokeRemote } = await import('@forge/bridge');
+  const response = (await invokeRemote({
     path,
     method,
     headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
-  });
+  })) as ForgeRemoteResponse<T>;
 
-  if (!response.ok) {
-    throw new Error(`Forge remote call failed (${response.status})`);
+  if (!response?.ok) {
+    throw new Error(`Forge remote call failed (${response?.status ?? 'unknown'})`);
   }
 
-  return response.body as T;
+  return response.body;
+}
+
+async function withMockFallback<T>(
+  remoteCall: () => Promise<T>,
+  mockCall: () => Promise<T>
+): Promise<RemoteResult<T>> {
+  if (FORCE_MOCK || !isRunningInsideIframe()) {
+    return { data: await mockCall(), source: 'mock' };
+  }
+
+  try {
+    const data = await remoteCall();
+    return { data, source: 'remote' };
+  } catch {
+    return { data: await mockCall(), source: 'mock' };
+  }
+}
+
+export function fetchAdminOverview(): Promise<RemoteResult<AdminOverview>> {
+  return withMockFallback(
+    () => callAdminRemote<AdminOverview>('/forge/admin/overview', 'GET'),
+    () => mockGetOverview()
+  );
+}
+
+export function saveWizardSettings(
+  config: Partial<WizardConfig>
+): Promise<RemoteResult<WizardConfig>> {
+  return withMockFallback(
+    () => callAdminRemote<WizardConfig>('/forge/admin/settings', 'PUT', config),
+    () => mockSaveWizardConfig(config)
+  );
+}
+
+export function triggerInitialSync(): Promise<RemoteResult<SyncSummary>> {
+  return withMockFallback(
+    () => callAdminRemote<SyncSummary>('/forge/sync', 'POST'),
+    () => mockRunInitialSync()
+  );
 }

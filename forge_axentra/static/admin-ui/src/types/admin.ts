@@ -1,0 +1,59 @@
+export type AdminTab =
+  | 'wizard'
+  | 'orgs'
+  | 'articles'
+  | 'preview'
+  | 'questions'
+  | 'dashboard'
+  | 'settings';
+
+export type DataSourceMode = 'remote' | 'mock';
+
+export interface ConfluenceSpace {
+  id: string;
+  key: string;
+  name: string;
+  pageCount: number;
+}
+
+export interface JsmProject {
+  id: string;
+  key: string;
+  name: string;
+  serviceDeskId: string;
+  orgCount: number;
+}
+
+export interface WizardConfig {
+  kbSpaceId: string;
+  jsmProjectKey: string;
+  portalTitle: string;
+  slug: string;
+  defaultLanguage: 'en' | 'id';
+  setupCompleted: boolean;
+}
+
+export interface SyncSummary {
+  runId: number;
+  syncedAt: string;
+  articlesFound: number;
+  articlesVisible: number;
+  unlabeledCount: number;
+  orgsFound: number;
+}
+
+export interface AdminOverview {
+  status: string;
+  message: string;
+  setupCompleted: boolean;
+  lastSyncAt: string | null;
+  spaces: ConfluenceSpace[];
+  jsmProjects: JsmProject[];
+  config: WizardConfig;
+  lastSyncSummary: SyncSummary | null;
+}
+
+export interface RemoteResult<T> {
+  data: T;
+  source: DataSourceMode;
+}
