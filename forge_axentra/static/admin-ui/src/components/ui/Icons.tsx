@@ -22,13 +22,13 @@ function Svg({ size = 16, children, className = '', ...props }: IconProps) {
   );
 }
 
-export function BrandMark({ size = 24 }: { size?: number }) {
+export function BrandMark({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" className="shrink-0">
-      <rect width="28" height="28" rx="7" fill="#101C36" />
-      <path d="M10.5 8H7.5V20H10.5" stroke="#37C9D0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M17.5 8H20.5V20H17.5" stroke="#37C9D0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="14" cy="14" r="2.2" fill="#FFFFFF" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
+      <rect width="24" height="24" rx="4" fill="#0C66E4" />
+      <path d="M9 6.5H6.5V17.5H9" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M15 6.5H17.5V17.5H15" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r="1.8" fill="#FFFFFF" />
     </svg>
   );
 }

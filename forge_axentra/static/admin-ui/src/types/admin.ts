@@ -1,11 +1,4 @@
-export type AdminTab =
-  | 'wizard'
-  | 'orgs'
-  | 'articles'
-  | 'preview'
-  | 'questions'
-  | 'dashboard'
-  | 'settings';
+export type AdminTab = 'overview' | 'kb' | 'audience' | 'settings' | 'wizard';
 
 export type DataSourceMode = 'remote' | 'mock';
 
