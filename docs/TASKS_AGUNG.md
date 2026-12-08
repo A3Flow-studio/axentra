@@ -7,17 +7,15 @@
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 3 | 8 jam |
+| **Dalam Proses** | 1 | 3 jam |
 | **Belum mulai** | 9 | 32 jam |
-| **Total Aktif** | **12** | **40 jam** |
+| **Total Aktif** | **10** | **35 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
-| [ ] | [B12 Riwayat sinkron dan tombol Sinkron sekarang](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6) | Dalam Proses | Sedang | Forge | 2026-12-08 -> 2026-12-10 | 3 j |
 | [ ] | [I02 Kirim email link masuk](https://app.notion.com/p/42b9281641a98091be3ec0792772a460) | Dalam Proses | Tinggi | Backend | 2026-12-11 -> 2026-12-12 | 3 j |
-| [ ] | [J03 Tombol Muat dan Hapus data demo](https://app.notion.com/p/42b9281641a9805ea84acd079bff92f1) | Dalam Proses | Tinggi | Konsol admin | 2026-12-18 -> 2026-12-18 | 2 j |
 | [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Belum mulai | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
 | [ ] | [J01 Skrip pembuat data demo di Confluence dan JSM](https://app.notion.com/p/42b9281641a9806bb90dfdbda2a13b9f) | Belum mulai | Tinggi | Forge | 2026-12-15 -> 2026-12-18 | 6 j |
 | [ ] | [J06 Buat link instalasi production](https://app.notion.com/p/42b9281641a98075a669ee868ef9f4ec) | Belum mulai | Tinggi | Forge | 2026-12-17 -> 2026-12-18 | 2 j |
@@ -30,26 +28,7 @@
 
 ---
 
-## 1. Dalam Proses (3 Task)
-
-### B12 Riwayat sinkron dan tombol Sinkron sekarang
-
-- **Status:** Dalam Proses | **Prioritas:** Sedang | **Estimasi:** 3 jam
-- **Fase:** 05 Backend dan sinkron | **Bagian:** Forge
-- **Jadwal:** 2026-12-08 s/d 2026-12-10 | **Kerjakan Setelah:** B05, B09
-- **Selesai Bila:** Setiap sinkron tercatat di sync_runs dan web trigger Sinkron sekarang memicu sinkron nyata
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98009b673f33c11bc7bd6)
-
-**Deskripsi:**  
-Admin dan tim perlu tahu kapan terakhir sinkron dan apakah berhasil.
-
-**Tutorial & Langkah Kerja:**
-1. Catat awal dan akhir, jumlah artikel, jumlah organisasi, dan error di sync_runs.
-2. Pastikan web trigger memanggil endpoint sinkron yang sama dengan trigger terjadwal.
-3. Tampilkan status sinkron terakhir di konsol admin nanti.
-4. Uji dengan sinkron bergantian dari trigger dan tombol.
-
----
+## 1. Dalam Proses (1 Task)
 
 ### I02 Kirim email link masuk
 
@@ -67,25 +46,6 @@ Kalau email masuk spam, klien tidak bisa login.
 2. Pasang pustaka layanan email dan kirim dari alamat domain yang sudah diatur.
 3. Kirim ke Gmail dan Outlook, cek di kotak masuk.
 4. Bila masuk spam, cek ulang DNS SPF dan DKIM.
-
----
-
-### J03 Tombol Muat dan Hapus data demo
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 2 jam
-- **Fase:** 09 Demo dan juri | **Bagian:** Konsol admin
-- **Jadwal:** 2026-12-18 s/d 2026-12-18 | **Kerjakan Setelah:** J01, K08
-- **Selesai Bila:** Hapus data demo tidak menyentuh data asli
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9805ea84acd079bff92f1)
-
-**Deskripsi:**  
-Admin atau juri bisa membersihkan data contoh kapan saja.
-
-**Tutorial & Langkah Kerja:**
-1. Tambahkan konfirmasi sebelum menghapus.
-2. Hapus hanya baris yang is_demo=true.
-3. Tampilkan ringkasan setelah selesai.
-4. Uji dengan data asli di samping data demo.
 
 ---
 
