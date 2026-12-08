@@ -53,7 +53,13 @@ export function OverviewPage({
 
   const selectedSpace = overview.spaces.find((s) => s.id === overview.config.kbSpaceId);
   const selectedProject = overview.jsmProjects.find((p) => p.key === overview.config.jsmProjectKey);
-  const syncedPages = overview.lastSyncSummary?.articlesFound ?? selectedSpace?.pageCount ?? 0;
+  const hasSynced = Boolean(overview.lastSyncAt);
+  const syncedPages = hasSynced
+    ? (overview.lastSyncSummary?.articlesFound ?? selectedSpace?.pageCount ?? 0)
+    : 0;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const showUnlabeledAlert =
+    overview.setupCompleted && stats !== null && stats.unlabeledArticlesCount > 0;
 
   return (
     <section aria-labelledby="overview-heading" className="space-y-6">
@@ -67,10 +73,17 @@ export function OverviewPage({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => onNavigate('wizard')}>
-            {overview.setupCompleted ? 'Run setup wizard' : 'Complete setup'}
-          </Button>
-          <Button size="sm" disabled={syncing} onClick={onSyncNow}>
+          {overview.setupCompleted && (
+            <Button variant="secondary" size="sm" onClick={() => onNavigate('wizard')}>
+              Run setup wizard
+            </Button>
+          )}
+          <Button
+            variant={overview.setupCompleted ? 'primary' : 'secondary'}
+            size="sm"
+            disabled={syncing}
+            onClick={onSyncNow}
+          >
             <IconRefresh size={14} className={syncing ? 'animate-spin' : ''} />
             {syncing ? 'Synchronizing…' : 'Sync now'}
           </Button>
@@ -87,13 +100,15 @@ export function OverviewPage({
         </div>
       )}
 
-      {stats && stats.unlabeledArticlesCount > 0 && (
+      {showUnlabeledAlert && stats && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[#F5CD47] bg-[#FFF7D6] px-4 py-2.5 text-xs text-[#172B4D]">
           <span className="flex items-center gap-2">
             <IconAlert size={15} className="text-[#974F0C]" />
             <span>
-              <strong>{stats.unlabeledArticlesCount} pages</strong> have no audience label and are
-              currently hidden from the client portal (default deny).
+              <strong>{plural(stats.unlabeledArticlesCount, 'page', 'pages')}</strong>{' '}
+              {stats.unlabeledArticlesCount === 1 ? 'has' : 'have'} no audience label and{' '}
+              {stats.unlabeledArticlesCount === 1 ? 'is' : 'are'} currently hidden from the client
+              portal (default deny).
             </span>
           </span>
           <button
@@ -106,7 +121,7 @@ export function OverviewPage({
         </div>
       )}
 
-      {orphanLabels.length > 0 && (
+      {overview.setupCompleted && orphanLabels.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-2.5 text-xs text-[#AE2E24]">
           <span className="flex items-center gap-2">
             <IconAlert size={15} />
@@ -166,17 +181,17 @@ export function OverviewPage({
             <dt className="text-xs font-medium text-[#44546F]">Synchronization status</dt>
             <dd className="flex flex-wrap items-center gap-2">
               <AudienceBadge
-                label={overview.lastSyncAt ? 'Synced' : 'Not synced'}
-                tone={overview.lastSyncAt ? 'success' : 'neutral'}
+                label={hasSynced ? 'Synced' : 'Not synced'}
+                tone={hasSynced ? 'success' : 'neutral'}
               />
               <span className="text-xs text-[#44546F] tabular-nums">
-                {syncedPages} pages indexed
+                {plural(syncedPages, 'page', 'pages')} indexed
               </span>
             </dd>
             <dd className="text-xs text-[#626F86]">
-              {overview.lastSyncAt
-                ? `Last sync ${new Date(overview.lastSyncAt).toLocaleString()}`
-                : 'No sync recorded'}
+              {hasSynced
+                ? `Last sync ${new Date(overview.lastSyncAt as string).toLocaleString()}`
+                : 'Run a sync to index pages'}
             </dd>
           </div>
 
@@ -214,19 +229,19 @@ export function OverviewPage({
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] px-4 py-3">
               <div className="text-xs text-[#44546F]">Assistant questions</div>
-              <div className="mt-1 text-lg font-semibold tabular-nums text-[#172B4D]">
+              <div className="mt-1 text-2xl font-semibold tabular-nums text-[#172B4D]">
                 {stats.questionsLast7Days}
               </div>
             </div>
             <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] px-4 py-3">
               <div className="text-xs text-[#44546F]">Answered from knowledge base</div>
-              <div className="mt-1 text-lg font-semibold tabular-nums text-[#172B4D]">
+              <div className="mt-1 text-2xl font-semibold tabular-nums text-[#172B4D]">
                 {stats.answeredRatePct}%
               </div>
             </div>
             <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] px-4 py-3">
               <div className="text-xs text-[#44546F]">JSM requests created</div>
-              <div className="mt-1 text-lg font-semibold tabular-nums text-[#172B4D]">
+              <div className="mt-1 text-2xl font-semibold tabular-nums text-[#172B4D]">
                 {stats.requestsCreated7Days}
               </div>
             </div>
