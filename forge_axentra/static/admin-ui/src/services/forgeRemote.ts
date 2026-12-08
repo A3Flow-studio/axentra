@@ -1,8 +1,18 @@
-import type { AdminOverview, RemoteResult, SyncSummary, WizardConfig } from '../types/admin';
+import type {
+  AdminArticle,
+  AdminOverview,
+  OrgsResponse,
+  RemoteResult,
+  SyncSummary,
+  WizardConfig,
+} from '../types/admin';
 import {
+  mockGetArticles,
+  mockGetOrgs,
   mockGetOverview,
   mockRunInitialSync,
   mockSaveWizardConfig,
+  mockUpdateOrgCode,
 } from './mockAdminApi';
 
 interface ForgeRemoteResponse<T> {
@@ -79,5 +89,29 @@ export function triggerInitialSync(): Promise<RemoteResult<SyncSummary>> {
   return withMockFallback(
     () => callAdminRemote<SyncSummary>('/forge/sync', 'POST'),
     () => mockRunInitialSync()
+  );
+}
+
+export function fetchAdminOrgs(): Promise<RemoteResult<OrgsResponse>> {
+  return withMockFallback(
+    () => callAdminRemote<OrgsResponse>('/forge/admin/orgs', 'GET'),
+    () => mockGetOrgs()
+  );
+}
+
+export function updateAdminOrgCode(
+  orgId: number,
+  code: string
+): Promise<RemoteResult<OrgsResponse>> {
+  return withMockFallback(
+    () => callAdminRemote<OrgsResponse>('/forge/admin/orgs', 'PUT', { orgId, code }),
+    () => mockUpdateOrgCode(orgId, code)
+  );
+}
+
+export function fetchAdminArticles(): Promise<RemoteResult<AdminArticle[]>> {
+  return withMockFallback(
+    () => callAdminRemote<AdminArticle[]>('/forge/admin/articles', 'GET'),
+    () => mockGetArticles()
   );
 }
