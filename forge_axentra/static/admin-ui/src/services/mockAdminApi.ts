@@ -521,6 +521,15 @@ export async function mockGetDashboardStats(): Promise<DashboardStats> {
       { id: 105, title: 'Perjanjian layanan khusus Gamma', orgName: 'PT Gamma', orgCode: 'gamma', views: 28, helpfulRate: 92 },
       { id: 101, title: 'Cara reset password', orgName: 'All Organizations', orgCode: 'all', views: 87, helpfulRate: 97 },
     ],
+    dailyActivity: [
+      { day: 'Mon', date: '2026-12-02', questions: 18, answeredByAi: 15, jsmRequests: 2 },
+      { day: 'Tue', date: '2026-12-03', questions: 24, answeredByAi: 20, jsmRequests: 3 },
+      { day: 'Wed', date: '2026-12-04', questions: 21, answeredByAi: 18, jsmRequests: 3 },
+      { day: 'Thu', date: '2026-12-05', questions: 27, answeredByAi: 23, jsmRequests: 4 },
+      { day: 'Fri', date: '2026-12-06', questions: 23, answeredByAi: 19, jsmRequests: 3 },
+      { day: 'Sat', date: '2026-12-07', questions: 14, answeredByAi: 11, jsmRequests: 2 },
+      { day: 'Sun', date: '2026-12-08', questions: 15, answeredByAi: 13, jsmRequests: 2 },
+    ],
   };
 }
 

@@ -120,12 +120,21 @@ export interface TopArticleStat {
   helpfulRate: number;
 }
 
+export interface DailyActivityPoint {
+  day: string;
+  date: string;
+  questions: number;
+  answeredByAi: number;
+  jsmRequests: number;
+}
+
 export interface DashboardStats {
   questionsLast7Days: number;
   answeredRatePct: number;
   requestsCreated7Days: number;
   unlabeledArticlesCount: number;
   topArticlesByOrg: TopArticleStat[];
+  dailyActivity?: DailyActivityPoint[];
 }
 
 export interface AdminSettings {
