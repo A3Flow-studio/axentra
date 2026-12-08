@@ -1,10 +1,13 @@
 import { BrowserRouter } from 'react-router-dom';
+import { PortalSessionProvider } from '../context/PortalSessionContext';
 import { AppRoutes } from './routes';
 
 export function App() {
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <PortalSessionProvider>
+        <AppRoutes />
+      </PortalSessionProvider>
     </BrowserRouter>
   );
 }
