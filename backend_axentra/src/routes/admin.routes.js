@@ -5,7 +5,15 @@ export const adminRouter = Router();
 
 adminRouter.use(verifyFit);
 
-adminRouter.get('/overview', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+adminRouter.get('/overview', (req, res) => {
+  res.json({
+    status: 'ok',
+    message: 'Axentra backend connected via Forge Remote.',
+    cloudId: req.forgeContext?.cloudId || null,
+    setupCompleted: false,
+    lastSyncAt: null,
+  });
+});
 adminRouter.get('/settings', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
 adminRouter.put('/settings', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
 adminRouter.get('/orgs', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));

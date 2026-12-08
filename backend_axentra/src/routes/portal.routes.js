@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { requireSession } from '../middleware/requireSession.js';
-import { rateLimit } from '../middleware/rateLimit.js';
+import { createLoginRateLimiter } from '../middleware/rateLimit.js';
 
 export const portalRouter = Router({ mergeParams: true });
 
+const loginRateLimit = createLoginRateLimiter();
+
 // Public portal auth endpoints
-portalRouter.post('/auth/request-link', rateLimit({ windowMs: 60_000, max: 5 }), (_req, res) => {
+portalRouter.post('/auth/request-link', loginRateLimit, (_req, res) => {
   res.status(501).json({ error: 'Not implemented yet (Task I01)' });
 });
 portalRouter.get('/auth/verify', (_req, res) => {
