@@ -1,80 +1,81 @@
 import { Router } from 'express';
 import { verifyFit } from '../middleware/verifyFit.js';
-import { query } from '../db/pool.js';
+import { ensureTenant } from '../middleware/ensureTenant.js';
 import { clearDemoData, loadDemoData } from '../services/demo.service.js';
 import { getSyncHistory } from '../services/sync.service.js';
 
-export const adminRouter = Router();
+/**
+ * Creates the Forge Admin Console router protected by FIT + tenant auto-registration.
+ */
+export function createAdminRouter({
+  verifyFitMiddleware = verifyFit,
+  ensureTenantMiddleware = ensureTenant,
+  getSyncHistoryFn = getSyncHistory,
+  loadDemoDataFn = loadDemoData,
+  clearDemoDataFn = clearDemoData,
+} = {}) {
+  const router = Router();
 
-adminRouter.use(verifyFit);
+  router.use(verifyFitMiddleware);
+  router.use(ensureTenantMiddleware);
 
-async function resolveTenantId(req) {
-  if (req.body?.tenantId && Number.isInteger(Number(req.body.tenantId))) {
-    return Number(req.body.tenantId);
-  }
-  const cloudId = req.forgeContext?.cloudId;
-  if (!cloudId) return null;
-  const res = await query('SELECT id FROM tenants WHERE cloud_id = $1', [cloudId]);
-  return res.rows[0]?.id ?? null;
+  router.get('/overview', (req, res) => {
+    const tenant = req.tenant;
+    res.json({
+      status: 'ok',
+      message: 'Axentra backend connected via Forge Remote.',
+      cloudId: req.forgeContext?.cloudId || null,
+      tenantId: tenant?.id ?? null,
+      slug: tenant?.slug ?? null,
+      setupCompleted: Boolean(tenant?.setup_completed),
+      demoMode: Boolean(tenant?.demo_mode),
+      lastSyncAt: tenant?.last_sync_at || null,
+    });
+  });
+
+  router.get('/settings', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.put('/settings', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/orgs', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.put('/orgs', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/articles', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/preview/search', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/questions', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/stats', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+
+  router.get('/sync-runs', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const history = await getSyncHistoryFn({
+        tenantId,
+        limit: req.query?.limit,
+      });
+      return res.json(history);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/demo/load', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const result = await loadDemoDataFn({ tenantId });
+      return res.json(result);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/demo/clear', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const result = await clearDemoDataFn({ tenantId });
+      return res.json(result);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  return router;
 }
 
-adminRouter.get('/overview', (req, res) => {
-  res.json({
-    status: 'ok',
-    message: 'Axentra backend connected via Forge Remote.',
-    cloudId: req.forgeContext?.cloudId || null,
-    setupCompleted: false,
-    lastSyncAt: null,
-  });
-});
-
-adminRouter.get('/settings', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-adminRouter.put('/settings', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-adminRouter.get('/orgs', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-adminRouter.put('/orgs', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-adminRouter.get('/articles', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-adminRouter.get('/preview/search', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-adminRouter.get('/questions', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-adminRouter.get('/stats', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-
-adminRouter.get('/sync-runs', async (req, res, next) => {
-  try {
-    const tenantId = await resolveTenantId(req);
-    if (!tenantId) {
-      return res.status(404).json({ error: 'Tenant not registered yet' });
-    }
-    const history = await getSyncHistory({
-      tenantId,
-      limit: req.query?.limit,
-    });
-    return res.json(history);
-  } catch (err) {
-    return next(err);
-  }
-});
-
-adminRouter.post('/demo/load', async (req, res, next) => {
-  try {
-    const tenantId = await resolveTenantId(req);
-    if (!tenantId) {
-      return res.status(404).json({ error: 'Tenant not registered yet' });
-    }
-    const result = await loadDemoData({ tenantId });
-    return res.json(result);
-  } catch (err) {
-    return next(err);
-  }
-});
-
-adminRouter.post('/demo/clear', async (req, res, next) => {
-  try {
-    const tenantId = await resolveTenantId(req);
-    if (!tenantId) {
-      return res.status(404).json({ error: 'Tenant not registered yet' });
-    }
-    const result = await clearDemoData({ tenantId });
-    return res.json(result);
-  } catch (err) {
-    return next(err);
-  }
-});
+export const adminRouter = createAdminRouter();

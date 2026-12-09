@@ -1,4 +1,28 @@
 const DEFAULT_TIMEOUT_MS = 15_000;
+export const DEFAULT_SYNC_MAX_PAGES = 200;
+const DEFAULT_MAX_RETRIES = 3;
+const DEFAULT_RETRY_BASE_MS = 500;
+const MAX_RETRY_DELAY_MS = 30_000;
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseRetryDelayMs(response, attempt, retryBaseMs) {
+  const retryAfter = response?.headers?.get?.('retry-after');
+  if (retryAfter) {
+    const asSeconds = Number(retryAfter);
+    if (Number.isFinite(asSeconds) && asSeconds >= 0) {
+      return Math.min(MAX_RETRY_DELAY_MS, asSeconds * 1000);
+    }
+    const asDateMs = Date.parse(retryAfter);
+    if (Number.isFinite(asDateMs)) {
+      return Math.min(MAX_RETRY_DELAY_MS, Math.max(0, asDateMs - Date.now()));
+    }
+  }
+  return Math.min(MAX_RETRY_DELAY_MS, retryBaseMs * (2 ** attempt));
+}
 
 export class AtlassianApiError extends Error {
   constructor(message, { status = 502, details = null } = {}) {
@@ -62,13 +86,14 @@ async function atlassianFetchJson({
   method = 'GET',
   body = undefined,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
 }) {
   if (!systemToken) {
     throw new AtlassianApiError('Missing Forge system token', { status: 401 });
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const headers = {
     Authorization: `Bearer ${systemToken}`,
     Accept: 'application/json',
@@ -78,59 +103,104 @@ async function atlassianFetchJson({
     headers['Content-Type'] = 'application/json';
   }
 
-  try {
-    const response = await fetch(url, {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
+  const isIdempotent = method.toUpperCase() === 'GET';
+  const totalAttempts = Math.max(1, maxRetries + 1);
 
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => '');
-      throw new AtlassianApiError(
-        `Atlassian API request failed (${response.status})`,
-        {
-          status: response.status,
-          details: errorText.slice(0, 300) || null,
+  for (let attempt = 0; attempt < totalAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(url, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const shouldRetry =
+          attempt < totalAttempts - 1 &&
+          (response.status === 429 || (isIdempotent && RETRYABLE_STATUSES.has(response.status)));
+
+        if (shouldRetry) {
+          const delayMs = parseRetryDelayMs(response, attempt, retryBaseMs);
+          await sleepFn(delayMs);
+          continue;
         }
-      );
-    }
 
-    if (response.status === 204) {
-      return null;
-    }
+        const errorText = await response.text().catch(() => '');
+        throw new AtlassianApiError(
+          `Atlassian API request failed (${response.status})`,
+          {
+            status: response.status,
+            details: errorText.slice(0, 300) || null,
+          }
+        );
+      }
 
-    const rawText = await response.text();
-    if (!rawText) {
-      return null;
+      if (response.status === 204) {
+        return null;
+      }
+
+      const rawText = await response.text();
+      if (!rawText) {
+        return null;
+      }
+      return JSON.parse(rawText);
+    } catch (err) {
+      if (err instanceof AtlassianApiError) throw err;
+
+      const isAbort = err?.name === 'AbortError';
+      if (attempt < totalAttempts - 1 && isIdempotent) {
+        const delayMs = Math.min(MAX_RETRY_DELAY_MS, retryBaseMs * (2 ** attempt));
+        await sleepFn(delayMs);
+        continue;
+      }
+
+      if (isAbort) {
+        throw new AtlassianApiError('Atlassian API request timed out', { status: 504 });
+      }
+      throw new AtlassianApiError(`Atlassian API network error: ${err?.message || 'unknown'}`, {
+        status: 502,
+      });
+    } finally {
+      clearTimeout(timer);
     }
-    return JSON.parse(rawText);
-  } catch (err) {
-    if (err instanceof AtlassianApiError) throw err;
-    if (err?.name === 'AbortError') {
-      throw new AtlassianApiError('Atlassian API request timed out', { status: 504 });
-    }
-    throw new AtlassianApiError(`Atlassian API network error: ${err?.message || 'unknown'}`, {
-      status: 502,
-    });
-  } finally {
-    clearTimeout(timer);
   }
 }
 
-async function fetchPaginatedResults({ baseUrl, initialPath, systemToken }) {
+async function fetchPaginatedResults({
+  baseUrl,
+  initialPath,
+  systemToken,
+  maxItems = undefined,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
+}) {
   const items = [];
   let nextUrl = `${baseUrl}${initialPath}`;
   const seenUrls = new Set();
+  const cap = Number.isInteger(maxItems) && maxItems > 0 ? maxItems : null;
 
   while (nextUrl) {
     if (seenUrls.has(nextUrl)) break;
     seenUrls.add(nextUrl);
 
-    const data = await atlassianFetchJson({ url: nextUrl, systemToken });
+    const data = await atlassianFetchJson({
+      url: nextUrl,
+      systemToken,
+      maxRetries,
+      retryBaseMs,
+      sleepFn,
+    });
     if (Array.isArray(data?.results)) {
       items.push(...data.results);
+    }
+
+    if (cap !== null && items.length >= cap) {
+      return items.slice(0, cap);
     }
 
     nextUrl = resolveNextPageUrl(baseUrl, data?._links?.next);
@@ -142,12 +212,23 @@ async function fetchPaginatedResults({ baseUrl, initialPath, systemToken }) {
 /**
  * Lists Confluence spaces visible to the Forge app (Tasks S3, Admin Wizard).
  */
-export async function fetchConfluenceSpaces({ apiBaseUrl, cloudId, systemToken, limit = 50 }) {
+export async function fetchConfluenceSpaces({
+  apiBaseUrl,
+  cloudId,
+  systemToken,
+  limit = 50,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
+}) {
   const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'confluence' });
   const results = await fetchPaginatedResults({
     baseUrl,
     initialPath: `/wiki/api/v2/spaces?limit=${limit}`,
     systemToken,
+    maxRetries,
+    retryBaseMs,
+    sleepFn,
   });
 
   return results.map((space) => ({
@@ -160,7 +241,7 @@ export async function fetchConfluenceSpaces({ apiBaseUrl, cloudId, systemToken, 
 }
 
 /**
- * Fetches all current pages (with storage body) inside a numeric Confluence space ID (Tasks S3, B05).
+ * Fetches current pages (with storage body) inside a Confluence space ID up to maxPages (Tasks S3, B05).
  */
 export async function fetchConfluencePages({
   apiBaseUrl,
@@ -168,14 +249,28 @@ export async function fetchConfluencePages({
   systemToken,
   spaceId,
   limit = 100,
+  maxPages = DEFAULT_SYNC_MAX_PAGES,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
 }) {
   if (!spaceId) {
     throw new AtlassianApiError('Confluence spaceId is required', { status: 400 });
   }
 
   const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'confluence' });
-  const initialPath = `/wiki/api/v2/spaces/${encodeURIComponent(spaceId)}/pages?body-format=storage&status=current&limit=${limit}`;
-  const results = await fetchPaginatedResults({ baseUrl, initialPath, systemToken });
+  const effectiveCap = Number.isInteger(maxPages) && maxPages > 0 ? maxPages : DEFAULT_SYNC_MAX_PAGES;
+  const pageLimit = Math.min(limit, effectiveCap);
+  const initialPath = `/wiki/api/v2/spaces/${encodeURIComponent(spaceId)}/pages?body-format=storage&status=current&limit=${pageLimit}`;
+  const results = await fetchPaginatedResults({
+    baseUrl,
+    initialPath,
+    systemToken,
+    maxItems: effectiveCap,
+    maxRetries,
+    retryBaseMs,
+    sleepFn,
+  });
 
   return results.map((page) => ({
     id: String(page.id),
@@ -197,6 +292,9 @@ export async function fetchConfluencePageLabels({
   systemToken,
   pageId,
   limit = 100,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
 }) {
   if (!pageId) {
     throw new AtlassianApiError('Confluence pageId is required', { status: 400 });
@@ -204,20 +302,41 @@ export async function fetchConfluencePageLabels({
 
   const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'confluence' });
   const initialPath = `/wiki/api/v2/pages/${encodeURIComponent(pageId)}/labels?limit=${limit}`;
-  const results = await fetchPaginatedResults({ baseUrl, initialPath, systemToken });
+  const results = await fetchPaginatedResults({
+    baseUrl,
+    initialPath,
+    systemToken,
+    maxRetries,
+    retryBaseMs,
+    sleepFn,
+  });
 
   return results
     .map((label) => (typeof label?.name === 'string' ? label.name.trim() : ''))
     .filter(Boolean);
 }
 
-async function fetchJsmPagedResults({ baseUrl, buildPath, systemToken, limit = 50 }) {
+async function fetchJsmPagedResults({
+  baseUrl,
+  buildPath,
+  systemToken,
+  limit = 50,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
+}) {
   const items = [];
   let start = 0;
 
   while (true) {
     const url = `${baseUrl}${buildPath(start, limit)}`;
-    const data = await atlassianFetchJson({ url, systemToken });
+    const data = await atlassianFetchJson({
+      url,
+      systemToken,
+      maxRetries,
+      retryBaseMs,
+      sleepFn,
+    });
     const values = Array.isArray(data?.values) ? data.values : [];
     items.push(...values);
 
@@ -234,7 +353,15 @@ async function fetchJsmPagedResults({ baseUrl, buildPath, systemToken, limit = 5
 /**
  * Lists JSM service desks visible to the Forge app (Task S4, Admin Wizard).
  */
-export async function fetchJsmServiceDesks({ apiBaseUrl, cloudId, systemToken, limit = 50 }) {
+export async function fetchJsmServiceDesks({
+  apiBaseUrl,
+  cloudId,
+  systemToken,
+  limit = 50,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
+}) {
   const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
   const values = await fetchJsmPagedResults({
     baseUrl,
@@ -242,6 +369,9 @@ export async function fetchJsmServiceDesks({ apiBaseUrl, cloudId, systemToken, l
       `/rest/servicedeskapi/servicedesk?start=${start}&limit=${pageLimit}`,
     systemToken,
     limit,
+    maxRetries,
+    retryBaseMs,
+    sleepFn,
   });
 
   return values.map((sd) => ({
@@ -261,6 +391,9 @@ export async function fetchJsmOrganizations({
   systemToken,
   serviceDeskId = null,
   limit = 50,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
 }) {
   const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
   const buildPath = serviceDeskId
@@ -269,7 +402,15 @@ export async function fetchJsmOrganizations({
     : (start, pageLimit) =>
         `/rest/servicedeskapi/organization?start=${start}&limit=${pageLimit}`;
 
-  const values = await fetchJsmPagedResults({ baseUrl, buildPath, systemToken, limit });
+  const values = await fetchJsmPagedResults({
+    baseUrl,
+    buildPath,
+    systemToken,
+    limit,
+    maxRetries,
+    retryBaseMs,
+    sleepFn,
+  });
 
   return values.map((org) => ({
     id: String(org.id),
@@ -286,6 +427,9 @@ export async function fetchJsmOrgUsers({
   systemToken,
   organizationId,
   limit = 50,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
 }) {
   if (!organizationId) {
     throw new AtlassianApiError('JSM organizationId is required', { status: 400 });
@@ -298,6 +442,9 @@ export async function fetchJsmOrgUsers({
       `/rest/servicedeskapi/organization/${encodeURIComponent(organizationId)}/user?start=${start}&limit=${pageLimit}`,
     systemToken,
     limit,
+    maxRetries,
+    retryBaseMs,
+    sleepFn,
   });
 
   return values.map((user) => ({
