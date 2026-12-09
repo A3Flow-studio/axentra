@@ -9,6 +9,7 @@
   --color-royal: #315CEB;
   --color-royal-hover: #244BD1;
   --color-teal: #37C9D0;
+  --color-studio: #EAEFF7;
   --color-canvas: #F8FAFC;
   --color-surface: #FFFFFF;
   --color-border: #E2E8F0;
@@ -23,7 +24,7 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: var(--color-canvas);
+    background-color: var(--color-studio);
     color: var(--color-navy);
     caret-color: var(--color-royal);
   }
