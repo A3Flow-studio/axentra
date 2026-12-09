@@ -7,8 +7,8 @@
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 1 | 3 jam |
-| **Belum mulai** | 9 | 32 jam |
+| **Dalam Proses** | 3 | 12 jam |
+| **Belum mulai** | 7 | 23 jam |
 | **Total Aktif** | **10** | **35 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
@@ -16,8 +16,8 @@
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
 | [ ] | [I02 Kirim email link masuk](https://app.notion.com/p/42b9281641a98091be3ec0792772a460) | Dalam Proses | Tinggi | Backend | 2026-12-11 -> 2026-12-12 | 3 j |
-| [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Belum mulai | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
-| [ ] | [J01 Skrip pembuat data demo di Confluence dan JSM](https://app.notion.com/p/42b9281641a9806bb90dfdbda2a13b9f) | Belum mulai | Tinggi | Forge | 2026-12-15 -> 2026-12-18 | 6 j |
+| [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Dalam Proses | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
+| [ ] | [J01 Skrip pembuat data demo di Confluence dan JSM](https://app.notion.com/p/42b9281641a9806bb90dfdbda2a13b9f) | Dalam Proses | Tinggi | Forge | 2026-12-15 -> 2026-12-18 | 6 j |
 | [ ] | [J06 Buat link instalasi production](https://app.notion.com/p/42b9281641a98075a669ee868ef9f4ec) | Belum mulai | Tinggi | Forge | 2026-12-17 -> 2026-12-18 | 2 j |
 | [ ] | [Q05 Pasang pemantauan server](https://app.notion.com/p/42b9281641a980ba91bdd6dada4d9c2a) | Belum mulai | Tinggi | Backend | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | [J08 Opsional - Rovo agent Audience Auditor dan modul MCP](https://app.notion.com/p/42b9281641a980f1a289c775f29d24dd) | Belum mulai | Rendah | Forge | 2026-12-19 -> 2026-12-20 | 6 j |
@@ -28,7 +28,7 @@
 
 ---
 
-## 1. Dalam Proses (1 Task)
+## 1. Dalam Proses (3 Task)
 
 ### I02 Kirim email link masuk
 
@@ -49,11 +49,9 @@ Kalau email masuk spam, klien tidak bisa login.
 
 ---
 
-## 2. Belum Mulai (9 Task)
-
 ### J05 Pasang perlindungan biaya dan penyalahgunaan
 
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 3 jam
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 3 jam
 - **Fase:** 09 Demo dan juri | **Bagian:** Backend
 - **Jadwal:** 2026-12-16 s/d 2026-12-17 | **Kerjakan Setelah:** A04
 - **Selesai Bila:** Batas anggaran LLM dan batas per tenant aktif, dan ada notifikasi
@@ -72,7 +70,7 @@ Juri dan pihak lain bisa mencoba banyak kali sampai Februari. Biaya harus aman.
 
 ### J01 Skrip pembuat data demo di Confluence dan JSM
 
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 6 jam
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 6 jam
 - **Fase:** 09 Demo dan juri | **Bagian:** Forge
 - **Jadwal:** 2026-12-15 s/d 2026-12-18 | **Kerjakan Setelah:** S3, S4, B05
 - **Selesai Bila:** Satu tombol membuat tiga organisasi, delapan artikel berlabel campuran, dan pelanggan demo dalam kurang dari 60 detik
@@ -89,6 +87,8 @@ Juri memasang app di site kosong. Tanpa data contoh mereka tidak bisa mencoba ap
 5. Buat skrip bisa dijalankan berulang tanpa membuat data ganda.
 
 ---
+
+## 2. Belum Mulai (7 Task)
 
 ### J06 Buat link instalasi production
 

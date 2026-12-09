@@ -1,0 +1,5 @@
+email,name,org_codes,preferred_language,is_demo
+bima@alfa.example,Bima Pratama,alfa,id,true
+cici@beta.example,Cici Wulandari,beta,id,true
+dodi@gamma.example,Dodi Santoso,gamma,en,true
+rina@partner.example,Rina Kusuma,alfa|beta,id,true
