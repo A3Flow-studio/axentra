@@ -14,11 +14,8 @@ import {
 import { htmlToPlainText } from '../services/htmlToText.service.js';
 import { logger } from '../config/logger.js';
 import { ensureTenant } from '../middleware/ensureTenant.js';
+import { saveSystemToken } from '../services/tenant.service.js';
 import { runTenantSync } from '../services/sync.service.js';
-
-export const forgeRouter = Router();
-
-forgeRouter.use(verifyFit);
 
 function handleFitPing(req, res) {
   return res.json({
@@ -104,11 +101,6 @@ async function handleConfluenceSpike(req, res, next) {
   }
 }
 
-forgeRouter.get('/ping', handleFitPing);
-forgeRouter.post('/ping', handleFitPing);
-forgeRouter.get('/spike/confluence', handleConfluenceSpike);
-forgeRouter.post('/spike/confluence', handleConfluenceSpike);
-
 async function handleJsmSpike(req, res, next) {
   const systemToken = req.headers['x-forge-oauth-system'];
   if (typeof systemToken !== 'string' || !systemToken.trim()) {
@@ -175,9 +167,6 @@ async function handleJsmSpike(req, res, next) {
     return next(err);
   }
 }
-
-forgeRouter.get('/spike/jsm', handleJsmSpike);
-forgeRouter.post('/spike/jsm', handleJsmSpike);
 
 async function handleJsmRequestSpike(req, res, next) {
   const systemToken = req.headers['x-forge-oauth-system'];
@@ -253,35 +242,102 @@ async function handleJsmRequestSpike(req, res, next) {
   }
 }
 
-forgeRouter.post('/spike/jsm-request', handleJsmRequestSpike);
+function resolveForgeApiBaseUrl(req) {
+  if (req.forgeContext?.apiBaseUrl) {
+    return req.forgeContext.apiBaseUrl;
+  }
+  if (req.forgeContext?.cloudId) {
+    return `https://api.atlassian.com/ex/confluence/${encodeURIComponent(req.forgeContext.cloudId)}`;
+  }
+  return null;
+}
 
-forgeRouter.post('/sync', ensureTenant, async (req, res, next) => {
-  const triggerSource =
-    req.headers['x-axentra-trigger'] || req.body?.trigger || 'scheduled';
+/**
+ * Creates the Forge Remote router protected by FIT verification and tenant provisioning.
+ */
+export function createForgeRouter({
+  verifyFitMiddleware = verifyFit,
+  ensureTenantMiddleware = ensureTenant,
+  saveSystemTokenFn = saveSystemToken,
+  runTenantSyncFn = runTenantSync,
+} = {}) {
+  const router = Router();
 
-  try {
-    const tenantId = req.tenantId ?? req.tenant?.id;
+  router.use(verifyFitMiddleware);
 
-    const summary = await runTenantSync({
-      tenantId,
-      apiBaseUrl: req.forgeContext.apiBaseUrl,
-      systemToken: req.headers['x-forge-oauth-system'] || null,
-      triggerSource,
-    });
+  router.get('/ping', handleFitPing);
+  router.post('/ping', handleFitPing);
+  router.get('/spike/confluence', handleConfluenceSpike);
+  router.post('/spike/confluence', handleConfluenceSpike);
+  router.get('/spike/jsm', handleJsmSpike);
+  router.post('/spike/jsm', handleJsmSpike);
+  router.post('/spike/jsm-request', handleJsmRequestSpike);
 
-    return res.json(summary);
-  } catch (err) {
-    if (err?.code === 'SYNC_CONNECTOR_NOT_IMPLEMENTED') {
-      return res.status(501).json({
-        error: err.message,
-        runId: err.runId ?? null,
+  router.post('/sync', ensureTenantMiddleware, async (req, res, next) => {
+    const triggerSource =
+      req.headers['x-axentra-trigger'] || req.body?.trigger || 'scheduled';
+
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const rawSystemToken = req.headers['x-forge-oauth-system'];
+      const systemToken =
+        typeof rawSystemToken === 'string' && rawSystemToken.trim() ? rawSystemToken.trim() : null;
+      const apiBaseUrl = resolveForgeApiBaseUrl(req);
+
+      // Hourly scheduledTrigger / sync invocations carry a fresh system token; persist it (Task B04).
+      if (systemToken && apiBaseUrl) {
+        await saveSystemTokenFn({ tenantId, apiBaseUrl, systemToken });
+      }
+
+      const summary = await runTenantSyncFn({
+        tenantId,
+        apiBaseUrl: req.forgeContext.apiBaseUrl,
+        systemToken,
         triggerSource,
       });
-    }
-    return next(err);
-  }
-});
 
-forgeRouter.post('/token-refresh', ensureTenant, (_req, res) => {
-  res.status(501).json({ error: 'Not implemented yet (Task B04)' });
-});
+      return res.json(summary);
+    } catch (err) {
+      if (err?.code === 'SYNC_CONNECTOR_NOT_IMPLEMENTED') {
+        return res.status(501).json({
+          error: err.message,
+          runId: err.runId ?? null,
+          triggerSource,
+        });
+      }
+      return next(err);
+    }
+  });
+
+  router.post('/token-refresh', ensureTenantMiddleware, async (req, res, next) => {
+    const rawSystemToken = req.headers['x-forge-oauth-system'];
+    const systemToken =
+      typeof rawSystemToken === 'string' && rawSystemToken.trim() ? rawSystemToken.trim() : '';
+    if (!systemToken) {
+      return res.status(401).json({ error: 'Missing x-forge-oauth-system header' });
+    }
+
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const apiBaseUrl = resolveForgeApiBaseUrl(req);
+      const saved = await saveSystemTokenFn({
+        tenantId,
+        apiBaseUrl,
+        systemToken,
+      });
+
+      return res.json({
+        ok: true,
+        tenantId: saved.tenantId,
+        apiBaseUrl: saved.apiBaseUrl,
+        expiresAt: saved.expiresAt,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  return router;
+}
+
+export const forgeRouter = createForgeRouter();
