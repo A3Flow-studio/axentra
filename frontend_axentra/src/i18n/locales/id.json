@@ -1,14 +1,20 @@
 {
   "portal": {
     "brandLabel": "Portal klien",
+    "skipToContent": "Lewati ke konten utama",
+    "toggleLanguage": "Ganti bahasa",
+    "accountMenuLabel": "Menu akun untuk {{name}}",
     "signInTitle": "Masuk ke portal pengetahuan Anda",
     "signInSubtitle": "Masukkan email kantor Anda untuk menerima tautan masuk sekali pakai.",
     "emailLabel": "Email kantor",
     "emailPlaceholder": "nama@perusahaan.com",
+    "emailRequiredError": "Masukkan alamat email kantor Anda untuk melanjutkan.",
+    "emailInvalidError": "Masukkan alamat email kantor yang valid.",
     "sendMagicLink": "Kirim link masuk",
     "sendingLink": "Mengirim link masuk…",
     "sentTitle": "Periksa kotak masuk Anda",
     "neutralSentMessage": "Jika email terdaftar pada organisasi klien, link masuk sekali pakai berdurasi 15 menit sudah dikirim.",
+    "sentHelpNote": "Belum menerima email? Periksa folder spam atau hubungi administrator akun Anda.",
     "resendCountdown": "Kirim ulang tersedia dalam {{seconds}} detik",
     "resendReady": "Kirim ulang link masuk",
     "differentEmail": "Gunakan email lain",
@@ -16,8 +22,11 @@
     "testExpiredLink": "Pratinjau layar link tidak valid",
     "openPortalSession": "Buka sesi portal",
     "invalidLinkTitle": "Link masuk tidak valid atau kedaluwarsa",
-    "invalidLinkBody": "Link masuk ini sudah kedaluwarsa atau pernah digunakan. Minta link baru untuk melanjutkan.",
+    "invalidLinkBody": "Link masuk ini sudah kedaluwarsa atau pernah digunakan. Masukkan email kantor Anda di bawah ini untuk meminta link baru.",
     "backToSignIn": "Kembali ke halaman masuk",
+    "verifyingTitle": "Memverifikasi sesi Anda",
+    "verifyingBody": "Memeriksa tautan masuk Anda…",
+    "verifyingDone": "Berhasil diverifikasi. Membuka portal…",
     "nav": {
       "home": "Beranda",
       "search": "Cari",
@@ -27,19 +36,110 @@
       "signOut": "Keluar"
     },
     "homeTitle": "Pusat Pengetahuan",
+    "homeSubtitle": "Dokumentasi dan bantuan khusus untuk {{orgs}}.",
     "searchPlaceholder": "Cari dokumentasi",
     "askAssistant": "Tanya asisten",
-    "createRequest": "Buat permintaan JSM",
+    "createRequest": "Buat permintaan bantuan",
     "orgArticles": "Panduan organisasi",
-    "generalArticles": "Artikel umum",
+    "generalArticles": "Dokumentasi umum",
     "viewAll": "Semua artikel",
-    "scopeDesk": "Meja Lingkup",
-    "recentRequests": "Permintaan terakhir saya",
-    "stats": {
-      "visibleDocs": "Artikel terlihat",
-      "orgScoped": "Khusus organisasi",
-      "openRequests": "Permintaan JSM",
-      "organizations": "Organisasi aktif"
+    "supportRequests": "Permintaan bantuan",
+    "readGuide": "Baca panduan",
+    "generalBadge": "Umum",
+    "privateOrgBadge": "Privat · {{org}}",
+    "minRead": "{{count}} mnt baca",
+    "minShort": "{{count}} mnt",
+    "filters": {
+      "allScopes": "Semua panduan",
+      "orgOnly": "Organisasi",
+      "generalOnly": "Umum",
+      "allOrgs": "Semua organisasi",
+      "allCategories": "Semua kategori",
+      "activeCount": "{{count}} aktif",
+      "reset": "Atur ulang"
+    },
+    "requests": {
+      "title": "Permintaan bantuan",
+      "subtitle": "Kelola tiket aktif dan pantau progres untuk {{orgs}}.",
+      "tabs": {
+        "all": "Semua",
+        "open": "Aktif",
+        "resolved": "Selesai"
+      },
+      "emptyTitle": "Belum ada permintaan di tampilan ini",
+      "emptyDescription": "Butuh bantuan lebih lanjut? Buat permintaan bantuan baru untuk tim dukungan Anda.",
+      "selectPrompt": "Pilih salah satu permintaan di daftar untuk melihat detail lengkap.",
+      "viewManage": "Lihat & kelola",
+      "askAboutThis": "Tanya asisten soal tiket ini",
+      "newTitle": "Buat permintaan bantuan baru",
+      "orgLabel": "Organisasi",
+      "summaryLabel": "Ringkasan masalah",
+      "summaryPlaceholder": "Jelaskan kendala atau permintaan secara singkat",
+      "detailsLabel": "Detail tambahan (opsional)",
+      "detailsPlaceholder": "Sertakan pesan error, versi aplikasi, atau langkah kejadian",
+      "priorityLabel": "Prioritas",
+      "submit": "Kirim permintaan",
+      "createdNotice": "Permintaan bantuan {{key}} berhasil dibuat.",
+      "errorLoading": "Gagal memuat daftar permintaan saat ini.",
+      "retry": "Coba lagi",
+      "priority": {
+        "High": "Tinggi",
+        "Normal": "Normal",
+        "Low": "Rendah"
+      }
+    },
+    "search": {
+      "title": "Cari dokumentasi",
+      "subtitle": "Mencari panduan yang diizinkan untuk {{orgs}}.",
+      "placeholder": "Cari kata kunci, topik, atau integrasi",
+      "submit": "Cari",
+      "count_one": "{{count}} panduan ditemukan",
+      "count_other": "{{count}} panduan ditemukan",
+      "emptyTitle": "Tidak ada panduan yang cocok",
+      "emptyDescription": "Tidak ada panduan yang sesuai kata kunci Anda. Coba tanya asisten atau buat permintaan bantuan.",
+      "errorLoading": "Gagal mencari dokumentasi saat ini."
+    },
+    "article": {
+      "breadcrumbHome": "Pusat Pengetahuan",
+      "breadcrumbCurrent": "Panduan",
+      "notFoundTitle": "Panduan tidak tersedia",
+      "notFoundDescription": "Panduan ini tidak ditemukan atau dibatasi untuk organisasi lain.",
+      "backHome": "Kembali ke Pusat Pengetahuan",
+      "searchGuides": "Cari panduan",
+      "updatedOn": "Diperbarui {{date}}",
+      "privateNote": "Privat untuk {{org}} · Hanya dapat dilihat oleh anggota organisasi yang berwenang.",
+      "publicNote": "Panduan umum · Tersedia untuk seluruh organisasi di {{portal}}.",
+      "stillNeedHelp": "Masih membutuhkan bantuan untuk topik ini?",
+      "stillNeedHelpBody": "Tanyakan asisten kami atau buat tiket langsung ke tim dukungan."
+    },
+    "assistant": {
+      "title": "Asisten AI",
+      "scopedBadge": "Khusus {{orgs}}",
+      "subtitle": "Jawaban disusun hanya dari panduan yang diizinkan untuk akun Anda.",
+      "placeholder": "Ajukan pertanyaan tentang panduan organisasi Anda",
+      "ask": "Tanya",
+      "thinking": "Mencari panduan yang sesuai…",
+      "emptyTitle": "Tanyakan apa saja seputar panduan Anda",
+      "emptySubtitle": "Pilih salah satu contoh pertanyaan di bawah atau ketik pertanyaan Anda.",
+      "sourcesHeading": "Sumber panduan",
+      "escalate": "Butuh bantuan tim? Buat permintaan bantuan",
+      "errorMessage": "Asisten tidak dapat dijangkau saat ini. Silakan coba lagi.",
+      "prompts": {
+        "vpn": "Bagaimana cara mengaktifkan MFA untuk VPN organisasi?",
+        "api": "Berapa batas laju API v2 per menit?",
+        "maintenance": "Kapan jadwal maintenance berikutnya?"
+      }
+    },
+    "profile": {
+      "title": "Profil dan preferensi",
+      "orgsLabel": "Organisasi",
+      "languageLabel": "Bahasa",
+      "demoPersonaLabel": "Persona demo (khusus pratinjau)",
+      "switchOrgScopeNote": "Mengganti persona langsung memperbarui panduan terlihat, ruang lingkup asisten, dan permintaan bantuan."
+    },
+    "errors": {
+      "loadHome": "Gagal memuat pusat pengetahuan saat ini.",
+      "loadArticle": "Gagal memuat panduan ini saat ini."
     }
   }
 }
