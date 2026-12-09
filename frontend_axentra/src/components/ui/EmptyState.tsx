@@ -5,16 +5,48 @@ interface EmptyStateProps {
   title: string;
   description: string;
   action?: ReactNode;
+  headingAs?: 'h1' | 'h2' | 'h3';
+  tone?: 'light' | 'dark';
 }
 
-export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+  headingAs = 'h2',
+  tone = 'light',
+}: EmptyStateProps) {
+  const Heading = headingAs;
+  const isDark = tone === 'dark';
+
   return (
-    <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-[#CBD5E1] bg-white px-6 py-10 text-center">
-      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F1F5F9] text-[#5B6784]">
+    <div
+      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-10 text-center ${
+        isDark
+          ? 'border-[#283C63] bg-[#162544] text-white'
+          : 'border-[#CBD5E1] bg-white text-[#101C36]'
+      }`}
+    >
+      <div
+        className={`flex h-11 w-11 items-center justify-center rounded-full ${
+          isDark ? 'bg-[#1B2B4B] text-[#CBD5E1]' : 'bg-[#F1F5F9] text-[#5B6784]'
+        }`}
+      >
         {icon}
       </div>
-      <h3 className="mt-3 text-sm font-semibold text-[#101C36]">{title}</h3>
-      <p className="mt-1 max-w-md text-xs leading-relaxed text-[#5B6784]">{description}</p>
+      <Heading
+        className={`mt-3 text-base font-semibold ${isDark ? 'text-white' : 'text-[#101C36]'}`}
+      >
+        {title}
+      </Heading>
+      <p
+        className={`mt-1 max-w-md text-xs leading-relaxed ${
+          isDark ? 'text-[#CBD5E1]' : 'text-[#5B6784]'
+        }`}
+      >
+        {description}
+      </p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

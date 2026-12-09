@@ -29,6 +29,8 @@ export interface PortalRequest {
   id: number;
   jsmRequestKey: string;
   summary: string;
+  description?: string;
+  orgName?: string;
   status: string;
   priority?: 'High' | 'Normal' | 'Low';
   createdAt: string;
@@ -39,4 +41,12 @@ export interface MagicLinkResult {
   ok: boolean;
   message: string;
   retryAfterSec?: number;
+}
+
+export interface AssistantMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations?: PortalArticle[];
+  createdAt: string;
 }

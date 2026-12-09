@@ -37,14 +37,14 @@ export function Input({
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`min-h-11 w-full rounded-[12px] border bg-white py-2.5 text-base text-[#101C36] placeholder:text-[#5B6784] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] ${
+          className={`min-h-11 w-full rounded-[12px] border bg-white py-2.5 text-base sm:text-sm text-[#101C36] placeholder:text-[#5B6784] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] ${
             leadingIcon ? 'pl-10 pr-3.5' : 'px-3.5'
-          } ${error ? 'border-[#B91C1C]' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'} ${className}`}
+          } ${error ? 'border-[#B91C1C]' : 'border-[#8592A6] hover:border-[#5B6784]'} ${className}`}
           {...props}
         />
       </div>
       {error && (
-        <p id={errorId} className="text-xs font-medium text-[#B91C1C]">
+        <p id={errorId} role="alert" className="text-xs font-medium text-[#B91C1C]">
           {error}
         </p>
       )}

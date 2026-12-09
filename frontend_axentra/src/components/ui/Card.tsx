@@ -12,12 +12,12 @@ export function Card({ tone = 'white', className = '', ...props }: CardProps) {
     sky: 'border border-[#C7DCFE] bg-[#DCEBFE]/65',
     teal: 'border border-[#99F6E4] bg-[#CCFBF1]/65',
     sand: 'border border-[#FDE68A] bg-[#FEF3C7]/75',
-    dashed: 'border border-dashed border-[#CBD5E1] bg-white',
+    dashed: 'border border-dashed border-[#8592A6] bg-white',
   };
 
   return (
     <div
-      className={`rounded-[20px] ${tones[tone]} ${className}`}
+      className={`rounded-2xl ${tones[tone]} ${className}`}
       {...props}
     />
   );

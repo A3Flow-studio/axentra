@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { AxentraMark } from '../../components/ui/Icons';
@@ -21,9 +22,8 @@ function verifyTokenOnce(slug: string, token: string): Promise<VerifyResponse> {
 
   const request = apiFetch<VerifyResponse>(
     `/portal/${encodeURIComponent(slug)}/auth/verify?token=${encodeURIComponent(token)}`,
-    { method: 'GET' },
+    { method: 'GET' }
   ).finally(() => {
-    // Allow future retries if the user explicitly clicks the same link again later
     window.setTimeout(() => {
       inFlightVerifications.delete(key);
     }, 3000);
@@ -34,11 +34,12 @@ function verifyTokenOnce(slug: string, token: string): Promise<VerifyResponse> {
 }
 
 export function VerifyLinkPage() {
+  const { t } = useTranslation();
   const slug = usePortalSlug();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { portalTitle } = usePortalSession();
-  const [statusText, setStatusText] = useState('Verifying your sign-in link...');
+  const { getPortalTitle, setVerifiedSession } = usePortalSession();
+  const [verified, setVerified] = useState(false);
 
   useEffect(() => {
     const token = searchParams.get('token')?.trim() || '';
@@ -57,7 +58,11 @@ export function VerifyLinkPage() {
       .then((res) => {
         if (cancelled) return;
         if (res.ok) {
-          setStatusText('Sign-in verified. Opening your portal...');
+          setVerified(true);
+          setVerifiedSession({
+            email: res.email,
+            tenantSlug: res.tenantSlug || slug,
+          });
           navigate(`/portal/${slug}`, { replace: true });
         } else {
           navigate(`/portal/${slug}/invalid-link`, { replace: true });
@@ -72,25 +77,33 @@ export function VerifyLinkPage() {
     return () => {
       cancelled = true;
     };
-  }, [navigate, searchParams, slug]);
+  }, [navigate, searchParams, slug, setVerifiedSession]);
+
+  const portalTitle = getPortalTitle(slug);
 
   return (
-    <div className="min-h-screen bg-[#101C36] p-2 sm:p-3 lg:p-4 flex flex-col">
-      <header className="flex items-center gap-2.5 px-3 pb-3 pt-1 text-white">
-        <AxentraMark size={26} />
-        <span className="text-sm font-semibold tracking-tight">Axentra</span>
-        <span className="h-1.5 w-1.5 rounded-full bg-[#37C9D0]" aria-hidden="true" />
-        <span className="text-xs text-[#94A3B8]">{portalTitle}</span>
+    <div className="min-h-screen bg-[#F8FAFC] text-[#101C36] flex flex-col">
+      <header className="border-b border-[#E2E8F0] bg-white">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-2.5 px-4 sm:px-6">
+          <AxentraMark size={28} />
+          <span className="text-sm font-semibold tracking-tight text-[#101C36]">Axentra</span>
+          <span className="h-1 w-1 rounded-full bg-[#37C9D0]" aria-hidden="true" />
+          <span className="text-xs font-medium text-[#5B6784]">{portalTitle}</span>
+        </div>
       </header>
 
-      <main className="portal-enter flex-1 rounded-[24px] lg:rounded-[28px] bg-[#F8FAFC] p-5 sm:p-8 flex items-center justify-center">
-        <Card className="w-full max-w-md rounded-[22px] p-8 text-center space-y-4 shadow-[0_8px_24px_rgba(16,28,54,0.06)]">
+      <main className="portal-enter flex-1 p-5 sm:p-8 flex items-center justify-center">
+        <Card className="w-full max-w-md p-8 text-center shadow-[0_10px_28px_rgba(16,28,54,0.06)] space-y-4">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#DCEBFE] text-[#315CEB]">
-            <Spinner size={22} label="Verifying sign-in link" />
+            <Spinner size={22} label={t('portal.verifyingTitle')} />
           </div>
-          <div className="space-y-1">
-            <h1 className="text-lg font-semibold text-[#101C36]">Signing you in</h1>
-            <p className="text-sm text-[#5B6784]">{statusText}</p>
+          <div className="space-y-1" aria-live="polite">
+            <h1 className="text-lg font-semibold text-[#101C36]">
+              {t('portal.verifyingTitle')}
+            </h1>
+            <p className="text-sm text-[#5B6784]">
+              {verified ? t('portal.verifyingDone') : t('portal.verifyingBody')}
+            </p>
           </div>
         </Card>
       </main>

@@ -3,13 +3,16 @@
 @theme {
   --font-sans: "Manrope", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --color-navy: #101C36;
+  --color-navy-card: #162544;
   --color-navy-elevated: #1B2B4B;
+  --color-navy-border: #283C63;
   --color-royal: #315CEB;
   --color-royal-hover: #244BD1;
   --color-teal: #37C9D0;
   --color-canvas: #F8FAFC;
   --color-surface: #FFFFFF;
   --color-border: #E2E8F0;
+  --color-border-strong: #8592A6;
   --color-muted: #5B6784;
   --color-pastel-sky: #DCEBFE;
   --color-pastel-teal: #CCFBF1;
@@ -20,7 +23,7 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: var(--color-navy);
+    background-color: var(--color-canvas);
     color: var(--color-navy);
     caret-color: var(--color-royal);
   }
@@ -52,5 +55,5 @@
 }
 
 .portal-enter {
-  animation: portal-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: portal-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }

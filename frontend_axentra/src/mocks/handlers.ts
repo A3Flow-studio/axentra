@@ -10,8 +10,9 @@ import type {
   PortalUser,
 } from '../types/portal';
 
-const SIMULATED_DELAY_MS = 300;
+const SIMULATED_DELAY_MS = 280;
 const EXTRA_REQUESTS: Record<number, PortalRequest[]> = {};
+let nextRequestSeq = 200;
 
 function delay(ms = SIMULATED_DELAY_MS): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -51,7 +52,7 @@ export async function mockGetPortalHome(user: PortalUser): Promise<{
   generalArticles: PortalArticle[];
   requests: PortalRequest[];
 }> {
-  await delay(300);
+  await delay();
   const visible = MOCK_ALL_ARTICLES.filter((a) => isArticleVisibleToUser(a, user));
   const orgArticles = visible.filter((a) => a.audienceBadge === 'org');
   const generalArticles = visible.filter((a) => a.audienceBadge === 'public');
@@ -66,7 +67,7 @@ export async function mockSearchArticles(
   q: string,
   user: PortalUser = MOCK_PORTAL_USERS[0]
 ): Promise<PortalArticle[]> {
-  await delay(300);
+  await delay();
   const visible = MOCK_ALL_ARTICLES.filter((a) => isArticleVisibleToUser(a, user));
   const term = q.trim().toLowerCase();
   if (!term) return visible;
@@ -74,7 +75,8 @@ export async function mockSearchArticles(
     (a) =>
       a.title.toLowerCase().includes(term) ||
       a.excerpt.toLowerCase().includes(term) ||
-      a.bodyText.toLowerCase().includes(term)
+      a.bodyText.toLowerCase().includes(term) ||
+      a.category.toLowerCase().includes(term)
   );
 }
 
@@ -82,7 +84,7 @@ export async function mockGetArticleById(
   id: number,
   user: PortalUser
 ): Promise<PortalArticle | null> {
-  await delay(300);
+  await delay();
   const match = MOCK_ALL_ARTICLES.find((a) => a.id === id);
   if (!match || !isArticleVisibleToUser(match, user)) {
     return null;
@@ -91,25 +93,76 @@ export async function mockGetArticleById(
 }
 
 export async function mockGetUserRequests(user: PortalUser): Promise<PortalRequest[]> {
-  await delay(300);
+  await delay();
   return [...(EXTRA_REQUESTS[user.id] || []), ...(MOCK_REQUESTS_BY_USER[user.id] || [])];
+}
+
+export interface CreateRequestInput {
+  summary: string;
+  description?: string;
+  orgName?: string;
+  priority?: 'High' | 'Normal' | 'Low';
 }
 
 export async function mockCreateRequest(
   user: PortalUser,
-  summary: string
+  input: CreateRequestInput | string
 ): Promise<PortalRequest> {
-  await delay(300);
-  const nextId = 200 + Math.floor(Math.random() * 700);
+  await delay();
+  const normalized: CreateRequestInput =
+    typeof input === 'string' ? { summary: input } : input;
+  nextRequestSeq += 1;
+  const now = new Date().toISOString();
   const item: PortalRequest = {
-    id: nextId,
-    jsmRequestKey: `SUP-${1050 + nextId}`,
-    summary: summary.trim(),
+    id: nextRequestSeq,
+    jsmRequestKey: `SUP-${1050 + nextRequestSeq}`,
+    summary: normalized.summary.trim(),
+    description: normalized.description?.trim() || undefined,
+    orgName: normalized.orgName || user.orgs[0]?.name,
     status: 'Open',
-    priority: 'Normal',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    priority: normalized.priority || 'Normal',
+    createdAt: now,
+    updatedAt: now,
   };
   EXTRA_REQUESTS[user.id] = [item, ...(EXTRA_REQUESTS[user.id] || [])];
   return item;
+}
+
+export async function mockAskAssistant(
+  question: string,
+  user: PortalUser
+): Promise<{ answer: string; citations: PortalArticle[] }> {
+  await delay(320);
+  const visible = MOCK_ALL_ARTICLES.filter((a) => isArticleVisibleToUser(a, user));
+  const tokens = question
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 2);
+
+  const scored = visible
+    .map((article) => {
+      const haystack = `${article.title} ${article.excerpt} ${article.bodyText} ${article.category}`.toLowerCase();
+      const score = tokens.reduce((acc, tok) => (haystack.includes(tok) ? acc + 1 : acc), 0);
+      return { article, score };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((entry) => entry.article);
+
+  const citations = scored.length > 0 ? scored : [];
+  const orgNames = user.orgs.map((o) => o.name).join(' & ');
+
+  if (citations.length === 0) {
+    return {
+      answer: `I checked the documentation permitted for ${orgNames}, but did not find an exact guide matching "${question.trim()}". You can open a support request below so a specialist can assist your team directly.`,
+      citations: [],
+    };
+  }
+
+  const lead = citations[0];
+  return {
+    answer: `Based on "${lead.title}" (${lead.audienceBadge === 'public' ? 'General guide' : lead.orgName || orgNames}): ${lead.bodyText}`,
+    citations,
+  };
 }

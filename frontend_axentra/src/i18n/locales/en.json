@@ -1,14 +1,20 @@
 {
   "portal": {
     "brandLabel": "Client portal",
+    "skipToContent": "Skip to main content",
+    "toggleLanguage": "Switch language",
+    "accountMenuLabel": "Account menu for {{name}}",
     "signInTitle": "Sign in to your knowledge portal",
     "signInSubtitle": "Enter your work email and we will send a single-use sign-in link.",
     "emailLabel": "Work email",
     "emailPlaceholder": "name@company.com",
+    "emailRequiredError": "Enter your work email address to continue.",
+    "emailInvalidError": "Enter a valid work email address.",
     "sendMagicLink": "Send magic link",
     "sendingLink": "Sending sign-in link…",
     "sentTitle": "Check your email",
     "neutralSentMessage": "If your email is registered with an organization, a single-use sign-in link valid for 15 minutes has been sent.",
+    "sentHelpNote": "Didn't receive the email? Check your spam folder or contact your account administrator.",
     "resendCountdown": "Resend available in {{seconds}}s",
     "resendReady": "Resend sign-in link",
     "differentEmail": "Use a different email",
@@ -16,8 +22,11 @@
     "testExpiredLink": "Preview invalid link screen",
     "openPortalSession": "Open portal session",
     "invalidLinkTitle": "Sign-in link is invalid or expired",
-    "invalidLinkBody": "This sign-in link has expired or has already been used. Request a new link to continue.",
+    "invalidLinkBody": "This sign-in link has expired or has already been used. Enter your work email below to request a new link.",
     "backToSignIn": "Return to sign in",
+    "verifyingTitle": "Signing you in",
+    "verifyingBody": "Verifying your sign-in link…",
+    "verifyingDone": "Sign-in verified. Opening your portal…",
     "nav": {
       "home": "Home",
       "search": "Search",
@@ -27,19 +36,110 @@
       "signOut": "Sign out"
     },
     "homeTitle": "Knowledge Hub",
+    "homeSubtitle": "Documentation and support scoped exclusively to {{orgs}}.",
     "searchPlaceholder": "Search documentation",
     "askAssistant": "Ask assistant",
-    "createRequest": "Create JSM request",
+    "createRequest": "New support request",
     "orgArticles": "Organization guides",
     "generalArticles": "General documentation",
     "viewAll": "All articles",
-    "scopeDesk": "Scope Desk",
-    "recentRequests": "My recent requests",
-    "stats": {
-      "visibleDocs": "Visible guides",
-      "orgScoped": "Organization only",
-      "openRequests": "JSM requests",
-      "organizations": "Connected orgs"
+    "supportRequests": "Support requests",
+    "readGuide": "Read guide",
+    "generalBadge": "General",
+    "privateOrgBadge": "Private · {{org}}",
+    "minRead": "{{count}} min read",
+    "minShort": "{{count}} min",
+    "filters": {
+      "allScopes": "All guides",
+      "orgOnly": "Organization",
+      "generalOnly": "General",
+      "allOrgs": "All orgs",
+      "allCategories": "All categories",
+      "activeCount": "{{count}} active",
+      "reset": "Reset"
+    },
+    "requests": {
+      "title": "Support requests",
+      "subtitle": "Manage open issues and track updates for {{orgs}}.",
+      "tabs": {
+        "all": "All requests",
+        "open": "Open",
+        "resolved": "Resolved"
+      },
+      "emptyTitle": "No requests in this view",
+      "emptyDescription": "Need help beyond the guides? Open a new support request for your team.",
+      "selectPrompt": "Select a request from the list to inspect full details.",
+      "viewManage": "View & manage",
+      "askAboutThis": "Ask assistant about this",
+      "newTitle": "New support request",
+      "orgLabel": "Organization",
+      "summaryLabel": "Summary",
+      "summaryPlaceholder": "Briefly describe the issue or request",
+      "detailsLabel": "Details (optional)",
+      "detailsPlaceholder": "Include error messages, environment details, or steps to reproduce",
+      "priorityLabel": "Priority",
+      "submit": "Submit request",
+      "createdNotice": "Support request {{key}} has been created.",
+      "errorLoading": "Unable to load support requests right now.",
+      "retry": "Try again",
+      "priority": {
+        "High": "High",
+        "Normal": "Normal",
+        "Low": "Low"
+      }
+    },
+    "search": {
+      "title": "Search documentation",
+      "subtitle": "Searching guides visible to {{orgs}}.",
+      "placeholder": "Search by keyword, topic, or integration",
+      "submit": "Search",
+      "count_one": "{{count}} guide found",
+      "count_other": "{{count}} guides found",
+      "emptyTitle": "No matching guides found",
+      "emptyDescription": "No visible guides matched your query. Try the scoped assistant or submit a support request.",
+      "errorLoading": "Unable to search documentation right now."
+    },
+    "article": {
+      "breadcrumbHome": "Knowledge Hub",
+      "breadcrumbCurrent": "Guide",
+      "notFoundTitle": "Guide unavailable",
+      "notFoundDescription": "This guide does not exist or is restricted to another organization.",
+      "backHome": "Back to Knowledge Hub",
+      "searchGuides": "Search guides",
+      "updatedOn": "Updated {{date}}",
+      "privateNote": "Private to {{org}} · Visible only to authorized members of your organization.",
+      "publicNote": "General guide · Available to all organizations on {{portal}}.",
+      "stillNeedHelp": "Still need help with this topic?",
+      "stillNeedHelpBody": "Ask our scoped assistant for step-by-step guidance or open a ticket with support."
+    },
+    "assistant": {
+      "title": "AI Assistant",
+      "scopedBadge": "Scoped to {{orgs}}",
+      "subtitle": "Answers are grounded strictly in documentation your account is permitted to view.",
+      "placeholder": "Ask a question about your organization guides",
+      "ask": "Ask",
+      "thinking": "Searching your permitted guides…",
+      "emptyTitle": "Ask anything about your guides",
+      "emptySubtitle": "Choose a starter question below or type your own.",
+      "sourcesHeading": "Sources used",
+      "escalate": "Need human support? Open a request",
+      "errorMessage": "Unable to reach the assistant right now. Please try again.",
+      "prompts": {
+        "vpn": "How do I enable MFA for organization VPN?",
+        "api": "What is the API v2 rate limit per minute?",
+        "maintenance": "When is the next maintenance window?"
+      }
+    },
+    "profile": {
+      "title": "Profile and preferences",
+      "orgsLabel": "Organizations",
+      "languageLabel": "Language",
+      "demoPersonaLabel": "Demo persona (preview only)",
+      "switchOrgScopeNote": "Switching persona updates visible guides, AI scope, and support requests immediately."
+    },
+    "errors": {
+      "loadHome": "Unable to load your knowledge hub right now.",
+      "loadArticle": "Unable to load this guide right now."
     }
   }
 }

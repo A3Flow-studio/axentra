@@ -1,67 +1,257 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button } from '../../components/ui/Button';
+import { AudienceBadge } from '../../components/ui/AudienceBadge';
+import { Button, buttonClassName } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
-import { IconShield, IconSparkles } from '../../components/ui/Icons';
+import {
+  IconAlertCircle,
+  IconArrowUpRight,
+  IconBook,
+  IconPlus,
+  IconShield,
+  IconSparkles,
+} from '../../components/ui/Icons';
+import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
+import { mockAskAssistant } from '../../mocks/handlers';
+import { apiFetch, USE_MOCK } from '../../services/apiClient';
+import type { AssistantMessage, PortalArticle } from '../../types/portal';
+import { getBadgeTone } from '../../utils/portalHelpers';
 
 export function AssistantPage() {
+  const { t } = useTranslation();
   const slug = usePortalSlug();
   const { user } = usePortalSession();
   const [params] = useSearchParams();
+
   const [question, setQuestion] = useState(params.get('q') || '');
-  const [answer, setAnswer] = useState<string | null>(null);
+  const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [hasError, setHasError] = useState(false);
+
+  // Sync URL ?q= parameter cleanly when navigating from Search or Guide pages
+  useEffect(() => {
+    const qParam = params.get('q');
+    if (qParam) {
+      setQuestion(qParam);
+    }
+  }, [params]);
+
+  // Prevent cross-organization leakage if active client/persona changes
+  useEffect(() => {
+    setMessages([]);
+    setHasError(false);
+  }, [user.id]);
+
+  async function submitQuestion(rawText: string) {
+    const trimmed = rawText.trim();
+    if (!trimmed || submitting) return;
+
+    const userMsg: AssistantMessage = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      content: trimmed,
+      createdAt: new Date().toISOString(),
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
+    setQuestion('');
+    setSubmitting(true);
+    setHasError(false);
+
+    try {
+      const result = USE_MOCK
+        ? await mockAskAssistant(trimmed, user)
+        : await apiFetch<{ answer: string; citations?: PortalArticle[] }>(
+            `/portal/${encodeURIComponent(slug)}/chat`,
+            {
+              method: 'POST',
+              body: JSON.stringify({ question: trimmed }),
+            }
+          );
+
+      const assistantMsg: AssistantMessage = {
+        id: `assistant-${Date.now()}`,
+        role: 'assistant',
+        content: result.answer,
+        citations: result.citations || [],
+        createdAt: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch {
+      setHasError(true);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   function handleAsk(e: FormEvent) {
     e.preventDefault();
-    if (!question.trim()) return;
-    const orgNames = user.orgs.map((o) => o.name).join(' and ');
-    setAnswer(
-      `Scoped mock response for ${orgNames}: checked only aud-all and organization-labeled Confluence guides for "${question.trim()}". Full AI citations and JSM escalation connect in D10 / A02.`
-    );
+    void submitQuestion(question);
   }
 
+  const starterPrompts = [
+    t('portal.assistant.prompts.vpn'),
+    t('portal.assistant.prompts.api'),
+    t('portal.assistant.prompts.maintenance'),
+  ];
+
+  const orgDisplay = user.orgs.map((o) => o.name).join(' + ') || user.email;
+  const lastUserQuestion =
+    [...messages].reverse().find((m) => m.role === 'user')?.content || question;
+
   return (
-    <div className="p-5 sm:p-7 max-w-3xl space-y-5">
-      <div className="space-y-1">
+    <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <div className="space-y-2">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-[#CCFBF1] px-3 py-1 text-xs font-medium text-[#0F766E]">
           <IconShield size={13} />
-          <span>Scoped to {user.orgs.map((o) => o.name).join(' + ')}</span>
+          <span>{t('portal.assistant.scopedBadge', { orgs: orgDisplay })}</span>
         </div>
-        <h1 className="pt-1 text-xl sm:text-2xl font-semibold tracking-tight text-[#101C36]">
-          AI Assistant
+        <h1 className="text-2xl sm:text-[28px] font-semibold tracking-tight text-[#101C36]">
+          {t('portal.assistant.title')}
         </h1>
+        <p className="text-sm text-[#5B6784]">{t('portal.assistant.subtitle')}</p>
       </div>
 
-      <Card className="p-5 space-y-4">
-        <form onSubmit={handleAsk} className="flex flex-col gap-3 sm:flex-row">
+      {/* Chat & Answer Thread */}
+      <Card className="p-5 sm:p-6 space-y-5">
+        {messages.length === 0 ? (
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold text-[#101C36]">
+                {t('portal.assistant.emptyTitle')}
+              </h2>
+              <p className="text-xs text-[#5B6784]">{t('portal.assistant.emptySubtitle')}</p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {starterPrompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => void submitQuestion(prompt)}
+                  className="flex items-start justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-left text-xs font-medium text-[#101C36] transition-colors hover:border-[#315CEB]/60 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+                >
+                  <span>{prompt}</span>
+                  <IconArrowUpRight size={14} className="mt-0.5 shrink-0 text-[#5B6784]" />
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4" aria-live="polite">
+            {messages.map((msg) =>
+              msg.role === 'user' ? (
+                <div key={msg.id} className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl bg-[#101C36] px-4 py-3 text-sm text-white">
+                    {msg.content}
+                  </div>
+                </div>
+              ) : (
+                <div
+                  key={msg.id}
+                  className="rounded-2xl border border-[#C7DCFE] bg-[#DCEBFE]/45 p-4 space-y-3 text-sm text-[#101C36]"
+                >
+                  <p className="leading-relaxed">{msg.content}</p>
+
+                  {msg.citations && msg.citations.length > 0 && (
+                    <div className="border-t border-[#C7DCFE] pt-3 space-y-2">
+                      <div className="text-xs font-semibold text-[#44546F]">
+                        {t('portal.assistant.sourcesHeading')}
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {msg.citations.map((cite) => (
+                          <Link
+                            key={cite.id}
+                            to={`/portal/${slug}/articles/${cite.id}`}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs transition-colors hover:border-[#315CEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+                          >
+                            <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[#101C36]">
+                              <IconBook size={13} className="shrink-0 text-[#315CEB]" />
+                              <span className="truncate">{cite.title}</span>
+                            </span>
+                            <AudienceBadge
+                              label={
+                                cite.audienceBadge === 'public'
+                                  ? t('portal.generalBadge')
+                                  : cite.orgName || 'Org'
+                              }
+                              tone={getBadgeTone(cite)}
+                            />
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end pt-1">
+                    <Link
+                      to={`/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
+                        lastUserQuestion
+                      )}`}
+                      className="inline-flex min-h-6 items-center gap-1 px-2 text-xs font-semibold text-[#315CEB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded"
+                    >
+                      <IconPlus size={13} />
+                      <span>{t('portal.assistant.escalate')}</span>
+                    </Link>
+                  </div>
+                </div>
+              )
+            )}
+
+            {submitting && (
+              <div className="flex items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#5B6784]">
+                <Spinner size={14} label={t('portal.assistant.thinking')} />
+                <span>{t('portal.assistant.thinking')}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {hasError && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B]"
+          >
+            <IconAlertCircle size={16} className="shrink-0" />
+            <span>{t('portal.assistant.errorMessage')}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleAsk} className="flex flex-col gap-2.5 sm:flex-row">
           <input
             type="text"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask a question about your organization guides"
-            aria-label="Ask a question"
-            className="min-h-11 flex-1 rounded-full border border-[#E2E8F0] px-4 text-base text-[#101C36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+            placeholder={t('portal.assistant.placeholder')}
+            aria-label={t('portal.assistant.placeholder')}
+            disabled={submitting}
+            className="min-h-11 flex-1 rounded-full border border-[#8592A6] bg-white px-4 text-base sm:text-sm text-[#101C36] placeholder:text-[#5B6784] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
           />
-          <Button type="submit" rounded="full">
+          <Button type="submit" rounded="full" disabled={submitting || !question.trim()}>
             <IconSparkles size={15} />
-            <span>Ask</span>
+            <span>{t('portal.assistant.ask')}</span>
           </Button>
         </form>
-
-        {answer && (
-          <div className="rounded-[16px] border border-[#C7DCFE] bg-[#DCEBFE]/60 p-4 text-sm text-[#101C36] space-y-3">
-            <p>{answer}</p>
-            <Link
-              to={`/portal/${slug}/requests`}
-              className="inline-block text-xs font-semibold text-[#315CEB] hover:underline"
-            >
-              Escalate to JSM request
-            </Link>
-          </div>
-        )}
       </Card>
+
+      <div className="flex justify-center">
+        <Link
+          to={
+            lastUserQuestion.trim()
+              ? `/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
+                  lastUserQuestion.trim()
+                )}`
+              : `/portal/${slug}/requests?new=1`
+          }
+          className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
+        >
+          <IconPlus size={14} />
+          <span>{t('portal.createRequest')}</span>
+        </Link>
+      </div>
     </div>
   );
 }
