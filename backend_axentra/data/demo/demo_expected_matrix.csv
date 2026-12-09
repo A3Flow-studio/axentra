@@ -1,0 +1,5 @@
+user_email,org_codes,visible_count,visible_page_ids,forbidden_page_ids
+bima@alfa.example,alfa,4,demo-page-10001|demo-page-10002|demo-page-10003|demo-page-10006,demo-page-10004|demo-page-10005|demo-page-10007|demo-page-10008
+cici@beta.example,beta,4,demo-page-10001|demo-page-10002|demo-page-10004|demo-page-10006,demo-page-10003|demo-page-10005|demo-page-10007|demo-page-10008
+dodi@gamma.example,gamma,3,demo-page-10001|demo-page-10002|demo-page-10005,demo-page-10003|demo-page-10004|demo-page-10006|demo-page-10007|demo-page-10008
+rina@partner.example,alfa|beta,5,demo-page-10001|demo-page-10002|demo-page-10003|demo-page-10004|demo-page-10006,demo-page-10005|demo-page-10007|demo-page-10008

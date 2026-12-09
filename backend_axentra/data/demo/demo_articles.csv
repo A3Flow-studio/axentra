@@ -1,0 +1,9 @@
+confluence_page_id,title,raw_labels,expected_alfa,expected_beta,expected_gamma,expected_rina,is_demo,body_text
+demo-page-10001,Cara reset password,aud-all,true,true,true,true,true,"Buka halaman login portal, masukkan email kantor Anda, lalu klik Send magic link. Tautan berlaku 15 menit dan hanya dapat dipakai sekali."
+demo-page-10002,Panduan integrasi API v2,aud-all,true,true,true,true,true,"Gunakan Bearer token pada header Authorization. Endpoint v2 mendukung JSON UTF-8 dengan batas 120 request per menit."
+demo-page-10003,Konfigurasi VPN kantor Alfa,aud-org-alfa,true,false,false,true,true,"Unduh profil vpn-alfa.conf dari IT Alfa, arahkan endpoint ke vpn.alfa.internal:51820, lalu aktifkan MFA sebelum terhubung."
+demo-page-10004,Jadwal maintenance Beta,aud-org-beta,false,true,false,true,true,"Selama jendela maintenance setiap hari Minggu pukul 01.00-03.00 WIB, sinkronisasi ERP PT Beta dijeda sementara."
+demo-page-10005,Perjanjian layanan khusus Gamma,aud-org-gamma,false,false,true,false,true,"Tiket severity-1 dari PT Gamma ditargetkan mendapat respons pertama dalam 15 menit dengan eskalasi langsung ke on-call engineer."
+demo-page-10006,Integrasi gudang Alfa dan Beta,aud-org-alfa|aud-org-beta,true,true,false,true,true,"Webhook stok dikirim setiap 5 menit ke endpoint gudang bersama. Pastikan header X-Partner-Org sesuai kode organisasi masing-masing."
+demo-page-10007,Catatan eskalasi internal,aud-internal,false,false,false,false,true,"Runbook internal tim engineering support. Tidak boleh muncul di portal klien."
+demo-page-10008,Draf panduan baru,,false,false,false,false,true,"Halaman draf tanpa label audiens. Disembunyikan otomatis oleh default-deny guard."
