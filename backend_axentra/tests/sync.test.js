@@ -81,16 +81,43 @@ function createInMemorySyncDb() {
       return { rows: found ? [{ ...found }] : [] };
     }
 
-    if (sql.includes('SELECT confluence_page_id, source_version FROM articles')) {
+    if (sql.includes('confluence_page_id, source_version FROM articles')) {
       const [tenantId] = params;
       return {
         rows: state.articles
           .filter((a) => a.tenant_id === tenantId && !a.is_demo)
           .map((a) => ({
+            id: a.id,
             confluence_page_id: a.confluence_page_id,
             source_version: a.source_version,
           })),
       };
+    }
+
+    if (sql.startsWith('UPDATE articles SET raw_labels = $2::text[]')) {
+      const [articleId, rawLabels] = params;
+      const existing = state.articles.find((a) => a.id === articleId);
+      if (existing) {
+        existing.raw_labels = rawLabels;
+      }
+      return { rows: [] };
+    }
+
+    if (sql.startsWith('DELETE FROM articles')) {
+      const [tenantId, activeIds] = params;
+      const activeSet = Array.isArray(activeIds) ? new Set(activeIds) : null;
+      const toDelete = state.articles.filter(
+        (a) =>
+          a.tenant_id === tenantId &&
+          !a.is_demo &&
+          (activeSet === null || !activeSet.has(a.confluence_page_id))
+      );
+      const deletedIds = new Set(toDelete.map((a) => a.id));
+      state.articles = state.articles.filter((a) => !deletedIds.has(a.id));
+      state.article_audiences = state.article_audiences.filter(
+        (aa) => !deletedIds.has(aa.article_id)
+      );
+      return { rows: toDelete.map((a) => ({ id: a.id })) };
     }
 
     if (sql.includes('INSERT INTO articles')) {
@@ -326,7 +353,7 @@ test('B05: syncConfluenceArticles upserts pages + raw_labels, skips unchanged ve
   assert.equal(db.state.articles[0].body_text, 'Klik Lupa Password.');
   assert.deepEqual(db.state.articles[1].raw_labels, ['aud-org-alfa']);
 
-  // Run 2: unchanged versions -> skips label fetch and DB upserts
+  // Run 2: unchanged versions -> skips body upsert, still refreshes labels & audiences
   labelCalls.length = 0;
   const run2 = await syncConfluenceArticles({
     tenantId: 1,
@@ -340,9 +367,10 @@ test('B05: syncConfluenceArticles upserts pages + raw_labels, skips unchanged ve
   assert.equal(run2.articlesFound, 2);
   assert.equal(run2.articlesUpserted, 0);
   assert.equal(run2.articlesSkipped, 2);
-  assert.deepEqual(labelCalls, []);
+  assert.deepEqual(labelCalls, ['1001', '1002']);
 
   // Run 3: page 1002 bumps version 1 -> 2, uses fallback getSystemTokenFn
+  labelCalls.length = 0;
   pageVersion2 = 2;
   const run3 = await syncConfluenceArticles({
     tenantId: 1,
@@ -358,7 +386,7 @@ test('B05: syncConfluenceArticles upserts pages + raw_labels, skips unchanged ve
 
   assert.equal(run3.articlesUpserted, 1);
   assert.equal(run3.articlesSkipped, 1);
-  assert.deepEqual(labelCalls, ['1002']);
+  assert.deepEqual(labelCalls, ['1001', '1002']);
   assert.equal(db.state.articles[1].source_version, 2);
   assert.deepEqual(db.state.articles[1].raw_labels, ['aud-org-alfa', 'aud-org-beta']);
 });
@@ -377,4 +405,199 @@ test('B05: syncConfluenceArticles exits cleanly with 0 articles when kb_space_id
   assert.equal(summary.articlesFound, 0);
   assert.equal(summary.articlesUpserted, 0);
   assert.equal(db.state.sync_runs[0].status, 'success');
+});
+
+test('B08: revoking labels or adding aud-internal hides article immediately even without version bump', async () => {
+  const db = createInMemorySyncDb();
+  let currentLabels = ['aud-org-alfa'];
+
+  const fetchPagesFn = async () => [
+    {
+      id: '2001',
+      title: 'VPN Alfa Rahasia',
+      version: 1,
+      updatedAt: '2026-12-09T10:00:00.000Z',
+      bodyStorage: '<p>Panduan VPN Alfa.</p>',
+    },
+  ];
+  const fetchLabelsFn = async () => currentLabels;
+
+  // 1. Sync with aud-org-alfa -> visible to Alfa
+  const res1 = await syncConfluenceArticles({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    fetchPagesFn,
+    fetchLabelsFn,
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+  assert.equal(res1.articlesVisible, 1);
+  assert.deepEqual(db.state.article_audiences, [
+    { article_id: 1, audience_type: 'org', client_org_id: 10 },
+  ]);
+
+  // 2. Revoke label completely without bumping page version -> immediately hidden (0 rows)
+  currentLabels = [];
+  const res2 = await syncConfluenceArticles({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    fetchPagesFn,
+    fetchLabelsFn,
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+  assert.equal(res2.articlesSkipped, 1);
+  assert.equal(res2.articlesVisible, 0);
+  assert.deepEqual(db.state.article_audiences, []);
+  assert.deepEqual(db.state.articles[0].raw_labels, []);
+
+  // 3. Re-add aud-all alongside aud-internal -> internal overrides, still hidden
+  currentLabels = ['aud-all', 'aud-internal'];
+  const res3 = await syncConfluenceArticles({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    fetchPagesFn,
+    fetchLabelsFn,
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+  assert.equal(res3.articlesVisible, 0);
+  assert.deepEqual(db.state.article_audiences, [
+    { article_id: 1, audience_type: 'internal', client_org_id: null },
+  ]);
+});
+
+test('B08: prunes deleted Confluence pages cleanly while preserving is_demo rows and respecting maxPages safety', async () => {
+  const db = createInMemorySyncDb();
+  // Seed a demo article that must never be deleted by Confluence sync
+  db.state.articles.push({
+    id: 99,
+    tenant_id: 1,
+    confluence_page_id: 'demo-page-1',
+    title: 'Demo Article',
+    body_text: 'Demo',
+    raw_labels: ['aud-all'],
+    source_version: 1,
+    is_demo: true,
+  });
+
+  let activePages = [
+    { id: '3001', title: 'Stay', version: 1, bodyStorage: '<p>Stay</p>' },
+    { id: '3002', title: 'To Delete', version: 1, bodyStorage: '<p>Delete</p>' },
+  ];
+
+  const run1 = await syncConfluenceArticles({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    fetchPagesFn: async () => activePages,
+    fetchLabelsFn: async () => ['aud-all'],
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+  assert.equal(run1.articlesFound, 2);
+  assert.equal(run1.articlesDeleted, 0);
+
+  // If sync hit maxPages cap (2 >= 2), must NOT prune to avoid accidental deletion
+  activePages = [
+    { id: '3001', title: 'Stay', version: 1, bodyStorage: '<p>Stay</p>' },
+    { id: '3003', title: 'Another', version: 1, bodyStorage: '<p>Another</p>' },
+  ];
+  const cappedRun = await syncConfluenceArticles({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    maxPages: 2,
+    fetchPagesFn: async () => activePages,
+    fetchLabelsFn: async () => ['aud-all'],
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+  assert.equal(cappedRun.articlesDeleted, 0);
+  assert.ok(db.state.articles.some((a) => a.confluence_page_id === '3002'));
+
+  // Remove 3002 & 3003 with normal maxPages -> both pruned; Stay & demo row remain
+  activePages = [{ id: '3001', title: 'Stay', version: 1, bodyStorage: '<p>Stay</p>' }];
+  const pruneRun = await syncConfluenceArticles({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    maxPages: 200,
+    fetchPagesFn: async () => activePages,
+    fetchLabelsFn: async () => ['aud-all'],
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+  assert.equal(pruneRun.articlesDeleted, 2);
+  assert.deepEqual(
+    db.state.articles.map((a) => a.confluence_page_id).sort(),
+    ['3001', 'demo-page-1']
+  );
+  assert.equal(db.state.article_audiences.length, 1);
+});
+
+test('B08: rolls back entire sync transaction on mid-run failure while recording failed sync_runs', async () => {
+  const db = createInMemorySyncDb();
+
+  // Initial sync puts page 4001 with aud-all in DB
+  await syncConfluenceArticles({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    fetchPagesFn: async () => [{ id: '4001', title: 'Safe', version: 1, bodyStorage: '<p>Safe</p>' }],
+    fetchLabelsFn: async () => ['aud-all'],
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+
+  // Transaction wrapper that snapshots & restores in-memory state on error
+  const withTransactionFn = async (work) => {
+    const snapArticles = structuredClone(db.state.articles);
+    const snapAudiences = structuredClone(db.state.article_audiences);
+    try {
+      return await work(flakyQuery);
+    } catch (err) {
+      db.state.articles = snapArticles;
+      db.state.article_audiences = snapAudiences;
+      throw err;
+    }
+  };
+
+  let deleteCalled = 0;
+  const flakyQuery = async (sql, params) => {
+    if (sql.includes('DELETE FROM article_audiences')) {
+      deleteCalled += 1;
+      if (deleteCalled === 2) {
+        throw new Error('Simulated DB constraint failure mid-transaction');
+      }
+    }
+    return db.queryFn(sql, params);
+  };
+
+  await assert.rejects(
+    () =>
+      runTenantSync({
+        tenantId: 1,
+        systemToken: 'sys-tok',
+        queryFn: db.queryFn,
+        syncExecutor: () =>
+          syncConfluenceArticles({
+            tenantId: 1,
+            systemToken: 'sys-tok',
+            fetchPagesFn: async () => [
+              { id: '4001', title: 'Updated', version: 2, bodyStorage: '<p>Updated</p>' },
+              { id: '4002', title: 'Fails', version: 1, bodyStorage: '<p>Fails</p>' },
+            ],
+            fetchLabelsFn: async () => ['aud-org-alfa'],
+            sleepFn: async () => {},
+            queryFn: flakyQuery,
+            withTransactionFn,
+          }),
+      }),
+    /Simulated DB constraint failure/
+  );
+
+  // Rolled back: original article 4001 + its 'aud-all' audience must remain intact, and sync_runs marked failed
+  assert.equal(db.state.articles.length, 1);
+  assert.equal(db.state.articles[0].source_version, 1);
+  assert.deepEqual(db.state.article_audiences, [
+    { article_id: 1, audience_type: 'all', client_org_id: null },
+  ]);
+  assert.equal(db.state.sync_runs[0].status, 'failed');
 });

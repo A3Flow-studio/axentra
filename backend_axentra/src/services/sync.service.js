@@ -25,6 +25,29 @@ async function resolveQueryFn(queryFn) {
   return query;
 }
 
+async function runInTransaction({ queryFn, withTransactionFn }, work) {
+  if (typeof withTransactionFn === 'function') {
+    return withTransactionFn(work);
+  }
+  if (typeof queryFn === 'function') {
+    return work(queryFn);
+  }
+
+  const { pool } = await import('../db/pool.js');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work((sql, params = []) => client.query(sql, params));
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 /**
  * Inserts a new 'running' entry into sync_runs when a sync starts.
  */
@@ -311,8 +334,10 @@ export async function reconcileTenantArticleAudiences({ tenantId, queryFn, log =
 }
 
 /**
- * Syncs Confluence pages + raw labels into `articles` for a tenant's configured kb_space_id (Task B05).
- * Skips unchanged page versions and bounds fetched pages to `maxPages`.
+ * Syncs Confluence pages + raw labels into `articles` and `article_audiences` (Tasks B05, B07, B08).
+ * - Skips body re-parsing/upsert when `source_version` is unchanged, while refreshing labels & audiences.
+ * - Prunes articles removed from Confluence (unless capped by `maxPages`) and preserves `is_demo = true` rows.
+ * - Executes all DB mutations within a single transaction.
  */
 export async function syncConfluenceArticles({
   tenantId,
@@ -326,6 +351,7 @@ export async function syncConfluenceArticles({
   htmlToTextFn = htmlToPlainText,
   sleepFn = defaultSleep,
   queryFn,
+  withTransactionFn,
   log = logger,
 } = {}) {
   if (!tenantId) {
@@ -351,6 +377,7 @@ export async function syncConfluenceArticles({
       articlesFound: 0,
       articlesUpserted: 0,
       articlesSkipped: 0,
+      articlesDeleted: 0,
       articlesVisible: 0,
       unlabeledCount: 0,
       orgsFound: 0,
@@ -369,6 +396,7 @@ export async function syncConfluenceArticles({
     }
   }
 
+  // Fetch pages and current labels from Confluence before starting the DB transaction.
   const pages = await fetchPagesFn({
     apiBaseUrl: effectiveApiBaseUrl,
     cloudId: tenant.cloud_id,
@@ -377,128 +405,172 @@ export async function syncConfluenceArticles({
     maxPages,
   });
 
-  const [existingRes, orgIdByCode] = await Promise.all([
-    runQuery(
-      'SELECT confluence_page_id, source_version FROM articles WHERE tenant_id = $1 AND is_demo = false',
-      [tenantId]
-    ),
-    loadTenantOrgMap(tenantId, runQuery),
-  ]);
-  const existingVersions = new Map(
-    (existingRes?.rows ?? []).map((row) => [String(row.confluence_page_id), row.source_version])
-  );
-
-  let articlesUpserted = 0;
-  let articlesSkipped = 0;
-  let fetchedLabelsCount = 0;
-  const audienceWarnings = [];
-
-  for (const page of pages) {
-    const existingVersion = existingVersions.get(String(page.id));
-    if (
-      existingVersion !== undefined &&
-      existingVersion !== null &&
-      page.version !== null &&
-      page.version !== undefined &&
-      Number(existingVersion) === Number(page.version)
-    ) {
-      articlesSkipped += 1;
-      continue;
-    }
-
-    if (fetchedLabelsCount > 0 && labelDelayMs > 0) {
+  const preparedPages = [];
+  for (let i = 0; i < pages.length; i += 1) {
+    const page = pages[i];
+    if (i > 0 && labelDelayMs > 0) {
       await sleepFn(labelDelayMs);
     }
-
     const rawLabels = await fetchLabelsFn({
       apiBaseUrl: effectiveApiBaseUrl,
       cloudId: tenant.cloud_id,
       systemToken: effectiveToken,
       pageId: page.id,
     });
-    fetchedLabelsCount += 1;
-
     const cleanLabels = Array.isArray(rawLabels)
       ? rawLabels.map((l) => String(l).trim()).filter(Boolean)
       : [];
-    const bodyText = htmlToTextFn(page.bodyStorage || '');
-    const sourceVersion =
-      page.version !== null && page.version !== undefined ? Number(page.version) : null;
-    const sourceUpdatedAt = page.updatedAt || null;
-
-    const upsertRes = await runQuery(
-      `INSERT INTO articles (
-         tenant_id, confluence_page_id, title, body_text, raw_labels,
-         source_version, source_updated_at, synced_at, is_demo
-       )
-       VALUES ($1, $2, $3, $4, $5::text[], $6, $7, now(), false)
-       ON CONFLICT (tenant_id, confluence_page_id) DO UPDATE
-         SET title = EXCLUDED.title,
-             body_text = EXCLUDED.body_text,
-             raw_labels = EXCLUDED.raw_labels,
-             source_version = EXCLUDED.source_version,
-             source_updated_at = EXCLUDED.source_updated_at,
-             synced_at = now(),
-             is_demo = false
-       RETURNING id`,
-      [
-        tenantId,
-        String(page.id),
-        page.title ?? '',
-        bodyText,
-        cleanLabels,
-        sourceVersion,
-        sourceUpdatedAt,
-      ]
-    );
-    articlesUpserted += 1;
-
-    const articleId = upsertRes?.rows?.[0]?.id;
-    if (articleId) {
-      const audResult = await applyArticleAudiences({
-        tenantId,
-        articleId,
-        rawLabels: cleanLabels,
-        orgIdByCode,
-        queryFn: runQuery,
-        log,
-      });
-      if (audResult.unknownLabels.length > 0 || audResult.unknownOrgCodes.length > 0) {
-        audienceWarnings.push({
-          articleId,
-          confluencePageId: String(page.id),
-          unknownLabels: audResult.unknownLabels,
-          unknownOrgCodes: audResult.unknownOrgCodes,
-        });
-      }
-    }
+    preparedPages.push({ page, cleanLabels });
   }
 
-  const visibility = await countNonDemoVisibility(tenantId, runQuery);
+  const txResult = await runInTransaction({ queryFn, withTransactionFn }, async (txQuery) => {
+    const [existingRes, orgIdByCode] = await Promise.all([
+      txQuery(
+        'SELECT id, confluence_page_id, source_version FROM articles WHERE tenant_id = $1 AND is_demo = false',
+        [tenantId]
+      ),
+      loadTenantOrgMap(tenantId, txQuery),
+    ]);
+
+    const existingByPageId = new Map(
+      (existingRes?.rows ?? []).map((row) => [
+        String(row.confluence_page_id),
+        { id: row.id, sourceVersion: row.source_version },
+      ])
+    );
+
+    let articlesUpserted = 0;
+    let articlesSkipped = 0;
+    const audienceWarnings = [];
+
+    for (const { page, cleanLabels } of preparedPages) {
+      const pageId = String(page.id);
+      const existing = existingByPageId.get(pageId);
+      const versionUnchanged =
+        existing &&
+        existing.sourceVersion !== undefined &&
+        existing.sourceVersion !== null &&
+        page.version !== null &&
+        page.version !== undefined &&
+        Number(existing.sourceVersion) === Number(page.version);
+
+      let articleId;
+      if (versionUnchanged) {
+        articlesSkipped += 1;
+        articleId = existing.id;
+        await txQuery(
+          'UPDATE articles SET raw_labels = $2::text[], synced_at = now() WHERE id = $1',
+          [articleId, cleanLabels]
+        );
+      } else {
+        const bodyText = htmlToTextFn(page.bodyStorage || '');
+        const sourceVersion =
+          page.version !== null && page.version !== undefined ? Number(page.version) : null;
+        const sourceUpdatedAt = page.updatedAt || null;
+
+        const upsertRes = await txQuery(
+          `INSERT INTO articles (
+             tenant_id, confluence_page_id, title, body_text, raw_labels,
+             source_version, source_updated_at, synced_at, is_demo
+           )
+           VALUES ($1, $2, $3, $4, $5::text[], $6, $7, now(), false)
+           ON CONFLICT (tenant_id, confluence_page_id) DO UPDATE
+             SET title = EXCLUDED.title,
+                 body_text = EXCLUDED.body_text,
+                 raw_labels = EXCLUDED.raw_labels,
+                 source_version = EXCLUDED.source_version,
+                 source_updated_at = EXCLUDED.source_updated_at,
+                 synced_at = now(),
+                 is_demo = false
+           RETURNING id`,
+          [
+            tenantId,
+            pageId,
+            page.title ?? '',
+            bodyText,
+            cleanLabels,
+            sourceVersion,
+            sourceUpdatedAt,
+          ]
+        );
+        articlesUpserted += 1;
+        articleId = upsertRes?.rows?.[0]?.id;
+      }
+
+      if (articleId) {
+        const audResult = await applyArticleAudiences({
+          tenantId,
+          articleId,
+          rawLabels: cleanLabels,
+          orgIdByCode,
+          queryFn: txQuery,
+          log,
+        });
+        if (audResult.unknownLabels.length > 0 || audResult.unknownOrgCodes.length > 0) {
+          audienceWarnings.push({
+            articleId,
+            confluencePageId: pageId,
+            unknownLabels: audResult.unknownLabels,
+            unknownOrgCodes: audResult.unknownOrgCodes,
+          });
+        }
+      }
+    }
+
+    let articlesDeleted = 0;
+    const isTruncated =
+      Number.isInteger(maxPages) && maxPages > 0 && preparedPages.length >= maxPages;
+
+    if (isTruncated) {
+      log.warn(
+        { tenantId, maxPages },
+        'Skipping deleted-article prune because Confluence sync reached maxPages cap'
+      );
+    } else {
+      const activePageIds = preparedPages.map(({ page }) => String(page.id));
+      const deleteRes =
+        activePageIds.length === 0
+          ? await txQuery(
+              'DELETE FROM articles WHERE tenant_id = $1 AND is_demo = false RETURNING id',
+              [tenantId]
+            )
+          : await txQuery(
+              'DELETE FROM articles WHERE tenant_id = $1 AND is_demo = false AND NOT (confluence_page_id = ANY($2::text[])) RETURNING id',
+              [tenantId, activePageIds]
+            );
+      articlesDeleted = deleteRes?.rows?.length ?? 0;
+    }
+
+    const visibility = await countNonDemoVisibility(tenantId, txQuery);
+
+    return {
+      articlesFound: preparedPages.length,
+      articlesUpserted,
+      articlesSkipped,
+      articlesDeleted,
+      articlesVisible: visibility.articlesVisible,
+      unlabeledCount: visibility.unlabeledCount,
+      orgsFound: orgIdByCode.size,
+      kbSpaceConfigured: true,
+      warnings: audienceWarnings,
+    };
+  });
 
   log.info(
     {
       tenantId,
       spaceId: tenant.kb_space_id,
-      articlesFound: pages.length,
-      articlesUpserted,
-      articlesSkipped,
-      articlesVisible: visibility.articlesVisible,
-      warningCount: audienceWarnings.length,
+      articlesFound: txResult.articlesFound,
+      articlesUpserted: txResult.articlesUpserted,
+      articlesSkipped: txResult.articlesSkipped,
+      articlesDeleted: txResult.articlesDeleted,
+      articlesVisible: txResult.articlesVisible,
+      warningCount: txResult.warnings.length,
     },
-    'Confluence article sync (B05/B07) completed'
+    'Confluence article sync (B05/B07/B08) completed'
   );
 
-  return {
-    articlesFound: pages.length,
-    articlesUpserted,
-    articlesSkipped,
-    articlesVisible: visibility.articlesVisible,
-    unlabeledCount: visibility.unlabeledCount,
-    orgsFound: orgIdByCode.size,
-    kbSpaceConfigured: true,
-    warnings: audienceWarnings,
-  };
+  return txResult;
 }
 
 /**
@@ -550,6 +622,7 @@ export async function runTenantSync({
       articlesFound: articlesSeen,
       articlesUpserted: Number(metrics.articlesUpserted ?? articlesSeen),
       articlesSkipped: Number(metrics.articlesSkipped ?? 0),
+      articlesDeleted: Number(metrics.articlesDeleted ?? 0),
       articlesVisible,
       unlabeledCount,
       orgsFound: orgsSeen,
