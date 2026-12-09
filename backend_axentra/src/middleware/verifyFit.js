@@ -53,8 +53,16 @@ export function createVerifyFit({
         return res.status(401).json({ error: 'Invalid Forge Invocation Token' });
       }
 
-      const cloudId = payload.context?.cloudId ?? null;
-      const apiBaseUrl = payload.app?.apiBaseUrl ?? null;
+      const rawCloudId = payload.context?.cloudId;
+      const cloudId = typeof rawCloudId === 'string' ? rawCloudId.trim() : '';
+      if (!cloudId) {
+        logger.warn('FIT rejected due to missing context.cloudId');
+        return res.status(401).json({ error: 'Invalid Forge Invocation Token' });
+      }
+
+      const rawApiBaseUrl = payload.app?.apiBaseUrl;
+      const apiBaseUrl =
+        typeof rawApiBaseUrl === 'string' && rawApiBaseUrl.trim() ? rawApiBaseUrl.trim() : null;
 
       req.forgeContext = {
         cloudId,
