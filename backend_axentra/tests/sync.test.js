@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getSyncHistory, runTenantSync } from '../src/services/sync.service.js';
+import {
+  getSyncHistory,
+  runTenantSync,
+  syncConfluenceArticles,
+} from '../src/services/sync.service.js';
 
 function createInMemorySyncDb() {
   let runSeq = 0;
@@ -11,11 +15,64 @@ function createInMemorySyncDb() {
   };
 
   const state = {
-    tenants: [{ id: 1, last_sync_at: null }],
+    tenants: [{ id: 1, cloud_id: 'cloud-1', kb_space_id: 'space-99', last_sync_at: null }],
+    articles: [],
     sync_runs: [],
   };
 
   async function queryFn(sql, params = []) {
+    if (sql.includes('SELECT id, cloud_id, kb_space_id FROM tenants')) {
+      const found = state.tenants.find((t) => t.id === params[0]);
+      return { rows: found ? [{ ...found }] : [] };
+    }
+
+    if (sql.includes('SELECT confluence_page_id, source_version FROM articles')) {
+      const [tenantId] = params;
+      return {
+        rows: state.articles
+          .filter((a) => a.tenant_id === tenantId && !a.is_demo)
+          .map((a) => ({
+            confluence_page_id: a.confluence_page_id,
+            source_version: a.source_version,
+          })),
+      };
+    }
+
+    if (sql.includes('INSERT INTO articles')) {
+      const [
+        tenantId,
+        confluencePageId,
+        title,
+        bodyText,
+        rawLabels,
+        sourceVersion,
+        sourceUpdatedAt,
+      ] = params;
+      const existing = state.articles.find(
+        (a) => a.tenant_id === tenantId && a.confluence_page_id === confluencePageId
+      );
+      if (existing) {
+        existing.title = title;
+        existing.body_text = bodyText;
+        existing.raw_labels = rawLabels;
+        existing.source_version = sourceVersion;
+        existing.source_updated_at = sourceUpdatedAt;
+        return { rows: [{ id: existing.id }] };
+      }
+      const created = {
+        id: state.articles.length + 1,
+        tenant_id: tenantId,
+        confluence_page_id: confluencePageId,
+        title,
+        body_text: bodyText,
+        raw_labels: rawLabels,
+        source_version: sourceVersion,
+        source_updated_at: sourceUpdatedAt,
+        is_demo: false,
+      };
+      state.articles.push(created);
+      return { rows: [{ id: created.id }] };
+    }
     if (sql.includes('INSERT INTO sync_runs')) {
       const [tenantId] = params;
       const run = {
@@ -165,4 +222,104 @@ test('B12: getSyncHistory returns newest runs first alongside lastSyncAt', async
   assert.equal(history.runs[0].articlesSeen, 8);
   assert.equal(history.runs[1].id, 1);
   assert.equal(history.runs[1].articlesSeen, 5);
+});
+
+test('B05: syncConfluenceArticles upserts pages + raw_labels, skips unchanged versions, and updates bumped versions', async () => {
+  const db = createInMemorySyncDb();
+  const labelCalls = [];
+  let pageVersion2 = 1;
+
+  const fetchPagesFn = async () => [
+    {
+      id: '1001',
+      title: 'Cara Reset Password',
+      version: 3,
+      updatedAt: '2026-12-08T10:00:00.000Z',
+      bodyStorage: '<p>Klik <strong>Lupa Password</strong>.</p>',
+    },
+    {
+      id: '1002',
+      title: 'Panduan VPN Alfa',
+      version: pageVersion2,
+      updatedAt: '2026-12-08T11:00:00.000Z',
+      bodyStorage: '<p>Versi awal VPN</p>',
+    },
+  ];
+
+  const fetchLabelsFn = async ({ pageId }) => {
+    labelCalls.push(pageId);
+    if (pageId === '1001') return ['aud-all'];
+    return pageVersion2 === 1 ? ['aud-org-alfa'] : ['aud-org-alfa', 'aud-org-beta'];
+  };
+
+  // Run 1: both pages are new -> fetches labels and upserts both
+  const run1 = await syncConfluenceArticles({
+    tenantId: 1,
+    systemToken: 'sys-token-1',
+    fetchPagesFn,
+    fetchLabelsFn,
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+
+  assert.equal(run1.articlesFound, 2);
+  assert.equal(run1.articlesUpserted, 2);
+  assert.equal(run1.articlesSkipped, 0);
+  assert.deepEqual(labelCalls, ['1001', '1002']);
+  assert.equal(db.state.articles.length, 2);
+  assert.deepEqual(db.state.articles[0].raw_labels, ['aud-all']);
+  assert.equal(db.state.articles[0].body_text, 'Klik Lupa Password .');
+  assert.deepEqual(db.state.articles[1].raw_labels, ['aud-org-alfa']);
+
+  // Run 2: unchanged versions -> skips label fetch and DB upserts
+  labelCalls.length = 0;
+  const run2 = await syncConfluenceArticles({
+    tenantId: 1,
+    systemToken: 'sys-token-1',
+    fetchPagesFn,
+    fetchLabelsFn,
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+
+  assert.equal(run2.articlesFound, 2);
+  assert.equal(run2.articlesUpserted, 0);
+  assert.equal(run2.articlesSkipped, 2);
+  assert.deepEqual(labelCalls, []);
+
+  // Run 3: page 1002 bumps version 1 -> 2, uses fallback getSystemTokenFn
+  pageVersion2 = 2;
+  const run3 = await syncConfluenceArticles({
+    tenantId: 1,
+    getSystemTokenFn: async () => ({
+      systemToken: 'stored-sys-token',
+      apiBaseUrl: 'https://api.atlassian.com/ex/confluence/cloud-1',
+    }),
+    fetchPagesFn,
+    fetchLabelsFn,
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+
+  assert.equal(run3.articlesUpserted, 1);
+  assert.equal(run3.articlesSkipped, 1);
+  assert.deepEqual(labelCalls, ['1002']);
+  assert.equal(db.state.articles[1].source_version, 2);
+  assert.deepEqual(db.state.articles[1].raw_labels, ['aud-org-alfa', 'aud-org-beta']);
+});
+
+test('B05: syncConfluenceArticles exits cleanly with 0 articles when kb_space_id is not set', async () => {
+  const db = createInMemorySyncDb();
+  db.state.tenants[0].kb_space_id = null;
+
+  const summary = await runTenantSync({
+    tenantId: 1,
+    systemToken: 'sys-token',
+    queryFn: db.queryFn,
+  });
+
+  assert.equal(summary.status, 'success');
+  assert.equal(summary.articlesFound, 0);
+  assert.equal(summary.articlesUpserted, 0);
+  assert.equal(db.state.sync_runs[0].status, 'success');
 });

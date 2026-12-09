@@ -540,3 +540,55 @@ test('JSM request client (Task S5): fetches request types, creates request with 
     await close();
   }
 });
+
+test('B05: Confluence client retries 429 with Retry-After and caps fetched pages at maxPages', async () => {
+  let pageAttempts = 0;
+  const delays = [];
+  const mockConfluence = express();
+
+  mockConfluence.get('/wiki/api/v2/spaces/77/pages', (req, res) => {
+    pageAttempts += 1;
+    if (pageAttempts === 1) {
+      res.setHeader('Retry-After', '1');
+      return res.status(429).json({ message: 'Rate limited' });
+    }
+    if (!req.query.cursor) {
+      return res.json({
+        results: [
+          { id: '1', title: 'Page 1', version: { number: 1 }, body: { storage: { value: '<p>One</p>' } } },
+          { id: '2', title: 'Page 2', version: { number: 1 }, body: { storage: { value: '<p>Two</p>' } } },
+        ],
+        _links: { next: '/wiki/api/v2/spaces/77/pages?cursor=page2' },
+      });
+    }
+    return res.json({
+      results: [
+        { id: '3', title: 'Page 3', version: { number: 1 }, body: { storage: { value: '<p>Three</p>' } } },
+        { id: '4', title: 'Page 4', version: { number: 1 }, body: { storage: { value: '<p>Four</p>' } } },
+      ],
+      _links: {},
+    });
+  });
+
+  const { baseUrl, close } = await startServer(mockConfluence);
+  try {
+    const pages = await fetchConfluencePages({
+      apiBaseUrl: baseUrl,
+      systemToken: 'sys-token-secret',
+      spaceId: '77',
+      maxPages: 3,
+      sleepFn: async (ms) => {
+        delays.push(ms);
+      },
+    });
+
+    assert.equal(pageAttempts, 3);
+    assert.deepEqual(delays, [1000]);
+    assert.deepEqual(
+      pages.map((p) => p.id),
+      ['1', '2', '3']
+    );
+  } finally {
+    await close();
+  }
+});
