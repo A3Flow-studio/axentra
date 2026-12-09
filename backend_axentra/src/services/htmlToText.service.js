@@ -1,11 +1,233 @@
+export const DEFAULT_MAX_TEXT_LENGTH = 20_000;
+
+const CELL_SEPARATOR = '\uE000';
+
+const KNOWN_CONTENT_MACROS = new Set([
+  'info',
+  'note',
+  'warning',
+  'tip',
+  'panel',
+  'expand',
+  'excerpt',
+  'code',
+  'noformat',
+  'quote',
+]);
+
+const NAMED_ENTITIES = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  '#39': "'",
+  ndash: '–',
+  mdash: '—',
+  hellip: '...',
+  bull: '-',
+  copy: '©',
+  reg: '®',
+  trade: '™',
+};
+
+function decodeHtmlEntities(text) {
+  return text
+    .replace(/&#(\d+);/g, (_m, dec) => {
+      const code = Number(dec);
+      if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return '';
+      return String.fromCodePoint(code);
+    })
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => {
+      const code = parseInt(hex, 16);
+      if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return '';
+      return String.fromCodePoint(code);
+    })
+    .replace(/&([a-zA-Z]+|#39);/g, (match, name) => {
+      const key = name.toLowerCase();
+      return Object.hasOwn(NAMED_ENTITIES, key) ? NAMED_ENTITIES[key] : match;
+    });
+}
+
+function escapePlainCode(raw) {
+  return String(raw)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function extractAttr(attrs, attrName) {
+  const escaped = attrName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = attrs.match(new RegExp(`${escaped}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'));
+  return (match?.[1] ?? match?.[2] ?? '').trim();
+}
+
+function processConfluenceMacros(input) {
+  let result = input
+    .replace(/<ac:plain-text-body[^>]*>\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*<\/ac:plain-text-body>/gi, (_m, code) =>
+      `\n${escapePlainCode(code)}\n`
+    )
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_m, cdata) => escapePlainCode(cdata));
+
+  // Resolve innermost macros outward so nested known macros (e.g. expand -> info) work cleanly.
+  const macroPattern =
+    /<ac:(structured-)?macro\b([^>]*)>((?:(?!<ac:(?:structured-)?macro\b)[\s\S])*?)<\/ac:(?:structured-)?macro>/gi;
+
+  for (let pass = 0; pass < 8; pass += 1) {
+    let changed = false;
+    result = result.replace(macroPattern, (_match, _structured, attrs, inner) => {
+      changed = true;
+      const macroName = extractAttr(attrs, 'ac:name').toLowerCase();
+      if (!KNOWN_CONTENT_MACROS.has(macroName)) {
+        return '\n';
+      }
+      const cleanedInner = inner.replace(/<ac:parameter\b[^>]*>[\s\S]*?<\/ac:parameter>/gi, '');
+      return `\n${cleanedInner}\n`;
+    });
+    if (!changed) break;
+  }
+
+  return result
+    .replace(/<ac:(structured-)?macro\b[^>]*\/>/gi, ' ')
+    .replace(/<ac:parameter\b[^>]*>[\s\S]*?<\/ac:parameter>/gi, '')
+    .replace(/<ac:parameter\b[^>]*\/>/gi, '');
+}
+
+function processImagesAndLinks(input) {
+  return input
+    .replace(/<ac:image\b([^>]*)>[\s\S]*?<\/ac:image>/gi, (_m, attrs) => {
+      const alt = extractAttr(attrs, 'ac:alt') || extractAttr(attrs, 'ac:title');
+      return alt ? `\n[Image: ${alt}]\n` : ' ';
+    })
+    .replace(/<ac:image\b([^>]*)\/>/gi, (_m, attrs) => {
+      const alt = extractAttr(attrs, 'ac:alt') || extractAttr(attrs, 'ac:title');
+      return alt ? `\n[Image: ${alt}]\n` : ' ';
+    })
+    .replace(/<img\b([^>]*)\/?>/gi, (_m, attrs) => {
+      const alt = extractAttr(attrs, 'alt') || extractAttr(attrs, 'title');
+      return alt ? ` [Image: ${alt}] ` : ' ';
+    })
+    .replace(/<ac:link\b[^>]*>([\s\S]*?)<\/ac:link>/gi, (match, inner) => {
+      if (/<ac:(?:plain-text-link-body|link-body)/i.test(inner)) {
+        return inner;
+      }
+      const pageTitle = extractAttr(inner, 'ri:content-title');
+      return pageTitle || match;
+    });
+}
+
+function convertConfluenceTasks(input) {
+  return input
+    .replace(/<ac:task(?:\s+[^>]*)?>([\s\S]*?)<\/ac:task>/gi, (_m, inner) => {
+      const isComplete = /<ac:task-status>\s*complete\s*<\/ac:task-status>/i.test(inner);
+      const marker = isComplete ? '[x]' : '[ ]';
+      const body = inner
+        .replace(/<ac:task-id>[\s\S]*?<\/ac:task-id>/gi, '')
+        .replace(/<ac:task-status>[\s\S]*?<\/ac:task-status>/gi, '')
+        .replace(/<ac:task-body[^>]*>([\s\S]*?)<\/ac:task-body>/gi, '$1')
+        .replace(/<(?:br|hr)\s*\/?>/gi, ' ')
+        .replace(/<\/?(?:p|div)\b[^>]*>/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return `\n- ${marker} ${body}\n`;
+    })
+    .replace(/<\/?ac:task-list\b[^>]*>/gi, '\n');
+}
+
+function convertListItems(input) {
+  return input.replace(/<li(?:\s+[^>]*)?>([\s\S]*?)<\/li>/gi, (_m, inner) => {
+    const flatItem = inner
+      .replace(/<(?:br|hr)\s*\/?>/gi, ' ')
+      .replace(/<\/?(?:p|div)\b[^>]*>/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return flatItem ? `\n- ${flatItem}\n` : '\n';
+  });
+}
+
+function convertTableRows(input) {
+  return input.replace(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi, (_rowMatch, rowInner) => {
+    const cells = [];
+    rowInner.replace(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi, (_cellMatch, cellInner) => {
+      const flatCell = cellInner
+        .replace(/<(?:br|hr)\s*\/?>/gi, ' ')
+        .replace(/<\/?(?:p|div|li|h[1-6]|blockquote)\b[^>]*>/gi, ' ');
+      cells.push(flatCell);
+      return '';
+    });
+    if (cells.length === 0) return '\n';
+    return `\n${cells.join(CELL_SEPARATOR)}\n`;
+  });
+}
+
+function formatTableLines(text) {
+  return text
+    .split('\n')
+    .map((line) => {
+      if (!line.includes(CELL_SEPARATOR)) {
+        return line.replace(/[ \t]+/g, ' ').trim();
+      }
+      const cells = line
+        .split(CELL_SEPARATOR)
+        .map((cell) => cell.replace(/[ \t]+/g, ' ').trim());
+      while (cells.length > 0 && cells[cells.length - 1] === '') {
+        cells.pop();
+      }
+      return cells.filter(Boolean).join(' | ');
+    })
+    .join('\n');
+}
+
+function truncateAtBoundary(text, maxLength) {
+  if (!Number.isInteger(maxLength) || maxLength <= 0 || text.length <= maxLength) {
+    return text;
+  }
+  if (maxLength <= 3) {
+    return text.slice(0, maxLength);
+  }
+
+  const limit = maxLength - 3;
+  const slice = text.slice(0, limit);
+  const lastSpace = Math.max(slice.lastIndexOf(' '), slice.lastIndexOf('\n'));
+  const cut = lastSpace >= Math.floor(limit * 0.5) ? slice.slice(0, lastSpace) : slice;
+  return `${cut.trimEnd()}...`;
+}
+
 /**
- * Converts Confluence storage XHTML into clean plain text for PostgreSQL tsvector indexing (Task B06).
+ * Converts Confluence storage XHTML into readable, bounded plain text
+ * for PostgreSQL tsvector indexing and safe AI context (Task B06).
  */
-export function htmlToPlainText(html = '') {
-  return String(html)
+export function htmlToPlainText(html = '', { maxLength = DEFAULT_MAX_TEXT_LENGTH } = {}) {
+  if (!html) return '';
+
+  let text = String(html)
+    .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, ' ');
+
+  text = processConfluenceMacros(text);
+  text = processImagesAndLinks(text);
+  text = convertTableRows(text);
+  text = convertConfluenceTasks(text);
+  text = convertListItems(text);
+
+  text = text
+    // Breaks & horizontal rules
+    .replace(/<(?:br|hr)\s*\/?>/gi, '\n')
+    // Headings and block containers
+    .replace(
+      /<\/?(?:h[1-6]|p|div|blockquote|pre|section|article|header|footer|ul|ol|table|thead|tbody|tfoot|ac:rich-text-body|ac:plain-text-body|ac:task-list|ac:layout-cell|ac:layout-section|ac:layout)\b[^>]*>/gi,
+      '\n'
+    )
+    // Strip all remaining inline HTML / Confluence XML tags without inserting extra spaces before punctuation
+    .replace(/<\/?[a-zA-Z][a-zA-Z0-9:_-]*(?:\s+[^>]*)?\/?>/g, '');
+
+  text = text.replace(/\r\n?/g, '\n');
+  text = decodeHtmlEntities(text);
+  text = formatTableLines(text)
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
+
+  return truncateAtBoundary(text, maxLength);
 }

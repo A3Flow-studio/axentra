@@ -130,7 +130,17 @@ test('FIT (Tasks S2/B02): rejects missing, invalid, expired, and wrong-appId tok
     });
     assert.equal(resExpired.status, 401);
 
-    // 8. Valid FIT -> 200 and extracts cloudId + apiBaseUrl + principal
+    // 8. Missing or blank context.cloudId -> 401
+    for (const invalidCloudId of [null, '   ']) {
+      const missingCloudToken = await signFit({ cloudId: invalidCloudId });
+      const resMissingCloud = await fetch(`${baseUrl}/forge/test`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${missingCloudToken}` },
+      });
+      assert.equal(resMissingCloud.status, 401);
+    }
+
+    // 9. Valid FIT -> 200 and extracts cloudId + apiBaseUrl + principal
     const validToken = await signFit();
     const resValid = await fetch(`${baseUrl}/forge/test`, {
       method: 'POST',
@@ -143,6 +153,7 @@ test('FIT (Tasks S2/B02): rejects missing, invalid, expired, and wrong-appId tok
       forgeContext: {
         cloudId: 'cloud-tenant-123',
         apiBaseUrl: 'https://api.atlassian.com/ex/confluence/cloud-tenant-123',
+        siteUrl: null,
         installationId: 'install-abc',
         accountId: 'account-admin-1',
         appId: TRUSTED_APP_ID,
@@ -166,7 +177,19 @@ test('FIT (Tasks S2/B02): /forge/* and /forge/admin/* routes reject missing and 
       ['POST', '/forge/spike/jsm'],
       ['POST', '/forge/spike/jsm-request'],
       ['POST', '/forge/sync'],
+      ['POST', '/forge/token-refresh'],
       ['GET', '/forge/admin/overview'],
+      ['GET', '/forge/admin/settings'],
+      ['PUT', '/forge/admin/settings'],
+      ['GET', '/forge/admin/orgs'],
+      ['PUT', '/forge/admin/orgs'],
+      ['GET', '/forge/admin/articles'],
+      ['GET', '/forge/admin/preview/search'],
+      ['GET', '/forge/admin/questions'],
+      ['GET', '/forge/admin/stats'],
+      ['GET', '/forge/admin/sync-runs'],
+      ['POST', '/forge/admin/demo/load'],
+      ['POST', '/forge/admin/demo/clear'],
     ]) {
       const noHeader = await fetch(`${baseUrl}${path}`, { method });
       assert.equal(noHeader.status, 401);
