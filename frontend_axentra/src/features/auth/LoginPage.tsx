@@ -16,7 +16,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { mockRequestMagicLink } from '../../mocks/handlers';
-import { apiFetch, USE_MOCK } from '../../services/apiClient';
+import { apiFetch, USE_MOCK, USE_REAL_AUTH_EMAIL } from '../../services/apiClient';
 import type { MagicLinkResult } from '../../types/portal';
 
 type AuthStep = 'idle' | 'submitting' | 'sent' | 'error';
@@ -44,11 +44,14 @@ export function LoginPage() {
     setStep('submitting');
     setErrorMessage('');
     try {
-      const res: MagicLinkResult = USE_MOCK
+      const res: MagicLinkResult = !USE_REAL_AUTH_EMAIL
         ? await mockRequestMagicLink(targetEmail)
         : await apiFetch<MagicLinkResult>(`/portal/${slug}/auth/request-link`, {
             method: 'POST',
-            body: JSON.stringify({ email: targetEmail.trim() }),
+            body: JSON.stringify({
+              email: targetEmail.trim(),
+              locale: i18n.language,
+            }),
           });
       setCountdown(res.retryAfterSec ?? 60);
       setStep('sent');
