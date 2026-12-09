@@ -308,13 +308,27 @@ export async function fetchConfluencePageLabels({
     .filter(Boolean);
 }
 
-async function fetchJsmPagedResults({ baseUrl, buildPath, systemToken, limit = 50 }) {
+async function fetchJsmPagedResults({
+  baseUrl,
+  buildPath,
+  systemToken,
+  limit = 50,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
+}) {
   const items = [];
   let start = 0;
 
   while (true) {
     const url = `${baseUrl}${buildPath(start, limit)}`;
-    const data = await atlassianFetchJson({ url, systemToken });
+    const data = await atlassianFetchJson({
+      url,
+      systemToken,
+      maxRetries,
+      retryBaseMs,
+      sleepFn,
+    });
     const values = Array.isArray(data?.values) ? data.values : [];
     items.push(...values);
 
@@ -331,7 +345,15 @@ async function fetchJsmPagedResults({ baseUrl, buildPath, systemToken, limit = 5
 /**
  * Lists JSM service desks visible to the Forge app (Task S4, Admin Wizard).
  */
-export async function fetchJsmServiceDesks({ apiBaseUrl, cloudId, systemToken, limit = 50 }) {
+export async function fetchJsmServiceDesks({
+  apiBaseUrl,
+  cloudId,
+  systemToken,
+  limit = 50,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
+}) {
   const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
   const values = await fetchJsmPagedResults({
     baseUrl,
@@ -339,6 +361,9 @@ export async function fetchJsmServiceDesks({ apiBaseUrl, cloudId, systemToken, l
       `/rest/servicedeskapi/servicedesk?start=${start}&limit=${pageLimit}`,
     systemToken,
     limit,
+    maxRetries,
+    retryBaseMs,
+    sleepFn,
   });
 
   return values.map((sd) => ({
@@ -358,6 +383,9 @@ export async function fetchJsmOrganizations({
   systemToken,
   serviceDeskId = null,
   limit = 50,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
 }) {
   const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
   const buildPath = serviceDeskId
@@ -366,7 +394,15 @@ export async function fetchJsmOrganizations({
     : (start, pageLimit) =>
         `/rest/servicedeskapi/organization?start=${start}&limit=${pageLimit}`;
 
-  const values = await fetchJsmPagedResults({ baseUrl, buildPath, systemToken, limit });
+  const values = await fetchJsmPagedResults({
+    baseUrl,
+    buildPath,
+    systemToken,
+    limit,
+    maxRetries,
+    retryBaseMs,
+    sleepFn,
+  });
 
   return values.map((org) => ({
     id: String(org.id),
@@ -383,6 +419,9 @@ export async function fetchJsmOrgUsers({
   systemToken,
   organizationId,
   limit = 50,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+  sleepFn = defaultSleep,
 }) {
   if (!organizationId) {
     throw new AtlassianApiError('JSM organizationId is required', { status: 400 });
@@ -395,6 +434,9 @@ export async function fetchJsmOrgUsers({
       `/rest/servicedeskapi/organization/${encodeURIComponent(organizationId)}/user?start=${start}&limit=${pageLimit}`,
     systemToken,
     limit,
+    maxRetries,
+    retryBaseMs,
+    sleepFn,
   });
 
   return values.map((user) => ({

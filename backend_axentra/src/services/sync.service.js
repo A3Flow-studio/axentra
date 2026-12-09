@@ -2,6 +2,8 @@ import {
   DEFAULT_SYNC_MAX_PAGES,
   fetchConfluencePageLabels,
   fetchConfluencePages,
+  fetchJsmOrgUsers,
+  fetchJsmOrganizations,
 } from '../clients/atlassian.client.js';
 import { logger } from '../config/logger.js';
 import { htmlToPlainText } from './htmlToText.service.js';
@@ -333,6 +335,276 @@ export async function reconcileTenantArticleAudiences({ tenantId, queryFn, log =
   };
 }
 
+async function resolveSyncAuth({ tenantId, apiBaseUrl, systemToken, getSystemTokenFn }) {
+  let effectiveToken = typeof systemToken === 'string' ? systemToken.trim() : '';
+  let effectiveApiBaseUrl = typeof apiBaseUrl === 'string' ? apiBaseUrl.trim() : '';
+
+  if (!effectiveToken) {
+    const stored = await getSystemTokenFn(tenantId);
+    effectiveToken = stored.systemToken;
+    if (!effectiveApiBaseUrl) {
+      effectiveApiBaseUrl = stored.apiBaseUrl;
+    }
+  }
+
+  return { effectiveToken, effectiveApiBaseUrl };
+}
+
+/**
+ * Generates a unique lowercase org label code from a JSM organization name (Task B09, ADR-001).
+ */
+export function generateInitialOrgCode(name, existingCodes = new Set()) {
+  const base =
+    String(name || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'org';
+
+  let candidate = base;
+  let suffix = 2;
+  while (existingCodes.has(candidate)) {
+    candidate = `${base}${suffix}`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
+/**
+ * Syncs JSM organizations, users (lowercase email), and memberships into
+ * `client_orgs`, `client_users`, and `client_user_orgs` (Task B09, ADR-001).
+ * Never alters existing admin-owned `client_orgs.code` and preserves `is_demo = true` rows.
+ */
+export async function syncJsmOrganizationsAndUsers({
+  tenantId,
+  apiBaseUrl = null,
+  systemToken = null,
+  memberDelayMs = DEFAULT_LABEL_FETCH_DELAY_MS,
+  fetchOrgsFn = fetchJsmOrganizations,
+  fetchOrgUsersFn = fetchJsmOrgUsers,
+  getSystemTokenFn = getSystemToken,
+  sleepFn = defaultSleep,
+  queryFn,
+  withTransactionFn,
+  log = logger,
+} = {}) {
+  if (!tenantId) {
+    throw new Error('tenantId is required for JSM organization sync');
+  }
+
+  const runQuery = await resolveQueryFn(queryFn);
+  const tenantRes = await runQuery(
+    'SELECT id, cloud_id, jsm_service_desk_id FROM tenants WHERE id = $1',
+    [tenantId]
+  );
+  const tenant = tenantRes?.rows?.[0];
+  if (!tenant) {
+    throw new Error(`Tenant ${tenantId} not found`);
+  }
+
+  const { effectiveToken, effectiveApiBaseUrl } = await resolveSyncAuth({
+    tenantId,
+    apiBaseUrl,
+    systemToken,
+    getSystemTokenFn,
+  });
+
+  // Fetch JSM orgs and members outside the DB transaction; fall back gracefully on HTTP 403 (S4/B09).
+  let fetchedOrgs;
+  const fetchedMembersByOrgId = new Map();
+  try {
+    fetchedOrgs = await fetchOrgsFn({
+      apiBaseUrl: effectiveApiBaseUrl,
+      cloudId: tenant.cloud_id,
+      systemToken: effectiveToken,
+      serviceDeskId: tenant.jsm_service_desk_id || null,
+    });
+
+    for (let i = 0; i < fetchedOrgs.length; i += 1) {
+      const org = fetchedOrgs[i];
+      if (i > 0 && memberDelayMs > 0) {
+        await sleepFn(memberDelayMs);
+      }
+      const members = await fetchOrgUsersFn({
+        apiBaseUrl: effectiveApiBaseUrl,
+        cloudId: tenant.cloud_id,
+        systemToken: effectiveToken,
+        organizationId: org.id,
+      });
+      fetchedMembersByOrgId.set(String(org.id), members);
+    }
+  } catch (err) {
+    const status = err?.status ?? err?.statusCode;
+    if (status === 403) {
+      log.warn(
+        { tenantId, cloudId: tenant.cloud_id, status: 403 },
+        'JSM API returned 403; falling back to manual org/member mapping in Admin Console'
+      );
+      return {
+        orgsFound: 0,
+        usersSynced: 0,
+        membershipsAdded: 0,
+        membershipsRemoved: 0,
+        jsmFallbackManual: true,
+      };
+    }
+    throw err;
+  }
+
+  const txResult = await runInTransaction({ queryFn, withTransactionFn }, async (txQuery) => {
+    const existingOrgsRes = await txQuery(
+      'SELECT id, jsm_org_id, code, is_demo FROM client_orgs WHERE tenant_id = $1',
+      [tenantId]
+    );
+    const existingCodes = new Set();
+    const byJsmOrgId = new Map();
+
+    for (const row of existingOrgsRes?.rows ?? []) {
+      if (row.code) {
+        existingCodes.add(String(row.code).trim().toLowerCase());
+      }
+      if (row.jsm_org_id) {
+        byJsmOrgId.set(String(row.jsm_org_id), {
+          id: row.id,
+          code: row.code,
+          isDemo: Boolean(row.is_demo),
+        });
+      }
+    }
+
+    const syncedOrgs = [];
+    for (const org of fetchedOrgs) {
+      const jsmOrgId = String(org.id);
+      const orgName = String(org.name || '').trim() || jsmOrgId;
+      const existing = byJsmOrgId.get(jsmOrgId);
+      let clientOrgId;
+
+      if (existing) {
+        if (!existing.isDemo) {
+          await txQuery('UPDATE client_orgs SET name = $2 WHERE id = $1 RETURNING id, code', [
+            existing.id,
+            orgName,
+          ]);
+        }
+        clientOrgId = existing.id;
+      } else {
+        const initialCode = generateInitialOrgCode(orgName, existingCodes);
+        existingCodes.add(initialCode);
+        const upsertOrgRes = await txQuery(
+          `INSERT INTO client_orgs (tenant_id, jsm_org_id, name, code, is_demo)
+           VALUES ($1, $2, $3, $4, false)
+           ON CONFLICT (tenant_id, jsm_org_id)
+           DO UPDATE SET name = EXCLUDED.name
+           RETURNING id, code`,
+          [tenantId, jsmOrgId, orgName, initialCode]
+        );
+        clientOrgId = upsertOrgRes.rows[0].id;
+      }
+
+      syncedOrgs.push({
+        clientOrgId,
+        jsmOrgId,
+        members: fetchedMembersByOrgId.get(jsmOrgId) ?? [],
+      });
+    }
+
+    const syncedEmails = new Set();
+    let membershipsAdded = 0;
+    let membershipsRemoved = 0;
+
+    for (const { clientOrgId, jsmOrgId, members } of syncedOrgs) {
+      const activeUserIds = [];
+      const seenInOrg = new Set();
+
+      for (const member of members) {
+        const email =
+          typeof member?.emailAddress === 'string' ? member.emailAddress.trim().toLowerCase() : '';
+        if (!email) {
+          log.warn(
+            { tenantId, jsmOrgId, accountId: member?.accountId ?? null },
+            'Skipping JSM organization member without email address'
+          );
+          continue;
+        }
+        if (seenInOrg.has(email)) continue;
+        seenInOrg.add(email);
+
+        const displayName = typeof member?.displayName === 'string' ? member.displayName.trim() : '';
+        const jsmAccountId = member?.accountId ? String(member.accountId) : null;
+
+        const userRes = await txQuery(
+          `INSERT INTO client_users (tenant_id, email, name, jsm_account_id, is_demo)
+           VALUES ($1, $2, $3, $4, false)
+           ON CONFLICT (tenant_id, email) DO UPDATE
+             SET name = COALESCE(NULLIF(EXCLUDED.name, ''), client_users.name),
+                 jsm_account_id = COALESCE(EXCLUDED.jsm_account_id, client_users.jsm_account_id),
+                 is_demo = false
+           RETURNING id`,
+          [tenantId, email, displayName || null, jsmAccountId]
+        );
+        const userId = userRes.rows[0].id;
+        activeUserIds.push(userId);
+        syncedEmails.add(email);
+
+        const linkRes = await txQuery(
+          `INSERT INTO client_user_orgs (client_user_id, client_org_id)
+           VALUES ($1, $2)
+           ON CONFLICT DO NOTHING
+           RETURNING client_user_id`,
+          [userId, clientOrgId]
+        );
+        if (linkRes?.rows?.length) {
+          membershipsAdded += 1;
+        }
+      }
+
+      const pruneRes =
+        activeUserIds.length === 0
+          ? await txQuery(
+              `DELETE FROM client_user_orgs cuo
+               USING client_users cu
+               WHERE cuo.client_user_id = cu.id
+                 AND cuo.client_org_id = $1
+                 AND cu.is_demo = false
+               RETURNING cuo.client_user_id`,
+              [clientOrgId]
+            )
+          : await txQuery(
+              `DELETE FROM client_user_orgs cuo
+               USING client_users cu
+               WHERE cuo.client_user_id = cu.id
+                 AND cuo.client_org_id = $1
+                 AND cu.is_demo = false
+                 AND NOT (cu.id = ANY($2::int[]))
+               RETURNING cuo.client_user_id`,
+              [clientOrgId, activeUserIds]
+            );
+      membershipsRemoved += pruneRes?.rows?.length ?? 0;
+    }
+
+    return {
+      orgsFound: syncedOrgs.length,
+      usersSynced: syncedEmails.size,
+      membershipsAdded,
+      membershipsRemoved,
+      jsmFallbackManual: false,
+    };
+  });
+
+  log.info(
+    {
+      tenantId,
+      orgsFound: txResult.orgsFound,
+      usersSynced: txResult.usersSynced,
+      membershipsAdded: txResult.membershipsAdded,
+      membershipsRemoved: txResult.membershipsRemoved,
+    },
+    'JSM organization and member sync (B09) completed'
+  );
+
+  return txResult;
+}
+
 /**
  * Syncs Confluence pages + raw labels into `articles` and `article_audiences` (Tasks B05, B07, B08).
  * - Skips body re-parsing/upsert when `source_version` is unchanged, while refreshing labels & audiences.
@@ -385,16 +657,12 @@ export async function syncConfluenceArticles({
     };
   }
 
-  let effectiveToken = typeof systemToken === 'string' ? systemToken.trim() : '';
-  let effectiveApiBaseUrl = typeof apiBaseUrl === 'string' ? apiBaseUrl.trim() : '';
-
-  if (!effectiveToken) {
-    const stored = await getSystemTokenFn(tenantId);
-    effectiveToken = stored.systemToken;
-    if (!effectiveApiBaseUrl) {
-      effectiveApiBaseUrl = stored.apiBaseUrl;
-    }
-  }
+  const { effectiveToken, effectiveApiBaseUrl } = await resolveSyncAuth({
+    tenantId,
+    apiBaseUrl,
+    systemToken,
+    getSystemTokenFn,
+  });
 
   // Fetch pages and current labels from Confluence before starting the DB transaction.
   const pages = await fetchPagesFn({
@@ -573,6 +841,40 @@ export async function syncConfluenceArticles({
   return txResult;
 }
 
+export async function syncTenantAll({
+  tenantId,
+  apiBaseUrl = null,
+  systemToken = null,
+  queryFn,
+  withTransactionFn,
+} = {}) {
+  // Run JSM sync first so newly discovered org codes exist when mapping Confluence labels.
+  const jsmResult = await syncJsmOrganizationsAndUsers({
+    tenantId,
+    apiBaseUrl,
+    systemToken,
+    queryFn,
+    withTransactionFn,
+  });
+
+  const confluenceResult = await syncConfluenceArticles({
+    tenantId,
+    apiBaseUrl,
+    systemToken,
+    queryFn,
+    withTransactionFn,
+  });
+
+  return {
+    ...confluenceResult,
+    orgsFound: jsmResult.jsmFallbackManual ? confluenceResult.orgsFound : jsmResult.orgsFound,
+    usersSynced: jsmResult.usersSynced,
+    membershipsAdded: jsmResult.membershipsAdded,
+    membershipsRemoved: jsmResult.membershipsRemoved,
+    jsmFallbackManual: jsmResult.jsmFallbackManual,
+  };
+}
+
 /**
  * Executes a tenant sync run wrapped in sync_runs audit tracking (Tasks B05-B09, B12).
  * Both scheduled triggers and manual/webtrigger invocations route through this function.
@@ -591,7 +893,7 @@ export async function runTenantSync({
     const executor =
       typeof syncExecutor === 'function'
         ? syncExecutor
-        : (ctx) => syncConfluenceArticles({ ...ctx, queryFn });
+        : (ctx) => syncTenantAll({ ...ctx, queryFn });
 
     const metrics = (await executor({
       tenantId,
@@ -626,6 +928,9 @@ export async function runTenantSync({
       articlesVisible,
       unlabeledCount,
       orgsFound: orgsSeen,
+      usersSynced: Number(metrics.usersSynced ?? 0),
+      membershipsRemoved: Number(metrics.membershipsRemoved ?? 0),
+      jsmFallbackManual: Boolean(metrics.jsmFallbackManual),
     };
   } catch (err) {
     await failSyncRun({

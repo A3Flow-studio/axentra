@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  generateInitialOrgCode,
   getSyncHistory,
   runTenantSync,
   syncConfluenceArticles,
+  syncJsmOrganizationsAndUsers,
 } from '../src/services/sync.service.js';
 
 function createInMemorySyncDb() {
@@ -15,15 +17,27 @@ function createInMemorySyncDb() {
   };
 
   const state = {
-    tenants: [{ id: 1, cloud_id: 'cloud-1', kb_space_id: 'space-99', last_sync_at: null }],
-    client_orgs: [
-      { id: 10, tenant_id: 1, code: 'alfa' },
-      { id: 11, tenant_id: 1, code: 'beta' },
+    tenants: [
+      {
+        id: 1,
+        cloud_id: 'cloud-1',
+        kb_space_id: 'space-99',
+        jsm_service_desk_id: null,
+        last_sync_at: null,
+      },
     ],
+    client_orgs: [
+      { id: 10, tenant_id: 1, jsm_org_id: 'jsm-10', name: 'PT Alfa', code: 'alfa', is_demo: false },
+      { id: 11, tenant_id: 1, jsm_org_id: 'jsm-11', name: 'PT Beta', code: 'beta', is_demo: false },
+    ],
+    client_users: [],
+    client_user_orgs: [],
     articles: [],
     article_audiences: [],
     sync_runs: [],
   };
+  let orgSeq = 100;
+  let userSeq = 200;
 
   async function queryFn(sql, params = []) {
     if (sql.includes('SELECT id, code FROM client_orgs')) {
@@ -33,6 +47,99 @@ function createInMemorySyncDb() {
           .filter((o) => o.tenant_id === tenantId)
           .map((o) => ({ id: o.id, code: o.code })),
       };
+    }
+
+    if (sql.includes('SELECT id, jsm_org_id, code, is_demo FROM client_orgs')) {
+      const [tenantId] = params;
+      return {
+        rows: state.client_orgs
+          .filter((o) => o.tenant_id === tenantId)
+          .map((o) => ({ ...o })),
+      };
+    }
+
+    if (sql.startsWith('UPDATE client_orgs SET name = $2 WHERE id = $1')) {
+      const [id, name] = params;
+      const org = state.client_orgs.find((o) => o.id === id);
+      if (!org) return { rows: [] };
+      org.name = name;
+      return { rows: [{ id: org.id, code: org.code }] };
+    }
+
+    if (sql.includes('INSERT INTO client_orgs')) {
+      const [tenantId, jsmOrgId, name, code] = params;
+      const existingByJsm = state.client_orgs.find(
+        (o) => o.tenant_id === tenantId && o.jsm_org_id === jsmOrgId
+      );
+      if (existingByJsm) {
+        existingByJsm.name = name;
+        return { rows: [{ id: existingByJsm.id, code: existingByJsm.code }] };
+      }
+      if (state.client_orgs.some((o) => o.tenant_id === tenantId && o.code === code)) {
+        const err = new Error('duplicate key value violates unique constraint "client_orgs_tenant_id_code_key"');
+        err.code = '23505';
+        throw err;
+      }
+      const created = {
+        id: ++orgSeq,
+        tenant_id: tenantId,
+        jsm_org_id: jsmOrgId,
+        name,
+        code,
+        is_demo: false,
+      };
+      state.client_orgs.push(created);
+      return { rows: [{ id: created.id, code: created.code }] };
+    }
+
+    if (sql.includes('INSERT INTO client_users')) {
+      const [tenantId, email, name, jsmAccountId] = params;
+      const existing = state.client_users.find(
+        (u) => u.tenant_id === tenantId && u.email === email
+      );
+      if (existing) {
+        if (name) existing.name = name;
+        if (jsmAccountId) existing.jsm_account_id = jsmAccountId;
+        existing.is_demo = false;
+        return { rows: [{ id: existing.id }] };
+      }
+      const created = {
+        id: ++userSeq,
+        tenant_id: tenantId,
+        email,
+        name,
+        jsm_account_id: jsmAccountId,
+        is_demo: false,
+      };
+      state.client_users.push(created);
+      return { rows: [{ id: created.id }] };
+    }
+
+    if (sql.includes('INSERT INTO client_user_orgs')) {
+      const [userId, orgId] = params;
+      const exists = state.client_user_orgs.some(
+        (l) => l.client_user_id === userId && l.client_org_id === orgId
+      );
+      if (exists) return { rows: [] };
+      state.client_user_orgs.push({ client_user_id: userId, client_org_id: orgId });
+      return { rows: [{ client_user_id: userId }] };
+    }
+
+    if (sql.includes('DELETE FROM client_user_orgs cuo')) {
+      const [orgId, activeUserIds] = params;
+      const activeSet = Array.isArray(activeUserIds) ? new Set(activeUserIds) : new Set();
+      const removed = [];
+      state.client_user_orgs = state.client_user_orgs.filter((link) => {
+        if (link.client_org_id !== orgId) return true;
+        const user = state.client_users.find((u) => u.id === link.client_user_id);
+        if (!user || user.is_demo) return true;
+        if (!activeSet.has(link.client_user_id)) {
+          removed.push({ client_user_id: link.client_user_id });
+          return false;
+        }
+        return true;
+      });
+      return { rows: removed };
     }
 
     if (sql.includes('DELETE FROM article_audiences WHERE article_id = $1')) {
@@ -76,7 +183,10 @@ function createInMemorySyncDb() {
       return { rows };
     }
 
-    if (sql.includes('SELECT id, cloud_id, kb_space_id FROM tenants')) {
+    if (
+      sql.includes('SELECT id, cloud_id, kb_space_id FROM tenants') ||
+      sql.includes('SELECT id, cloud_id, jsm_service_desk_id FROM tenants')
+    ) {
       const found = state.tenants.find((t) => t.id === params[0]);
       return { rows: found ? [{ ...found }] : [] };
     }
@@ -399,6 +509,7 @@ test('B05: syncConfluenceArticles exits cleanly with 0 articles when kb_space_id
     tenantId: 1,
     systemToken: 'sys-token',
     queryFn: db.queryFn,
+    syncExecutor: (ctx) => syncConfluenceArticles({ ...ctx, queryFn: db.queryFn }),
   });
 
   assert.equal(summary.status, 'success');
@@ -600,4 +711,121 @@ test('B08: rolls back entire sync transaction on mid-run failure while recording
     { article_id: 1, audience_type: 'all', client_org_id: null },
   ]);
   assert.equal(db.state.sync_runs[0].status, 'failed');
+});
+
+test('B09: generateInitialOrgCode creates clean unique slugs and avoids collisions', () => {
+  const existing = new Set(['alfa']);
+  assert.equal(generateInitialOrgCode('Alfa Corp', new Set()), 'alfa-corp');
+  assert.equal(generateInitialOrgCode('Alfa', existing), 'alfa2');
+  existing.add('alfa2');
+  assert.equal(generateInitialOrgCode('Alfa', existing), 'alfa3');
+  assert.equal(generateInitialOrgCode('!!!', new Set()), 'org');
+});
+
+test('B09: syncJsmOrganizationsAndUsers upserts orgs/users/memberships, preserves admin code on rename, normalizes email, and prunes removed members', async () => {
+  const db = createInMemorySyncDb();
+  db.state.client_orgs = []; // Start clean for tenant
+
+  // Seed one demo org & user membership that must remain untouched
+  db.state.client_orgs.push({
+    id: 901,
+    tenant_id: 1,
+    jsm_org_id: null,
+    name: 'Demo Org',
+    code: 'demo-org',
+    is_demo: true,
+  });
+  db.state.client_users.push({
+    id: 902,
+    tenant_id: 1,
+    email: 'demo@example.com',
+    name: 'Demo User',
+    is_demo: true,
+  });
+  db.state.client_user_orgs.push({ client_user_id: 902, client_org_id: 901 });
+
+  let orgs = [
+    { id: 'org-1', name: 'Alfa' },
+    { id: 'org-2', name: 'Alfa' }, // Same display name -> must get alfa2 without conflict
+  ];
+  let membersByOrg = {
+    'org-1': [
+      { accountId: 'acc-1', emailAddress: 'Budi@Alfa.COM', displayName: 'Budi' },
+      { accountId: 'acc-2', emailAddress: 'sari@alfa.com', displayName: 'Sari' },
+      { accountId: 'acc-no-email', emailAddress: null, displayName: 'No Email' },
+    ],
+    'org-2': [{ accountId: 'acc-1', emailAddress: 'budi@alfa.com', displayName: 'Budi' }],
+  };
+
+  // Run 1: initial sync
+  const res1 = await syncJsmOrganizationsAndUsers({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    fetchOrgsFn: async () => orgs,
+    fetchOrgUsersFn: async ({ organizationId }) => membersByOrg[organizationId] || [],
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+
+  assert.equal(res1.orgsFound, 2);
+  assert.equal(res1.usersSynced, 2); // budi@alfa.com & sari@alfa.com deduplicated lowercase
+  assert.equal(res1.jsmFallbackManual, false);
+
+  const realOrgs = db.state.client_orgs.filter((o) => !o.is_demo);
+  assert.deepEqual(
+    realOrgs.map((o) => ({ jsm_org_id: o.jsm_org_id, code: o.code })),
+    [
+      { jsm_org_id: 'org-1', code: 'alfa' },
+      { jsm_org_id: 'org-2', code: 'alfa2' },
+    ]
+  );
+
+  // Admin customizes org-1 code; JSM renames org-1 and removes sari@alfa.com from org-1
+  realOrgs[0].code = 'pt-alfa-custom';
+  orgs = [
+    { id: 'org-1', name: 'PT Alfa Indonesia' },
+    { id: 'org-2', name: 'Alfa' },
+  ];
+  membersByOrg['org-1'] = [
+    { accountId: 'acc-1', emailAddress: 'budi@alfa.com', displayName: 'Budi Santoso' },
+  ];
+
+  // Run 2: rename & membership removal
+  const res2 = await syncJsmOrganizationsAndUsers({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    fetchOrgsFn: async () => orgs,
+    fetchOrgUsersFn: async ({ organizationId }) => membersByOrg[organizationId] || [],
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+
+  assert.equal(res2.membershipsRemoved, 1);
+  assert.equal(realOrgs[0].name, 'PT Alfa Indonesia');
+  assert.equal(realOrgs[0].code, 'pt-alfa-custom'); // ADR-001: code preserved!
+
+  // Sari is no longer linked to org-1, demo membership stays intact
+  const org1Id = realOrgs[0].id;
+  const org1Members = db.state.client_user_orgs.filter((l) => l.client_org_id === org1Id);
+  assert.equal(org1Members.length, 1);
+  assert.ok(db.state.client_user_orgs.some((l) => l.client_user_id === 902 && l.client_org_id === 901));
+});
+
+test('B09: falls back gracefully when JSM returns 403 without failing sync', async () => {
+  const db = createInMemorySyncDb();
+
+  const res = await syncJsmOrganizationsAndUsers({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    fetchOrgsFn: async () => {
+      const err = new Error('Atlassian API request failed (403)');
+      err.status = 403;
+      throw err;
+    },
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+
+  assert.equal(res.jsmFallbackManual, true);
+  assert.equal(res.orgsFound, 0);
 });
