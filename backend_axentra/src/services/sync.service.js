@@ -5,6 +5,7 @@ import {
 } from '../clients/atlassian.client.js';
 import { logger } from '../config/logger.js';
 import { htmlToPlainText } from './htmlToText.service.js';
+import { analyzeAudienceLabels } from './labelParser.service.js';
 import { getSystemToken } from './tenant.service.js';
 
 const DEFAULT_LABEL_FETCH_DELAY_MS = 25;
@@ -132,6 +133,183 @@ export async function getSyncHistory({ tenantId, limit = 10, queryFn }) {
   };
 }
 
+async function loadTenantOrgMap(tenantId, runQuery) {
+  const orgRes = await runQuery(
+    'SELECT id, code FROM client_orgs WHERE tenant_id = $1',
+    [tenantId]
+  );
+  const map = new Map();
+  for (const row of orgRes?.rows ?? []) {
+    if (row?.code) {
+      map.set(String(row.code).trim().toLowerCase(), row.id);
+    }
+  }
+  return map;
+}
+
+async function countNonDemoVisibility(tenantId, runQuery) {
+  const res = await runQuery(
+    `SELECT a.id, aa.audience_type
+     FROM articles a
+     LEFT JOIN article_audiences aa ON aa.article_id = a.id
+     WHERE a.tenant_id = $1 AND a.is_demo = false`,
+    [tenantId]
+  );
+
+  const byArticle = new Map();
+  for (const row of res?.rows ?? []) {
+    if (!byArticle.has(row.id)) {
+      byArticle.set(row.id, new Set());
+    }
+    if (row.audience_type) {
+      byArticle.get(row.id).add(row.audience_type);
+    }
+  }
+
+  let articlesVisible = 0;
+  for (const types of byArticle.values()) {
+    const hasVisibleRule = types.has('all') || types.has('org');
+    if (hasVisibleRule && !types.has('internal')) {
+      articlesVisible += 1;
+    }
+  }
+
+  const totalArticles = byArticle.size;
+  return {
+    totalArticles,
+    articlesVisible,
+    unlabeledCount: Math.max(0, totalArticles - articlesVisible),
+  };
+}
+
+/**
+ * Translates an article's `raw_labels` into `article_audiences` rows (Task B07).
+ * Unlabeled articles receive zero rows (default-deny); unknown `aud-*` labels or
+ * unrecognized `aud-org-<CODE>` codes are logged as warnings rather than ignored silently.
+ */
+export async function applyArticleAudiences({
+  tenantId,
+  articleId,
+  rawLabels = [],
+  orgIdByCode,
+  queryFn,
+  log = logger,
+} = {}) {
+  if (!tenantId || !articleId) {
+    throw new Error('tenantId and articleId are required to apply article audiences');
+  }
+
+  const runQuery = await resolveQueryFn(queryFn);
+  const orgMap = orgIdByCode instanceof Map ? orgIdByCode : await loadTenantOrgMap(tenantId, runQuery);
+  const { rules, unknownLabels } = analyzeAudienceLabels(rawLabels);
+
+  if (unknownLabels.length > 0) {
+    log.warn(
+      { tenantId, articleId, unknownLabels },
+      'Unknown audience label format encountered during sync'
+    );
+  }
+
+  await runQuery('DELETE FROM article_audiences WHERE article_id = $1', [articleId]);
+
+  const unknownOrgCodes = [];
+  let insertedCount = 0;
+  let hasVisibleAudience = false;
+  let isInternal = false;
+
+  for (const rule of rules) {
+    if (rule.audienceType === 'org') {
+      const orgId = orgMap.get(String(rule.orgCode || '').toLowerCase());
+      if (!orgId) {
+        unknownOrgCodes.push(rule.orgCode);
+        log.warn(
+          { tenantId, articleId, orgCode: rule.orgCode },
+          'Unknown organization code in aud-org label; skipping audience rule'
+        );
+        continue;
+      }
+
+      await runQuery(
+        `INSERT INTO article_audiences (article_id, audience_type, client_org_id)
+         VALUES ($1, 'org', $2)`,
+        [articleId, orgId]
+      );
+      insertedCount += 1;
+      hasVisibleAudience = true;
+      continue;
+    }
+
+    await runQuery(
+      `INSERT INTO article_audiences (article_id, audience_type, client_org_id)
+       VALUES ($1, $2, NULL)`,
+      [articleId, rule.audienceType]
+    );
+    insertedCount += 1;
+    if (rule.audienceType === 'internal') {
+      isInternal = true;
+    } else if (rule.audienceType === 'all') {
+      hasVisibleAudience = true;
+    }
+  }
+
+  return {
+    articleId,
+    insertedCount,
+    isVisible: hasVisibleAudience && !isInternal,
+    unknownLabels,
+    unknownOrgCodes,
+  };
+}
+
+/**
+ * Re-reads `raw_labels` across all non-demo articles for a tenant and rebuilds `article_audiences` (Task B07).
+ */
+export async function reconcileTenantArticleAudiences({ tenantId, queryFn, log = logger } = {}) {
+  if (!tenantId) {
+    throw new Error('tenantId is required to reconcile article audiences');
+  }
+
+  const runQuery = await resolveQueryFn(queryFn);
+  const orgIdByCode = await loadTenantOrgMap(tenantId, runQuery);
+  const articlesRes = await runQuery(
+    'SELECT id, raw_labels FROM articles WHERE tenant_id = $1 AND is_demo = false ORDER BY id',
+    [tenantId]
+  );
+
+  let articlesProcessed = 0;
+  let articlesVisible = 0;
+  const warnings = [];
+
+  for (const row of articlesRes?.rows ?? []) {
+    const result = await applyArticleAudiences({
+      tenantId,
+      articleId: row.id,
+      rawLabels: row.raw_labels ?? [],
+      orgIdByCode,
+      queryFn: runQuery,
+      log,
+    });
+    articlesProcessed += 1;
+    if (result.isVisible) {
+      articlesVisible += 1;
+    }
+    if (result.unknownLabels.length > 0 || result.unknownOrgCodes.length > 0) {
+      warnings.push({
+        articleId: row.id,
+        unknownLabels: result.unknownLabels,
+        unknownOrgCodes: result.unknownOrgCodes,
+      });
+    }
+  }
+
+  return {
+    articlesProcessed,
+    articlesVisible,
+    unlabeledCount: Math.max(0, articlesProcessed - articlesVisible),
+    warnings,
+  };
+}
+
 /**
  * Syncs Confluence pages + raw labels into `articles` for a tenant's configured kb_space_id (Task B05).
  * Skips unchanged page versions and bounds fetched pages to `maxPages`.
@@ -199,10 +377,13 @@ export async function syncConfluenceArticles({
     maxPages,
   });
 
-  const existingRes = await runQuery(
-    'SELECT confluence_page_id, source_version FROM articles WHERE tenant_id = $1 AND is_demo = false',
-    [tenantId]
-  );
+  const [existingRes, orgIdByCode] = await Promise.all([
+    runQuery(
+      'SELECT confluence_page_id, source_version FROM articles WHERE tenant_id = $1 AND is_demo = false',
+      [tenantId]
+    ),
+    loadTenantOrgMap(tenantId, runQuery),
+  ]);
   const existingVersions = new Map(
     (existingRes?.rows ?? []).map((row) => [String(row.confluence_page_id), row.source_version])
   );
@@ -210,6 +391,7 @@ export async function syncConfluenceArticles({
   let articlesUpserted = 0;
   let articlesSkipped = 0;
   let fetchedLabelsCount = 0;
+  const audienceWarnings = [];
 
   for (const page of pages) {
     const existingVersion = existingVersions.get(String(page.id));
@@ -244,7 +426,7 @@ export async function syncConfluenceArticles({
       page.version !== null && page.version !== undefined ? Number(page.version) : null;
     const sourceUpdatedAt = page.updatedAt || null;
 
-    await runQuery(
+    const upsertRes = await runQuery(
       `INSERT INTO articles (
          tenant_id, confluence_page_id, title, body_text, raw_labels,
          source_version, source_updated_at, synced_at, is_demo
@@ -270,7 +452,29 @@ export async function syncConfluenceArticles({
       ]
     );
     articlesUpserted += 1;
+
+    const articleId = upsertRes?.rows?.[0]?.id;
+    if (articleId) {
+      const audResult = await applyArticleAudiences({
+        tenantId,
+        articleId,
+        rawLabels: cleanLabels,
+        orgIdByCode,
+        queryFn: runQuery,
+        log,
+      });
+      if (audResult.unknownLabels.length > 0 || audResult.unknownOrgCodes.length > 0) {
+        audienceWarnings.push({
+          articleId,
+          confluencePageId: String(page.id),
+          unknownLabels: audResult.unknownLabels,
+          unknownOrgCodes: audResult.unknownOrgCodes,
+        });
+      }
+    }
   }
+
+  const visibility = await countNonDemoVisibility(tenantId, runQuery);
 
   log.info(
     {
@@ -279,18 +483,21 @@ export async function syncConfluenceArticles({
       articlesFound: pages.length,
       articlesUpserted,
       articlesSkipped,
+      articlesVisible: visibility.articlesVisible,
+      warningCount: audienceWarnings.length,
     },
-    'Confluence article sync (B05) completed'
+    'Confluence article sync (B05/B07) completed'
   );
 
   return {
     articlesFound: pages.length,
     articlesUpserted,
     articlesSkipped,
-    articlesVisible: 0,
-    unlabeledCount: pages.length,
-    orgsFound: 0,
+    articlesVisible: visibility.articlesVisible,
+    unlabeledCount: visibility.unlabeledCount,
+    orgsFound: orgIdByCode.size,
     kbSpaceConfigured: true,
+    warnings: audienceWarnings,
   };
 }
 

@@ -16,11 +16,66 @@ function createInMemorySyncDb() {
 
   const state = {
     tenants: [{ id: 1, cloud_id: 'cloud-1', kb_space_id: 'space-99', last_sync_at: null }],
+    client_orgs: [
+      { id: 10, tenant_id: 1, code: 'alfa' },
+      { id: 11, tenant_id: 1, code: 'beta' },
+    ],
     articles: [],
+    article_audiences: [],
     sync_runs: [],
   };
 
   async function queryFn(sql, params = []) {
+    if (sql.includes('SELECT id, code FROM client_orgs')) {
+      const [tenantId] = params;
+      return {
+        rows: state.client_orgs
+          .filter((o) => o.tenant_id === tenantId)
+          .map((o) => ({ id: o.id, code: o.code })),
+      };
+    }
+
+    if (sql.includes('DELETE FROM article_audiences WHERE article_id = $1')) {
+      const [articleId] = params;
+      state.article_audiences = state.article_audiences.filter((aa) => aa.article_id !== articleId);
+      return { rows: [] };
+    }
+
+    if (sql.includes('INSERT INTO article_audiences')) {
+      if (sql.includes("'org'")) {
+        const [articleId, orgId] = params;
+        state.article_audiences.push({
+          article_id: articleId,
+          audience_type: 'org',
+          client_org_id: orgId,
+        });
+      } else {
+        const [articleId, audienceType] = params;
+        state.article_audiences.push({
+          article_id: articleId,
+          audience_type: audienceType,
+          client_org_id: null,
+        });
+      }
+      return { rows: [] };
+    }
+
+    if (sql.includes('LEFT JOIN article_audiences')) {
+      const [tenantId] = params;
+      const rows = [];
+      for (const a of state.articles.filter((art) => art.tenant_id === tenantId && !art.is_demo)) {
+        const audiences = state.article_audiences.filter((aa) => aa.article_id === a.id);
+        if (audiences.length === 0) {
+          rows.push({ id: a.id, audience_type: null });
+        } else {
+          for (const aa of audiences) {
+            rows.push({ id: a.id, audience_type: aa.audience_type });
+          }
+        }
+      }
+      return { rows };
+    }
+
     if (sql.includes('SELECT id, cloud_id, kb_space_id FROM tenants')) {
       const found = state.tenants.find((t) => t.id === params[0]);
       return { rows: found ? [{ ...found }] : [] };
