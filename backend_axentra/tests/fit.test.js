@@ -153,6 +153,7 @@ test('FIT (Tasks S2/B02): rejects missing, invalid, expired, and wrong-appId tok
       forgeContext: {
         cloudId: 'cloud-tenant-123',
         apiBaseUrl: 'https://api.atlassian.com/ex/confluence/cloud-tenant-123',
+        siteUrl: null,
         installationId: 'install-abc',
         accountId: 'account-admin-1',
         appId: TRUSTED_APP_ID,

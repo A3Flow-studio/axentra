@@ -64,9 +64,14 @@ export function createVerifyFit({
       const apiBaseUrl =
         typeof rawApiBaseUrl === 'string' && rawApiBaseUrl.trim() ? rawApiBaseUrl.trim() : null;
 
+      const rawSiteUrl = payload.context?.siteUrl ?? payload.context?.extension?.siteUrl ?? null;
+      const siteUrl =
+        typeof rawSiteUrl === 'string' && rawSiteUrl.trim() ? rawSiteUrl.trim() : null;
+
       req.forgeContext = {
         cloudId,
         apiBaseUrl,
+        siteUrl,
         installationId: payload.app?.installationId ?? null,
         accountId: payload.principal ?? null,
         appId: payload.app.id,
