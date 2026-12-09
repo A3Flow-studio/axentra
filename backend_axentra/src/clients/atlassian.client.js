@@ -139,7 +139,15 @@ async function atlassianFetchJson({
         );
       }
 
-      return await response.json();
+      if (response.status === 204) {
+        return null;
+      }
+
+      const rawText = await response.text();
+      if (!rawText) {
+        return null;
+      }
+      return JSON.parse(rawText);
     } catch (err) {
       if (err instanceof AtlassianApiError) throw err;
 
@@ -585,4 +593,174 @@ export async function createJsmRequest({
     body: buildPayload({ includeOnBehalfOf: false }),
   });
   return formatCreatedJsmRequest(created, { usedFallback: false });
+}
+
+/**
+ * Creates a Confluence page in storage format (Task J01).
+ * Requires `write:page:confluence` scope when running via Forge system token.
+ */
+export async function createConfluencePage({
+  apiBaseUrl,
+  cloudId,
+  systemToken,
+  spaceId,
+  title,
+  bodyStorage,
+  status = 'current',
+}) {
+  if (!spaceId || !title?.trim()) {
+    throw new AtlassianApiError('Confluence spaceId and title are required', { status: 400 });
+  }
+
+  const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'confluence' });
+  const created = await atlassianFetchJson({
+    url: `${baseUrl}/wiki/api/v2/pages`,
+    systemToken,
+    method: 'POST',
+    body: {
+      spaceId: String(spaceId),
+      status,
+      title: title.trim(),
+      body: {
+        representation: 'storage',
+        value: bodyStorage || '<p></p>',
+      },
+    },
+  });
+
+  return {
+    id: String(created.id),
+    title: created.title ?? title.trim(),
+    status: created.status ?? status,
+  };
+}
+
+/**
+ * Attaches global labels to a Confluence page (Task J01).
+ */
+export async function addConfluencePageLabels({
+  apiBaseUrl,
+  cloudId,
+  systemToken,
+  pageId,
+  labels = [],
+}) {
+  if (!pageId) {
+    throw new AtlassianApiError('Confluence pageId is required', { status: 400 });
+  }
+
+  const normalized = labels
+    .map((l) => (typeof l === 'string' ? l.trim().toLowerCase() : ''))
+    .filter(Boolean);
+  if (normalized.length === 0) return [];
+
+  const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'confluence' });
+  await atlassianFetchJson({
+    url: `${baseUrl}/wiki/rest/api/content/${encodeURIComponent(pageId)}/label`,
+    systemToken,
+    method: 'POST',
+    body: normalized.map((name) => ({ prefix: 'global', name })),
+  });
+
+  return normalized;
+}
+
+/**
+ * Creates a JSM organization (Task J01).
+ */
+export async function createJsmOrganization({ apiBaseUrl, cloudId, systemToken, name }) {
+  if (!name?.trim()) {
+    throw new AtlassianApiError('JSM organization name is required', { status: 400 });
+  }
+
+  const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
+  const created = await atlassianFetchJson({
+    url: `${baseUrl}/rest/servicedeskapi/organization`,
+    systemToken,
+    method: 'POST',
+    body: { name: name.trim() },
+  });
+
+  return {
+    id: String(created.id),
+    name: created.name ?? name.trim(),
+  };
+}
+
+/**
+ * Links an existing JSM organization to a service desk (Task J01).
+ */
+export async function addOrganizationToServiceDesk({
+  apiBaseUrl,
+  cloudId,
+  systemToken,
+  serviceDeskId,
+  organizationId,
+}) {
+  if (!serviceDeskId || !organizationId) {
+    throw new AtlassianApiError('serviceDeskId and organizationId are required', { status: 400 });
+  }
+
+  const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
+  await atlassianFetchJson({
+    url: `${baseUrl}/rest/servicedeskapi/servicedesk/${encodeURIComponent(serviceDeskId)}/organization`,
+    systemToken,
+    method: 'POST',
+    body: { organizationId: Number(organizationId) || String(organizationId) },
+  });
+}
+
+/**
+ * Creates a JSM customer account (Task J01).
+ */
+export async function createJsmCustomer({
+  apiBaseUrl,
+  cloudId,
+  systemToken,
+  displayName,
+  email,
+}) {
+  if (!displayName?.trim() || !email?.trim()) {
+    throw new AtlassianApiError('Customer displayName and email are required', { status: 400 });
+  }
+
+  const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
+  const created = await atlassianFetchJson({
+    url: `${baseUrl}/rest/servicedeskapi/customer`,
+    systemToken,
+    method: 'POST',
+    body: {
+      displayName: displayName.trim(),
+      email: email.trim().toLowerCase(),
+    },
+  });
+
+  return {
+    accountId: created?.accountId ?? null,
+    displayName: created?.displayName ?? displayName.trim(),
+    emailAddress: created?.emailAddress ?? email.trim().toLowerCase(),
+  };
+}
+
+/**
+ * Adds customer accountIds to a JSM organization (Task J01).
+ */
+export async function addUsersToJsmOrganization({
+  apiBaseUrl,
+  cloudId,
+  systemToken,
+  organizationId,
+  accountIds = [],
+}) {
+  if (!organizationId || !Array.isArray(accountIds) || accountIds.length === 0) {
+    return;
+  }
+
+  const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
+  await atlassianFetchJson({
+    url: `${baseUrl}/rest/servicedeskapi/organization/${encodeURIComponent(organizationId)}/user`,
+    systemToken,
+    method: 'POST',
+    body: { accountIds },
+  });
 }

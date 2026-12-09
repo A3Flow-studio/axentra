@@ -1,6 +1,6 @@
 # Daftar Task Axentra — Agung Nugroho
 
-> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) pada **8 Desember 2026**.
+> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) pada **9 Desember 2026**.
 > Mencakup seluruh task milik **Agung Nugroho** yang berstatus **Dalam Proses** dan **Belum mulai**.
 
 ## Ringkasan
@@ -8,16 +8,14 @@
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
 | **Dalam Proses** | 1 | 3 jam |
-| **Belum mulai** | 9 | 32 jam |
-| **Total Aktif** | **10** | **35 jam** |
+| **Belum mulai** | 7 | 23 jam |
+| **Total Aktif** | **8** | **26 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
-| [ ] | [I02 Kirim email link masuk](https://app.notion.com/p/42b9281641a98091be3ec0792772a460) | Dalam Proses | Tinggi | Backend | 2026-12-11 -> 2026-12-12 | 3 j |
-| [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Belum mulai | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
-| [ ] | [J01 Skrip pembuat data demo di Confluence dan JSM](https://app.notion.com/p/42b9281641a9806bb90dfdbda2a13b9f) | Belum mulai | Tinggi | Forge | 2026-12-15 -> 2026-12-18 | 6 j |
+| [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Dalam Proses | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
 | [ ] | [J06 Buat link instalasi production](https://app.notion.com/p/42b9281641a98075a669ee868ef9f4ec) | Belum mulai | Tinggi | Forge | 2026-12-17 -> 2026-12-18 | 2 j |
 | [ ] | [Q05 Pasang pemantauan server](https://app.notion.com/p/42b9281641a980ba91bdd6dada4d9c2a) | Belum mulai | Tinggi | Backend | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | [J08 Opsional - Rovo agent Audience Auditor dan modul MCP](https://app.notion.com/p/42b9281641a980f1a289c775f29d24dd) | Belum mulai | Rendah | Forge | 2026-12-19 -> 2026-12-20 | 6 j |
@@ -30,30 +28,9 @@
 
 ## 1. Dalam Proses (1 Task)
 
-### I02 Kirim email link masuk
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 3 jam
-- **Fase:** 06 Integrasi portal | **Bagian:** Backend
-- **Jadwal:** 2026-12-11 s/d 2026-12-12 | **Kerjakan Setelah:** P10, I01
-- **Selesai Bila:** Email masuk ke kotak masuk Gmail dan Outlook, bukan spam
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98091be3ec0792772a460)
-
-**Deskripsi:**  
-Kalau email masuk spam, klien tidak bisa login.
-
-**Tutorial & Langkah Kerja:**
-1. Buat template email sederhana: nama portal, tombol Masuk, tulisan link berlaku 15 menit.
-2. Pasang pustaka layanan email dan kirim dari alamat domain yang sudah diatur.
-3. Kirim ke Gmail dan Outlook, cek di kotak masuk.
-4. Bila masuk spam, cek ulang DNS SPF dan DKIM.
-
----
-
-## 2. Belum Mulai (9 Task)
-
 ### J05 Pasang perlindungan biaya dan penyalahgunaan
 
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 3 jam
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 3 jam
 - **Fase:** 09 Demo dan juri | **Bagian:** Backend
 - **Jadwal:** 2026-12-16 s/d 2026-12-17 | **Kerjakan Setelah:** A04
 - **Selesai Bila:** Batas anggaran LLM dan batas per tenant aktif, dan ada notifikasi
@@ -70,25 +47,7 @@ Juri dan pihak lain bisa mencoba banyak kali sampai Februari. Biaya harus aman.
 
 ---
 
-### J01 Skrip pembuat data demo di Confluence dan JSM
-
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 6 jam
-- **Fase:** 09 Demo dan juri | **Bagian:** Forge
-- **Jadwal:** 2026-12-15 s/d 2026-12-18 | **Kerjakan Setelah:** S3, S4, B05
-- **Selesai Bila:** Satu tombol membuat tiga organisasi, delapan artikel berlabel campuran, dan pelanggan demo dalam kurang dari 60 detik
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a9806bb90dfdbda2a13b9f)
-
-**Deskripsi:**  
-Juri memasang app di site kosong. Tanpa data contoh mereka tidak bisa mencoba apa pun.
-
-**Tutorial & Langkah Kerja:**
-1. Tulis daftar data demo: tiga organisasi, delapan artikel seperti di Panduan Lengkap bagian 9.
-2. Buat halaman Confluence lewat API dengan labelnya.
-3. Buat organisasi dan pelanggan di JSM bila diizinkan.
-4. Tandai semua data dengan is_demo agar bisa dihapus.
-5. Buat skrip bisa dijalankan berulang tanpa membuat data ganda.
-
----
+## 2. Belum Mulai (7 Task)
 
 ### J06 Buat link instalasi production
 
