@@ -268,7 +268,7 @@ test('B05: syncConfluenceArticles upserts pages + raw_labels, skips unchanged ve
   assert.deepEqual(labelCalls, ['1001', '1002']);
   assert.equal(db.state.articles.length, 2);
   assert.deepEqual(db.state.articles[0].raw_labels, ['aud-all']);
-  assert.equal(db.state.articles[0].body_text, 'Klik Lupa Password .');
+  assert.equal(db.state.articles[0].body_text, 'Klik Lupa Password.');
   assert.deepEqual(db.state.articles[1].raw_labels, ['aud-org-alfa']);
 
   // Run 2: unchanged versions -> skips label fetch and DB upserts
