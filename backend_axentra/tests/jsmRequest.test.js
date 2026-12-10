@@ -1,0 +1,303 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import express from 'express';
+import { createJsmRequest, AtlassianApiError } from '../src/clients/atlassian.client.js';
+import { createJsmRequestService, JsmRequestError } from '../src/services/jsmRequest.service.js';
+import { createPortalRouter } from '../src/routes/portal.routes.js';
+import { errorHandler } from '../src/middleware/errorHandler.js';
+
+function createInMemoryRequestDb() {
+  let reqSeq = 0;
+  let logSeq = 0;
+
+  const state = {
+    tenants: [
+      {
+        id: 1,
+        cloud_id: 'cloud-nusa-1',
+        jsm_service_desk_id: '10',
+        jsm_request_type_id: '100',
+      },
+      {
+        id: 2,
+        cloud_id: 'cloud-unconfigured',
+        jsm_service_desk_id: null,
+        jsm_request_type_id: null,
+      },
+    ],
+    users: [
+      {
+        id: 101,
+        tenant_id: 1,
+        email: 'bima@alfa.example',
+        name: 'Bima Pratama',
+        jsm_account_id: 'acc-bima-101',
+      },
+      {
+        id: 102,
+        tenant_id: 1,
+        email: 'cici@beta.example',
+        name: 'Cici Wulandari',
+        jsm_account_id: 'acc-portal-only-102',
+      },
+    ],
+    conversations: [
+      { id: 11, tenant_id: 1, client_user_id: 101 },
+      { id: 12, tenant_id: 1, client_user_id: 102 },
+    ],
+    messages: [
+      { id: 1, conversation_id: 11, role: 'user', content: 'Cara setup SSO kantor Alfa?' },
+      { id: 2, conversation_id: 11, role: 'assistant', content: 'Maaf, informasi tidak ditemukan.' },
+    ],
+    requests: [],
+    accessLogs: [],
+  };
+
+  async function queryFn(sql, params = []) {
+    if (sql.includes('FROM conversations') && sql.includes('WHERE id = $1')) {
+      const [convId, tenantId, clientUserId] = params;
+      const conv = state.conversations.find(
+        (c) => c.id === convId && c.tenant_id === tenantId && c.client_user_id === clientUserId
+      );
+      return { rows: conv ? [conv] : [] };
+    }
+
+    if (sql.includes('FROM messages') && sql.includes('conversation_id = $1')) {
+      const [convId] = params;
+      return {
+        rows: state.messages.filter((m) => m.conversation_id === convId).sort((a, b) => a.id - b.id),
+      };
+    }
+
+    if (sql.includes('FROM tenants') && sql.includes('jsm_service_desk_id')) {
+      const [tenantId] = params;
+      const t = state.tenants.find((x) => x.id === tenantId);
+      return { rows: t ? [t] : [] };
+    }
+
+    if (sql.includes('FROM client_users') && sql.includes('jsm_account_id')) {
+      const [userId, tenantId] = params;
+      const u = state.users.find((x) => x.id === userId && x.tenant_id === tenantId);
+      return { rows: u ? [u] : [] };
+    }
+
+    if (sql.includes('INSERT INTO requests')) {
+      const [tenantId, clientUserId, conversationId, summary, details, jsmKey, status] = params;
+      const row = {
+        id: ++reqSeq,
+        tenant_id: tenantId,
+        client_user_id: clientUserId,
+        conversation_id: conversationId,
+        summary,
+        details,
+        jsm_request_key: jsmKey,
+        status,
+        created_at: new Date(Date.now() + reqSeq * 1000).toISOString(),
+      };
+      state.requests.push(row);
+      return { rows: [row] };
+    }
+
+    if (sql.includes('INSERT INTO access_log')) {
+      const [tenantId, clientUserId] = params;
+      state.accessLogs.push({ id: ++logSeq, tenant_id: tenantId, client_user_id: clientUserId, action: 'create_request' });
+      return { rows: [] };
+    }
+
+    if (sql.includes('FROM requests') && sql.includes('ORDER BY created_at DESC')) {
+      const [tenantId, clientUserId, limit] = params;
+      return {
+        rows: state.requests
+          .filter((r) => r.tenant_id === tenantId && r.client_user_id === clientUserId)
+          .sort((a, b) => b.id - a.id)
+          .slice(0, limit),
+      };
+    }
+
+    throw new Error(`Unexpected SQL in jsmRequest test DB: ${sql}`);
+  }
+
+  return { state, queryFn };
+}
+
+async function requestJson(baseUrl, path, { method = 'GET', body } = {}) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+test('A05: POST & GET /portal/:slug/requests validates inputs, escalates to JSM with fallback, isolates ownership, and logs access', async () => {
+  const db = createInMemoryRequestDb();
+  const capturedJsmCalls = [];
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith('https://api.atlassian.com/')) {
+      const payload = JSON.parse(init.body);
+      capturedJsmCalls.push(payload);
+      // Simulate portal-only rejection when raiseOnBehalfOf === 'acc-portal-only-102'
+      if (payload.raiseOnBehalfOf === 'acc-portal-only-102') {
+        return new Response(
+          JSON.stringify({ errorMessage: 'User does not have permission to act on behalf' }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          issueId: String(900 + capturedJsmCalls.length),
+          issueKey: `SUP-${10 + capturedJsmCalls.length}`,
+          serviceDeskId: payload.serviceDeskId,
+          requestTypeId: payload.requestTypeId,
+          currentStatus: { status: 'Waiting for support' },
+          reporter: { accountId: payload.raiseOnBehalfOf || 'app-account' },
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return originalFetch(url, init);
+  };
+
+  const activeUserRef = {
+    tenant: { id: 1, slug: 'nusa' },
+    clientUser: { id: 101, email: 'bima@alfa.example', name: 'Bima Pratama', orgIds: [10] },
+  };
+
+  const jsmRequestService = createJsmRequestService({
+    queryFn: db.queryFn,
+    getSystemTokenFn: async (tenantId) => {
+      if (tenantId === 999) {
+        throw new JsmRequestError('System token missing', 409, 'SYSTEM_TOKEN_MISSING');
+      }
+      return {
+        tenantId,
+        apiBaseUrl: `https://api.atlassian.com/ex/jira/cloud-nusa-${tenantId}`,
+        systemToken: 'mock-sys-token',
+      };
+    },
+    createJsmRequestFn: createJsmRequest,
+  });
+
+  const router = createPortalRouter({
+    requireSessionMiddleware: (req, _res, next) => {
+      req.tenant = activeUserRef.tenant;
+      req.clientUser = activeUserRef.clientUser;
+      next();
+    },
+    jsmRequestService,
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use('/portal/:slug', router);
+  app.use(errorHandler);
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Zod validation rejects short summary
+    const badRes = await requestJson(baseUrl, '/portal/nusa/requests', {
+      method: 'POST',
+      body: { summary: 'ab' },
+    });
+    assert.equal(badRes.status, 400);
+
+    // 2. Bima escalates conversation #11 with no manual details -> auto-populates transcript & uses raiseOnBehalfOf
+    const bimaEsc = await requestJson(baseUrl, '/portal/nusa/requests', {
+      method: 'POST',
+      body: {
+        summary: 'Cara setup SSO kantor Alfa?',
+        conversationId: 11,
+      },
+    });
+    assert.equal(bimaEsc.status, 201);
+    assert.equal(bimaEsc.body.jsmRequestKey, 'SUP-11');
+    assert.equal(bimaEsc.body.conversationId, 11);
+    assert.equal(bimaEsc.body.usedFallback, false);
+    assert.match(bimaEsc.body.description, /Cara setup SSO kantor Alfa\?/);
+    assert.equal(capturedJsmCalls[0].raiseOnBehalfOf, 'acc-bima-101');
+
+    // 3. Anti-IDOR: Cici cannot escalate Bima's conversation #11 -> 404
+    activeUserRef.clientUser = { id: 102, email: 'cici@beta.example', name: 'Cici Wulandari', orgIds: [20] };
+    const idorRes = await requestJson(baseUrl, '/portal/nusa/requests', {
+      method: 'POST',
+      body: { summary: 'Steal context', conversationId: 11 },
+    });
+    assert.equal(idorRes.status, 404);
+    assert.equal(idorRes.body.error, 'Conversation not found');
+
+    // 4. Cici submits frontend payload ({ summary, description, orgName, priority }) -> 403 triggers S5 fallback cleanly
+    const ciciReq = await requestJson(baseUrl, '/portal/nusa/requests', {
+      method: 'POST',
+      body: {
+        summary: 'Sync ERP Beta lambat',
+        description: 'Terjadi timeout setiap pagi pukul 08.00 WIB.',
+        orgName: 'PT Beta',
+        priority: 'High',
+      },
+    });
+    assert.equal(ciciReq.status, 201);
+    assert.equal(ciciReq.body.usedFallback, true);
+    assert.equal(ciciReq.body.orgName, 'PT Beta');
+    assert.equal(ciciReq.body.jsmRequestKey, 'SUP-13');
+    // Fallback call omitted raiseOnBehalfOf and prefixed reporter identity
+    const lastCall = capturedJsmCalls[capturedJsmCalls.length - 1];
+    assert.equal(lastCall.raiseOnBehalfOf, undefined);
+    assert.match(lastCall.requestFieldValues.description, /Reported on behalf of: Cici Wulandari \(cici@beta\.example\)/);
+    assert.match(lastCall.requestFieldValues.description, /Organization: PT Beta \| Priority: High/);
+
+    // 5. GET /requests is strictly scoped per client user
+    const ciciList = await requestJson(baseUrl, '/portal/nusa/requests');
+    assert.equal(ciciList.status, 200);
+    assert.equal(ciciList.body.requests.length, 1);
+    assert.equal(ciciList.body.requests[0].jsmRequestKey, 'SUP-13');
+
+    activeUserRef.clientUser = { id: 101, email: 'bima@alfa.example', name: 'Bima Pratama', orgIds: [10] };
+    const bimaList = await requestJson(baseUrl, '/portal/nusa/requests');
+    assert.equal(bimaList.status, 200);
+    assert.equal(bimaList.body.requests.length, 1);
+    assert.equal(bimaList.body.requests[0].jsmRequestKey, 'SUP-11');
+
+    // 6. Audit logs recorded for both created requests
+    assert.equal(db.state.accessLogs.length, 2);
+
+    // 7. Tenant without JSM config returns 409
+    activeUserRef.tenant = { id: 2, slug: 'unconfigured' };
+    const unconfiguredRes = await requestJson(baseUrl, '/portal/unconfigured/requests', {
+      method: 'POST',
+      body: { summary: 'Need support please' },
+    });
+    assert.equal(unconfiguredRes.status, 409);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('A05: propagates upstream JSM error when both primary and fallback fail', async () => {
+  const db = createInMemoryRequestDb();
+  const svc = createJsmRequestService({
+    queryFn: db.queryFn,
+    getSystemTokenFn: async () => ({ apiBaseUrl: 'https://api.atlassian.com/ex/jira/x', systemToken: 'tok' }),
+    createJsmRequestFn: async () => {
+      throw new AtlassianApiError('JSM downstream outage', { status: 502 });
+    },
+  });
+
+  await assert.rejects(
+    () =>
+      svc.createEscalationRequest({
+        tenantId: 1,
+        clientUserId: 101,
+        summary: 'Cannot login to VPN',
+      }),
+    (err) => err instanceof AtlassianApiError && err.status === 502
+  );
+  assert.equal(db.state.requests.length, 0);
+});

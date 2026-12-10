@@ -13,6 +13,7 @@ import {
 } from '../services/auth.service.js';
 import { createPortalService } from '../services/portal.service.js';
 import { createChatService } from '../services/chat.service.js';
+import { createJsmRequestService } from '../services/jsmRequest.service.js';
 
 const feedbackBodySchema = z.object({
   helpful: z.boolean(),
@@ -21,6 +22,15 @@ const feedbackBodySchema = z.object({
 const chatBodySchema = z.object({
   question: z.string().trim().min(2).max(1000),
   conversationId: z.coerce.number().int().positive().optional(),
+});
+
+const createRequestBodySchema = z.object({
+  summary: z.string().trim().min(3).max(200),
+  details: z.string().trim().max(4000).optional(),
+  description: z.string().trim().max(4000).optional(),
+  conversationId: z.coerce.number().int().positive().optional(),
+  orgName: z.string().trim().max(200).optional(),
+  priority: z.enum(['High', 'Normal', 'Low']).optional(),
 });
 
 function validateChatBody(req, res, next) {
@@ -60,6 +70,7 @@ export function createPortalRouter({
   aiQuotaMiddleware = createAiQuotaMiddleware(),
   portalService = createPortalService(),
   chatService = createChatService(),
+  jsmRequestService = createJsmRequestService(),
   nodeEnv = process.env.NODE_ENV || 'development',
   portalBaseUrl = process.env.PORTAL_BASE_URL || '',
 } = {}) {
@@ -236,8 +247,45 @@ export function createPortalRouter({
       return next(err);
     }
   });
-  router.post('/requests', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.get('/requests', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.post('/requests', async (req, res, next) => {
+    const parsed = createRequestBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'summary must be between 3 and 200 characters',
+      });
+    }
+
+    try {
+      const created = await jsmRequestService.createEscalationRequest({
+        tenantId: req.tenant.id,
+        clientUserId: req.clientUser.id,
+        summary: parsed.data.summary,
+        details: parsed.data.details ?? parsed.data.description ?? '',
+        conversationId: parsed.data.conversationId ?? null,
+        orgName: parsed.data.orgName ?? null,
+        priority: parsed.data.priority ?? null,
+      });
+      if (!created) {
+        return res.status(404).json({ error: 'Conversation not found' });
+      }
+      return res.status(201).json(created);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/requests', async (req, res, next) => {
+    try {
+      const payload = await jsmRequestService.listClientRequests({
+        tenantId: req.tenant.id,
+        clientUserId: req.clientUser.id,
+        limit: req.query?.limit,
+      });
+      return res.status(200).json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
 
   return router;
 }
