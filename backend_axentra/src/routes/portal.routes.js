@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { requireSession } from '../middleware/requireSession.js';
 import { createLoginRateLimiter } from '../middleware/rateLimit.js';
 import { createAiQuotaMiddleware } from '../middleware/aiQuota.js';
@@ -10,6 +11,11 @@ import {
   SESSION_TTL_MS,
   verifyMagicLink,
 } from '../services/auth.service.js';
+import { createPortalService } from '../services/portal.service.js';
+
+const feedbackBodySchema = z.object({
+  helpful: z.boolean(),
+});
 
 function getSessionCookieBaseOptions({ req, nodeEnv, portalBaseUrl }) {
   const isHttps =
@@ -35,6 +41,7 @@ export function createPortalRouter({
   requireSessionMiddleware = requireSession,
   loginRateLimitMiddleware = createLoginRateLimiter(),
   aiQuotaMiddleware = createAiQuotaMiddleware(),
+  portalService = createPortalService(),
   nodeEnv = process.env.NODE_ENV || 'development',
   portalBaseUrl = process.env.PORTAL_BASE_URL || '',
 } = {}) {
@@ -101,11 +108,85 @@ export function createPortalRouter({
   // Protected portal endpoints
   router.use(requireSessionMiddleware);
 
-  router.get('/me', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.get('/home', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.get('/search', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.get('/articles/:id', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.post('/articles/:id/feedback', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/me', async (req, res, next) => {
+    try {
+      const payload = await portalService.getPortalMe({
+        tenant: req.tenant,
+        clientUser: req.clientUser,
+      });
+      return res.status(200).json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/home', async (req, res, next) => {
+    try {
+      const payload = await portalService.getPortalHome({
+        tenantId: req.tenant.id,
+        clientUserId: req.clientUser.id,
+        orgIds: req.clientUser.orgIds,
+      });
+      return res.status(200).json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/search', async (req, res, next) => {
+    try {
+      const payload = await portalService.searchArticles({
+        tenantId: req.tenant.id,
+        orgIds: req.clientUser.orgIds,
+        q: typeof req.query?.q === 'string' ? req.query.q : '',
+        limit: req.query?.limit,
+      });
+      return res.status(200).json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/articles/:id', async (req, res, next) => {
+    try {
+      const detail = await portalService.getPortalArticleDetail({
+        tenantId: req.tenant.id,
+        clientUserId: req.clientUser.id,
+        orgIds: req.clientUser.orgIds,
+        articleId: req.params.id,
+      });
+      if (!detail) {
+        return res.status(404).json({ error: 'Article not found' });
+      }
+      return res.status(200).json(detail);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/articles/:id/feedback', async (req, res, next) => {
+    const parsed = feedbackBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'helpful must be a boolean' });
+    }
+
+    try {
+      const result = await portalService.submitArticleFeedback({
+        tenantId: req.tenant.id,
+        clientUserId: req.clientUser.id,
+        orgIds: req.clientUser.orgIds,
+        articleId: req.params.id,
+        helpful: parsed.data.helpful,
+      });
+      if (!result) {
+        return res.status(404).json({ error: 'Article not found' });
+      }
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.post('/chat', aiQuotaMiddleware, (_req, res) =>
     res.status(501).json({ error: 'Not implemented yet' })
   );
