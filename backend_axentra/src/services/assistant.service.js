@@ -1,3 +1,4 @@
+import { logger } from '../config/logger.js';
 import { generateCompletion } from '../clients/llm.client.js';
 import { createAudienceFilter } from './audienceFilter.service.js';
 import { formatPortalArticle } from './portal.service.js';
@@ -24,6 +25,13 @@ export function buildNotFoundAnswer(language = 'id') {
     return 'I could not find an answer to your question in the available articles. Please contact our support team by creating a support request.';
   }
   return 'Maaf, saya tidak menemukan jawaban atas pertanyaan Anda di dalam artikel yang tersedia. Anda dapat membuat permintaan bantuan agar tim support kami membantu lebih lanjut.';
+}
+
+export function buildFallbackSearchAnswer(language = 'id') {
+  if (language === 'en') {
+    return 'The AI assistant is temporarily unavailable. Below are related articles that may help, or you can create a support request for further assistance.';
+  }
+  return 'Asisten AI sedang mengalami gangguan sementara. Berikut artikel terkait yang mungkin membantu, atau Anda dapat membuat permintaan bantuan ke tim support kami.';
 }
 
 export function truncateArticleBody(bodyText, maxChars = MAX_ARTICLE_CHARS) {
@@ -134,23 +142,23 @@ export function parseAssistantResponse({
       }
     }
 
-    return {
-      answered: true,
-      answer: rawAnswer || buildNotFoundAnswer(language),
-      sourceIds: sanitizedIds,
-    };
-  } catch {
-    const fallbackText = String(rawContent || '').trim();
-    if (!fallbackText) {
+    if (!rawAnswer || sanitizedIds.length === 0) {
       return {
         answered: false,
         answer: buildNotFoundAnswer(language),
         sourceIds: [],
       };
     }
+
+    return {
+      answered: true,
+      answer: rawAnswer,
+      sourceIds: sanitizedIds,
+    };
+  } catch {
     return {
       answered: false,
-      answer: fallbackText,
+      answer: buildNotFoundAnswer(language),
       sourceIds: [],
     };
   }
@@ -178,6 +186,7 @@ export function createAssistantService({
         sources: [],
         language,
         usedLlm: false,
+        fallbackMode: null,
       };
     }
 
@@ -196,6 +205,7 @@ export function createAssistantService({
         sources: [],
         language,
         usedLlm: false,
+        fallbackMode: null,
       };
     }
 
@@ -206,10 +216,34 @@ export function createAssistantService({
       maxArticleChars,
     });
 
-    const completion = await generateCompletionFn({
-      systemPrompt,
-      userPrompt,
-    });
+    let completion;
+    try {
+      completion = await generateCompletionFn({
+        systemPrompt,
+        userPrompt,
+      });
+    } catch (err) {
+      logger.warn(
+        {
+          tenantId,
+          code: err?.code || 'LLM_UNAVAILABLE',
+          status: err?.status ?? null,
+          errMessage: err?.message,
+        },
+        'LLM unavailable; returning search_only fallback (A03)'
+      );
+      const fallbackSources = visibleArticles.map((row) => formatPortalArticle(row));
+      return {
+        answered: false,
+        answer: buildFallbackSearchAnswer(language),
+        sourceIds: visibleArticles.map((a) => Number(a.id)),
+        sources: fallbackSources,
+        language,
+        usedLlm: false,
+        fallbackMode: 'search_only',
+        fallbackReason: err?.code || 'LLM_UNAVAILABLE',
+      };
+    }
 
     const allowedIds = visibleArticles.map((a) => a.id);
     const parsed = parseAssistantResponse({
@@ -231,6 +265,7 @@ export function createAssistantService({
       sources,
       language,
       usedLlm: true,
+      fallbackMode: null,
       model: completion.model ?? null,
       usage: completion.usage ?? null,
     };

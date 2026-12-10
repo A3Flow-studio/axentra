@@ -4,6 +4,7 @@ import http from 'node:http';
 import express from 'express';
 import { createAudienceFilter } from '../src/services/audienceFilter.service.js';
 import { createAssistantService } from '../src/services/assistant.service.js';
+import { generateCompletion } from '../src/clients/llm.client.js';
 import { createChatService } from '../src/services/chat.service.js';
 import { createAiQuotaMiddleware } from '../src/middleware/aiQuota.js';
 import { createPortalRouter } from '../src/routes/portal.routes.js';
@@ -399,6 +400,72 @@ test('A02: POST /chat persists conversations/messages, increments ai_usage, enfo
     assert.equal(bimaHistory.body.conversations[0].messages.length, 4);
     assert.equal(bimaHistory.body.conversations[0].messages[1].citations[0].orgName, 'PT Alfa');
     assert.equal(bimaHistory.body.conversations[0].escalation.jsmRequestKey, 'SUP-77');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('A03: POST /chat returns 200 search_only fallback without crashing or billing ai_usage when LLM_API_KEY is missing', async () => {
+  const db = createInMemoryChatDb();
+  const userAlfa = { id: 101, email: 'bima@alfa.example', name: 'Bima', orgIds: [10] };
+  const audienceFilter = createAudienceFilter({ queryFn: db.queryFn });
+
+  const assistantService = createAssistantService({
+    audienceFilter,
+    generateCompletionFn: ({ systemPrompt, userPrompt }) =>
+      generateCompletion({
+        systemPrompt,
+        userPrompt,
+        apiKey: '', // simulates disabled/missing LLM_API_KEY
+      }),
+  });
+
+  const chatService = createChatService({
+    queryFn: db.queryFn,
+    audienceFilter,
+    assistantService,
+  });
+
+  const router = createPortalRouter({
+    requireSessionMiddleware: (req, _res, next) => {
+      req.tenant = { id: 1, slug: 'nusa', portalTitle: 'Nusa Support', defaultLanguage: 'id' };
+      req.clientUser = userAlfa;
+      next();
+    },
+    aiQuotaMiddleware: createAiQuotaMiddleware({ queryFn: db.queryFn }),
+    chatService,
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use('/portal/:slug', router);
+  app.use(errorHandler);
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const res = await requestJson(baseUrl, '/portal/nusa/chat', {
+      method: 'POST',
+      body: { question: 'Bagaimana cara setting VPN kantor Alfa?' },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.answered, false);
+    assert.equal(res.body.fallbackMode, 'search_only');
+    assert.equal(res.body.fallbackReason, 'LLM_API_KEY_MISSING');
+    assert.equal(res.body.canEscalate, true);
+    assert.equal(res.body.usedLlm, false);
+    assert.deepEqual(res.body.sourceIds, [2]);
+    assert.equal(res.body.citations.length, 1);
+    assert.equal(res.body.citations[0].orgName, 'PT Alfa');
+    assert.equal(db.state.aiUsage.size, 0); // LLM failed -> daily ai_usage not billed
+
+    const historyRes = await requestJson(baseUrl, '/portal/nusa/conversations');
+    assert.equal(historyRes.status, 200);
+    assert.equal(historyRes.body.conversations.length, 1);
+    assert.equal(historyRes.body.conversations[0].messages[1].citations[0].id, 2);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

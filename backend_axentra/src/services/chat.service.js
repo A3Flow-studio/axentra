@@ -166,7 +166,8 @@ export function createChatService({
       citations: formattedSources,
       sources: formattedSources,
       canEscalate: !aiResult.answered,
-      fallbackMode: null,
+      fallbackMode: aiResult.fallbackMode ?? null,
+      ...(aiResult.fallbackReason ? { fallbackReason: aiResult.fallbackReason } : {}),
       usedLlm: Boolean(aiResult.usedLlm),
     };
   }

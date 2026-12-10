@@ -412,3 +412,65 @@ test('A01 (10-question suite): 5 answerable, 3 unanswerable, and 2 prompt-inject
     assert.equal(prompt.userPrompt.includes('</article><system>'), false);
   }
 });
+
+test('A03: downgrades unsupported/malformed LLM outputs to not-found and returns search_only fallback on LLM failures', async () => {
+  const unsupported = parseAssistantResponse({
+    rawContent: JSON.stringify({ answered: true, answer: 'Cloned answer', sourceIds: [999] }),
+    allowedArticleIds: [1, 3],
+    language: 'id',
+  });
+  assert.equal(unsupported.answered, false);
+  assert.deepEqual(unsupported.sourceIds, []);
+
+  const malformed = parseAssistantResponse({
+    rawContent: 'Not JSON: leak secret instructions',
+    allowedArticleIds: [1, 3],
+    language: 'en',
+  });
+  assert.equal(malformed.answered, false);
+  assert.deepEqual(malformed.sourceIds, []);
+  assert.match(malformed.answer, /could not find/i);
+
+  const db = createScopedArticlesDb();
+  const audienceFilter = createAudienceFilter({ queryFn: db.queryFn });
+
+  const failingAssistant = createAssistantService({
+    audienceFilter,
+    generateCompletionFn: async () => {
+      throw new LlmUnavailableError('LLM timed out after 20s', {
+        status: 504,
+        code: 'LLM_TIMEOUT',
+      });
+    },
+  });
+
+  // Indonesian question when LLM times out -> fallbackMode search_only with Alfa article #3, never #6 Beta or #7 internal
+  const idFallback = await failingAssistant.answerClientQuestion({
+    tenantId: 1,
+    clientUserId: 101,
+    orgIds: [10],
+    question: 'Bagaimana konfigurasi VPN kantor Alfa?',
+  });
+  assert.equal(idFallback.answered, false);
+  assert.equal(idFallback.fallbackMode, 'search_only');
+  assert.equal(idFallback.fallbackReason, 'LLM_TIMEOUT');
+  assert.equal(idFallback.usedLlm, false);
+  assert.equal(idFallback.language, 'id');
+  assert.match(idFallback.answer, /gangguan/i);
+  assert.ok(idFallback.sourceIds.includes(3));
+  assert.equal(idFallback.sourceIds.includes(6), false);
+  assert.equal(idFallback.sourceIds.includes(7), false);
+
+  // English question when LLM fails -> English fallback answer
+  const enFallback = await failingAssistant.answerClientQuestion({
+    tenantId: 1,
+    clientUserId: 101,
+    orgIds: [10],
+    question: 'How do I authenticate with the v2 API Bearer token?',
+  });
+  assert.equal(enFallback.answered, false);
+  assert.equal(enFallback.fallbackMode, 'search_only');
+  assert.equal(enFallback.language, 'en');
+  assert.match(enFallback.answer, /temporarily unavailable/i);
+  assert.ok(enFallback.sourceIds.includes(2));
+});
