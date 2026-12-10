@@ -14,6 +14,9 @@ function shouldUseSsl(connectionString, nodeEnv) {
 
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
+  max: 15,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 5_000,
   ssl: shouldUseSsl(env.DATABASE_URL, env.NODE_ENV)
     ? { rejectUnauthorized: false }
     : false,

@@ -1,3 +1,5 @@
+import { pruneExpiredMap, startMapPruner } from '../utils/expiringMap.js';
+
 /**
  * Task A04: AI usage quota enforcement.
  * Enforces:
@@ -147,24 +149,14 @@ export async function recordTenantAiUsage({
   };
 }
 
-function pruneExpired(store, currentTime) {
-  if (store.size < 1000) return;
-  for (const [key, entry] of store.entries()) {
-    if (currentTime >= entry.resetAt) {
-      store.delete(key);
-    }
-  }
-}
-
-/**
- * In-memory per-user hourly AI question limiter scoped by (tenantId, clientUserId).
- */
 export function createUserHourlyAiLimiter({
   maxPerHour = DEFAULT_USER_HOURLY_AI_LIMIT,
   windowMs = USER_HOURLY_WINDOW_MS,
   now = () => Date.now(),
+  pruneIntervalMs = windowMs,
 } = {}) {
   const buckets = new Map();
+  startMapPruner([buckets], { intervalMs: pruneIntervalMs, now });
 
   function getKey(tenantId, clientUserId) {
     return `${tenantId}:${clientUserId}`;
@@ -196,7 +188,9 @@ export function createUserHourlyAiLimiter({
 
   function checkAndConsume({ tenantId, clientUserId }) {
     const currentTime = now();
-    pruneExpired(buckets, currentTime);
+    if (buckets.size >= 1000) {
+      pruneExpiredMap(buckets, currentTime);
+    }
     const key = getKey(tenantId, clientUserId);
     let entry = buckets.get(key);
 
