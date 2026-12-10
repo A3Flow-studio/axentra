@@ -82,6 +82,20 @@ export function formatPortalArticle(row, orgNameByCode = new Map(), scopeHint = 
   };
 }
 
+export async function fetchOrgNameMap(queryFn, tenantId) {
+  const res = await queryFn(
+    'SELECT code, name FROM client_orgs WHERE tenant_id = $1',
+    [tenantId]
+  );
+  const map = new Map();
+  for (const row of res?.rows ?? []) {
+    if (row?.code) {
+      map.set(String(row.code).trim().toLowerCase(), row.name || row.code);
+    }
+  }
+  return map;
+}
+
 /**
  * Portal read & feedback service (Task I04).
  * Every article lookup is delegated strictly to audienceFilter.service.js.
@@ -90,19 +104,7 @@ export function createPortalService({
   queryFn = query,
   audienceFilter = createAudienceFilter({ queryFn }),
 } = {}) {
-  async function loadOrgNameMap(tenantId) {
-    const res = await queryFn(
-      'SELECT code, name FROM client_orgs WHERE tenant_id = $1',
-      [tenantId]
-    );
-    const map = new Map();
-    for (const row of res?.rows ?? []) {
-      if (row?.code) {
-        map.set(String(row.code).trim().toLowerCase(), row.name || row.code);
-      }
-    }
-    return map;
-  }
+  const loadOrgNameMap = (tenantId) => fetchOrgNameMap(queryFn, tenantId);
 
   async function getUserOrganizations({ tenantId, clientUserId }) {
     if (!tenantId || !clientUserId) return [];

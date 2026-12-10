@@ -30,8 +30,9 @@ export function createAiQuotaMiddleware({
 
   return async (req, res, next) => {
     try {
-      const tenantId = req.session?.tenantId ?? req.tenant?.id;
-      const clientUserId = req.session?.clientUserId ?? req.session?.userId ?? 'anonymous';
+      const tenantId = req.tenant?.id ?? req.session?.tenantId;
+      const clientUserId =
+        req.clientUser?.id ?? req.session?.clientUserId ?? req.session?.userId ?? 'anonymous';
 
       const result = await enforceAiQuota({
         tenantId,

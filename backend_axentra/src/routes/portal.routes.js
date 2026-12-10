@@ -12,10 +12,27 @@ import {
   verifyMagicLink,
 } from '../services/auth.service.js';
 import { createPortalService } from '../services/portal.service.js';
+import { createChatService } from '../services/chat.service.js';
 
 const feedbackBodySchema = z.object({
   helpful: z.boolean(),
 });
+
+const chatBodySchema = z.object({
+  question: z.string().trim().min(2).max(1000),
+  conversationId: z.coerce.number().int().positive().optional(),
+});
+
+function validateChatBody(req, res, next) {
+  const parsed = chatBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: 'question must be between 2 and 1000 characters',
+    });
+  }
+  req.validatedChatBody = parsed.data;
+  return next();
+}
 
 function getSessionCookieBaseOptions({ req, nodeEnv, portalBaseUrl }) {
   const isHttps =
@@ -42,6 +59,7 @@ export function createPortalRouter({
   loginRateLimitMiddleware = createLoginRateLimiter(),
   aiQuotaMiddleware = createAiQuotaMiddleware(),
   portalService = createPortalService(),
+  chatService = createChatService(),
   nodeEnv = process.env.NODE_ENV || 'development',
   portalBaseUrl = process.env.PORTAL_BASE_URL || '',
 } = {}) {
@@ -187,10 +205,37 @@ export function createPortalRouter({
     }
   });
 
-  router.post('/chat', aiQuotaMiddleware, (_req, res) =>
-    res.status(501).json({ error: 'Not implemented yet' })
-  );
-  router.get('/conversations', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.post('/chat', validateChatBody, aiQuotaMiddleware, async (req, res, next) => {
+    try {
+      const result = await chatService.handleChatTurn({
+        tenantId: req.tenant.id,
+        clientUserId: req.clientUser.id,
+        orgIds: req.clientUser.orgIds,
+        question: req.validatedChatBody.question,
+        conversationId: req.validatedChatBody.conversationId ?? null,
+      });
+      if (!result) {
+        return res.status(404).json({ error: 'Conversation not found' });
+      }
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/conversations', async (req, res, next) => {
+    try {
+      const payload = await chatService.listConversations({
+        tenantId: req.tenant.id,
+        clientUserId: req.clientUser.id,
+        orgIds: req.clientUser.orgIds,
+        limit: req.query?.limit,
+      });
+      return res.status(200).json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
   router.post('/requests', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
   router.get('/requests', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
 
