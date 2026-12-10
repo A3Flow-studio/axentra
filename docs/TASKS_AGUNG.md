@@ -1,14 +1,14 @@
 # Daftar Task Axentra — Agung Nugroho
 
-> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) pada **9 Desember 2026**.
+> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) pada **10 Desember 2026**.
 > Mencakup seluruh task milik **Agung Nugroho** yang berstatus **Dalam Proses** dan **Belum mulai**.
 
 ## Ringkasan
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 1 | 3 jam |
-| **Belum mulai** | 7 | 23 jam |
+| **Dalam Proses** | 4 | 13 jam |
+| **Belum mulai** | 4 | 13 jam |
 | **Total Aktif** | **8** | **26 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
@@ -16,9 +16,9 @@
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
 | [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Dalam Proses | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
-| [ ] | [J06 Buat link instalasi production](https://app.notion.com/p/42b9281641a98075a669ee868ef9f4ec) | Belum mulai | Tinggi | Forge | 2026-12-17 -> 2026-12-18 | 2 j |
-| [ ] | [Q05 Pasang pemantauan server](https://app.notion.com/p/42b9281641a980ba91bdd6dada4d9c2a) | Belum mulai | Tinggi | Backend | 2026-12-18 -> 2026-12-19 | 2 j |
-| [ ] | [J08 Opsional - Rovo agent Audience Auditor dan modul MCP](https://app.notion.com/p/42b9281641a980f1a289c775f29d24dd) | Belum mulai | Rendah | Forge | 2026-12-19 -> 2026-12-20 | 6 j |
+| [ ] | [J06 Buat link instalasi production](https://app.notion.com/p/42b9281641a98075a669ee868ef9f4ec) | Dalam Proses | Tinggi | Forge | 2026-12-17 -> 2026-12-18 | 2 j |
+| [ ] | [Q05 Pasang pemantauan server](https://app.notion.com/p/42b9281641a980ba91bdd6dada4d9c2a) | Dalam Proses | Tinggi | Backend | 2026-12-18 -> 2026-12-19 | 2 j |
+| [ ] | [J08 Opsional - Rovo agent Audience Auditor dan modul MCP](https://app.notion.com/p/42b9281641a980f1a289c775f29d24dd) | Dalam Proses | Rendah | Forge | 2026-12-19 -> 2026-12-20 | 6 j |
 | [ ] | [Q03 Perbaiki bug dari semua uji](https://app.notion.com/p/42b9281641a980a8a9d7dd11e036095a) | Belum mulai | Tinggi | Manajemen | 2026-12-19 -> 2026-12-20 | 6 j |
 | [ ] | [Q06 Bekukan kode dan deploy production terakhir](https://app.notion.com/p/42b9281641a98043bd24c2f6c26d88c2) | Belum mulai | Tinggi | Manajemen | 2026-12-20 -> 2026-12-20 | 1 j |
 | [ ] | [V02 Rekam dan edit video tanpa musik berhak cipta](https://app.notion.com/p/42b9281641a980afa570d80a85e69a0b) | Belum mulai | Tinggi | Video | 2026-12-20 -> 2026-12-21 | 5 j |
@@ -26,7 +26,7 @@
 
 ---
 
-## 1. Dalam Proses (1 Task)
+## 1. Dalam Proses (4 Task)
 
 ### J05 Pasang perlindungan biaya dan penyalahgunaan
 
@@ -47,11 +47,9 @@ Juri dan pihak lain bisa mencoba banyak kali sampai Februari. Biaya harus aman.
 
 ---
 
-## 2. Belum Mulai (7 Task)
-
 ### J06 Buat link instalasi production
 
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 2 jam
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 2 jam
 - **Fase:** 09 Demo dan juri | **Bagian:** Forge
 - **Jadwal:** 2026-12-17 s/d 2026-12-18 | **Kerjakan Setelah:** S6, K08
 - **Selesai Bila:** Link instalasi production terbukti bisa dipakai dari akun lain
@@ -72,7 +70,7 @@ Referensi: https://developer.atlassian.com/platform/forge/distribute-your-apps
 
 ### Q05 Pasang pemantauan server
 
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 2 jam
+- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 2 jam
 - **Fase:** 10 Poles dan uji | **Bagian:** Backend
 - **Jadwal:** 2026-12-18 s/d 2026-12-19 | **Kerjakan Setelah:** H08
 - **Selesai Bila:** Tim mendapat notifikasi saat server mati dan ada cara cepat mengecek biaya LLM
@@ -91,7 +89,7 @@ Server harus hidup sampai pertengahan Februari.
 
 ### J08 Opsional - Rovo agent Audience Auditor dan modul MCP
 
-- **Status:** Belum mulai | **Prioritas:** Rendah | **Estimasi:** 6 jam
+- **Status:** Dalam Proses | **Prioritas:** Rendah | **Estimasi:** 6 jam
 - **Fase:** 09 Demo dan juri | **Bagian:** Forge
 - **Jadwal:** 2026-12-19 s/d 2026-12-20 | **Kerjakan Setelah:** -
 - **Selesai Bila:** Agent menandai artikel tanpa label atau berlabel janggal, atau modul rovo:mcp tampil di server MCP Atlassian
@@ -109,6 +107,8 @@ Hanya dikerjakan bila M3 selesai sebelum 19 Desember. Untuk mengejar bonus Best 
 Kalau macet: Waktu mepet: lewati tugas ini. Hasil tidak boleh mengganggu alur utama.
 
 ---
+
+## 2. Belum Mulai (4 Task)
 
 ### Q03 Perbaiki bug dari semua uji
 

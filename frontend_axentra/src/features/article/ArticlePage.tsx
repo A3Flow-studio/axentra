@@ -15,6 +15,7 @@ import {
 } from '../../components/ui/Icons';
 import { SkeletonCard } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
+import { usePortalUi } from '../../context/PortalUiContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { mockGetArticleById } from '../../mocks/handlers';
 import { apiFetch, USE_MOCK } from '../../services/apiClient';
@@ -26,6 +27,7 @@ export function ArticlePage() {
   const { id } = useParams<{ id: string }>();
   const slug = usePortalSlug();
   const { user, getPortalTitle } = usePortalSession();
+  const { openAssistant } = usePortalUi();
   const [article, setArticle] = useState<PortalArticle | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
@@ -195,13 +197,14 @@ export function ArticlePage() {
               <p className="text-xs text-[#5B6784]">{t('portal.article.stillNeedHelpBody')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Link
-                to={`/portal/${slug}/assistant?q=${encodeURIComponent(article.title)}`}
+              <button
+                type="button"
+                onClick={() => openAssistant(article.title)}
                 className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
               >
                 <IconSparkles size={14} className="text-[#315CEB]" />
                 <span>{t('portal.askAssistant')}</span>
-              </Link>
+              </button>
               <Link
                 to={`/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
                   `Question about: ${article.title}`

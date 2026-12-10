@@ -29,11 +29,21 @@
     "verifyingDone": "Berhasil diverifikasi. Membuka portal…",
     "nav": {
       "home": "Beranda",
+      "guides": "Panduan",
       "search": "Cari",
       "assistant": "Asisten",
       "requests": "Permintaan",
       "profile": "Profil",
       "signOut": "Keluar"
+    },
+    "inlineSearch": {
+      "openLabel": "Pencarian cepat",
+      "placeholder": "Cari panduan atau tiket…",
+      "matchingGuides": "Panduan cocok",
+      "matchingRequests": "Permintaan bantuan",
+      "noMatches": "Tidak ada panduan atau tiket yang cocok.",
+      "askAiAbout": "Tanya AI soal \"{{query}}\"",
+      "seeAllGuides": "Lihat semua panduan"
     },
     "homeTitle": "Pusat Pengetahuan",
     "homeSubtitle": "Kelola panduan, bantuan AI privat, dan tiket dukungan untuk {{orgs}}.",
@@ -156,6 +166,9 @@
       "sourcesHeading": "Sumber panduan",
       "escalate": "Butuh bantuan tim? Buat permintaan bantuan",
       "errorMessage": "Asisten tidak dapat dijangkau saat ini. Silakan coba lagi.",
+      "closePanel": "Tutup asisten",
+      "clearChat": "Bersihkan",
+      "openLabel": "Buka Asisten AI",
       "prompts": {
         "vpn": "Bagaimana cara mengaktifkan MFA untuk VPN organisasi?",
         "api": "Berapa batas laju API v2 per menit?",

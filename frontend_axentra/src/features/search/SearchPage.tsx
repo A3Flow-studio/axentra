@@ -14,6 +14,7 @@ import {
 } from '../../components/ui/Icons';
 import { SkeletonCard } from '../../components/ui/Spinner';
 import { usePortalSession, type ScopeFilter } from '../../context/PortalSessionContext';
+import { usePortalUi } from '../../context/PortalUiContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { mockSearchArticles } from '../../mocks/handlers';
 import { apiFetch, USE_MOCK } from '../../services/apiClient';
@@ -24,6 +25,7 @@ export function SearchPage() {
   const { t, i18n } = useTranslation();
   const slug = usePortalSlug();
   const { user } = usePortalSession();
+  const { openAssistant } = usePortalUi();
   const [params, setParams] = useSearchParams();
   const initialQ = params.get('q') || '';
   const [input, setInput] = useState(initialQ);
@@ -194,17 +196,14 @@ export function SearchPage() {
           description={t('portal.search.emptyDescription')}
           action={
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <Link
-                to={
-                  activeQuery
-                    ? `/portal/${slug}/assistant?q=${encodeURIComponent(activeQuery)}`
-                    : `/portal/${slug}/assistant`
-                }
+              <button
+                type="button"
+                onClick={() => openAssistant(activeQuery || undefined)}
                 className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
               >
                 <IconSparkles size={14} />
                 <span>{t('portal.askAssistant')}</span>
-              </Link>
+              </button>
               <Link
                 to={
                   activeQuery

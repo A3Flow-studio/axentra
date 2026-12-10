@@ -29,11 +29,21 @@
     "verifyingDone": "Sign-in verified. Opening your portal…",
     "nav": {
       "home": "Home",
+      "guides": "Guides",
       "search": "Search",
       "assistant": "Assistant",
       "requests": "Requests",
       "profile": "Profile",
       "signOut": "Sign out"
+    },
+    "inlineSearch": {
+      "openLabel": "Quick search",
+      "placeholder": "Search guides or tickets…",
+      "matchingGuides": "Matching guides",
+      "matchingRequests": "Support requests",
+      "noMatches": "No guides or tickets matched your search.",
+      "askAiAbout": "Ask AI about \"{{query}}\"",
+      "seeAllGuides": "See all in Guides"
     },
     "homeTitle": "Knowledge Hub",
     "homeSubtitle": "Manage guides, scoped AI help, and support requests for {{orgs}}.",
@@ -156,6 +166,9 @@
       "sourcesHeading": "Sources used",
       "escalate": "Need human support? Open a request",
       "errorMessage": "Unable to reach the assistant right now. Please try again.",
+      "closePanel": "Close assistant",
+      "clearChat": "Clear",
+      "openLabel": "Open AI Assistant",
       "prompts": {
         "vpn": "How do I enable MFA for organization VPN?",
         "api": "What is the API v2 rate limit per minute?",
