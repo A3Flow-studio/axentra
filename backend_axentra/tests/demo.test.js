@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import express from 'express';
 import {
   clearDemoData,
   DEMO_SEED_ARTICLES,
@@ -7,6 +9,8 @@ import {
   DEMO_SEED_USERS,
   loadDemoData,
 } from '../src/services/demo.service.js';
+import { createAdminRouter } from '../src/routes/admin.routes.js';
+import { errorHandler } from '../src/middleware/errorHandler.js';
 
 function createInMemoryDemoDb() {
   let seq = 100;
@@ -17,6 +21,7 @@ function createInMemoryDemoDb() {
     client_user_orgs: [],
     articles: [],
     article_audiences: [],
+    requests: [],
   };
 
   async function queryFn(sql, params = []) {
@@ -117,6 +122,16 @@ function createInMemoryDemoDb() {
       return { rows: [] };
     }
 
+    if (sql.startsWith("DELETE FROM requests WHERE tenant_id = $1 AND jsm_request_key LIKE 'DEMO-%'")) {
+      const [tenantId] = params;
+      const toDelete = state.requests.filter(
+        (r) => r.tenant_id === tenantId && String(r.jsm_request_key || '').startsWith('DEMO-')
+      );
+      const deletedIds = new Set(toDelete.map((r) => r.id));
+      state.requests = state.requests.filter((r) => !deletedIds.has(r.id));
+      return { rows: toDelete.map((r) => ({ id: r.id })) };
+    }
+
     if (sql.startsWith('DELETE FROM articles WHERE tenant_id = $1 AND is_demo = true')) {
       const [tenantId] = params;
       const toDelete = state.articles.filter((a) => a.tenant_id === tenantId && a.is_demo === true);
@@ -201,6 +216,10 @@ test('J03: clearDemoData removes only is_demo = true rows and leaves real custom
   const db = createInMemoryDemoDb();
 
   // Seed real customer data (is_demo = false) alongside demo data
+  db.state.requests.push(
+    { id: 1, tenant_id: 1, jsm_request_key: 'SUP-55' },
+    { id: 2, tenant_id: 1, jsm_request_key: 'DEMO-101' }
+  );
   db.state.client_orgs.push({
     id: 1,
     tenant_id: 1,
@@ -237,13 +256,62 @@ test('J03: clearDemoData removes only is_demo = true rows and leaves real custom
   assert.equal(cleared.orgsAffected, 3);
   assert.equal(cleared.usersAffected, 4);
   assert.equal(cleared.articlesAffected, 8);
+  assert.equal(cleared.requestsAffected, 1);
   assert.equal(db.state.tenants[0].demo_mode, false);
 
   // Real data must remain 100% intact
+  assert.equal(db.state.requests.length, 1);
+  assert.equal(db.state.requests[0].jsm_request_key, 'SUP-55');
   assert.equal(db.state.client_orgs.length, 1);
   assert.equal(db.state.client_orgs[0].code, 'nyata');
   assert.equal(db.state.client_users.length, 1);
   assert.equal(db.state.client_users[0].email, 'admin@nyata.co.id');
   assert.equal(db.state.articles.length, 1);
   assert.equal(db.state.articles[0].confluence_page_id, 'real-page-9001');
+});
+
+test('J02: /forge/admin/demo/load and /demo/clear toggle tenant demo mode cleanly over HTTP', async () => {
+  const db = createInMemoryDemoDb();
+  const router = createAdminRouter({
+    verifyFitMiddleware: (req, _res, next) => {
+      req.forgeContext = { cloudId: 'demo-cloud-1' };
+      next();
+    },
+    ensureTenantMiddleware: (req, _res, next) => {
+      req.tenant = db.state.tenants[0];
+      req.tenantId = 1;
+      next();
+    },
+    loadDemoDataFn: ({ tenantId }) => loadDemoData({ tenantId, queryFn: db.queryFn }),
+    clearDemoDataFn: ({ tenantId }) => clearDemoData({ tenantId, queryFn: db.queryFn }),
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use('/forge/admin', router);
+  app.use(errorHandler);
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const loadRes = await fetch(`${baseUrl}/forge/admin/demo/load`, { method: 'POST' });
+    const loadJson = await loadRes.json();
+    assert.equal(loadRes.status, 200);
+    assert.equal(loadJson.action, 'loaded');
+    assert.equal(db.state.tenants[0].demo_mode, true);
+
+    const overviewAfterLoad = await fetch(`${baseUrl}/forge/admin/overview`).then((r) => r.json());
+    assert.equal(overviewAfterLoad.demoMode, true);
+
+    const clearRes = await fetch(`${baseUrl}/forge/admin/demo/clear`, { method: 'POST' });
+    const clearJson = await clearRes.json();
+    assert.equal(clearRes.status, 200);
+    assert.equal(clearJson.action, 'cleared');
+    assert.equal(db.state.tenants[0].demo_mode, false);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

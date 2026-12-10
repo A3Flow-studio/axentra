@@ -11,6 +11,8 @@ const envSchema = z.object({
   SESSION_SECRET: z.string().default('dev-session-secret'),
   LLM_PROVIDER: z.string().default('openai'),
   LLM_API_KEY: z.string().default(''),
+  LLM_BASE_URL: z.string().default(''),
+  LLM_MODEL: z.string().default(''),
   EMAIL_PROVIDER: z.string().default('resend'),
   EMAIL_API_KEY: z.string().default(''),
   EMAIL_FROM: z.string().default('no-reply@example.com'),

@@ -212,6 +212,10 @@ export async function clearDemoData({ tenantId, queryFn }) {
 
   const runQuery = await resolveQueryFn(queryFn);
 
+  const deletedRequests = await runQuery(
+    "DELETE FROM requests WHERE tenant_id = $1 AND jsm_request_key LIKE 'DEMO-%' RETURNING id",
+    [tenantId]
+  );
   const deletedArticles = await runQuery(
     'DELETE FROM articles WHERE tenant_id = $1 AND is_demo = true RETURNING id',
     [tenantId]
@@ -227,6 +231,7 @@ export async function clearDemoData({ tenantId, queryFn }) {
 
   await runQuery('UPDATE tenants SET demo_mode = false WHERE id = $1', [tenantId]);
 
+  const requestsAffected = deletedRequests?.rows?.length ?? 0;
   const articlesAffected = deletedArticles?.rows?.length ?? 0;
   const usersAffected = deletedUsers?.rows?.length ?? 0;
   const orgsAffected = deletedOrgs?.rows?.length ?? 0;
@@ -236,6 +241,7 @@ export async function clearDemoData({ tenantId, queryFn }) {
     orgsAffected,
     usersAffected,
     articlesAffected,
+    requestsAffected,
     message: 'Cleared all demo rows (is_demo = true). Real customer data was not touched.',
   };
 }

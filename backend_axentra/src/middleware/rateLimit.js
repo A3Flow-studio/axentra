@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { pruneExpiredMap, startMapPruner } from '../utils/expiringMap.js';
 
 export const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 export const LOGIN_RATE_LIMIT_MAX = 5;
@@ -29,17 +30,10 @@ function extractClientIp(req) {
   return req.socket?.remoteAddress || 'unknown';
 }
 
-function pruneExpired(store, currentTime) {
-  if (store.size < 1000) return;
-  for (const [key, entry] of store.entries()) {
-    if (currentTime >= entry.resetAt) {
-      store.delete(key);
-    }
-  }
-}
-
 function recordHit(store, key, windowMs, currentTime) {
-  pruneExpired(store, currentTime);
+  if (store.size >= 1000) {
+    pruneExpiredMap(store, currentTime);
+  }
   let entry = store.get(key);
   if (!entry || currentTime >= entry.resetAt) {
     entry = { count: 0, resetAt: currentTime + windowMs };
@@ -59,8 +53,10 @@ export function rateLimit({
   message = 'Too many requests, please try again later.',
   now = () => Date.now(),
   log = defaultLogger,
+  pruneIntervalMs = windowMs,
 } = {}) {
   const hits = new Map();
+  startMapPruner([hits], { intervalMs: pruneIntervalMs, now });
 
   return (req, res, next) => {
     const currentTime = now();
@@ -93,9 +89,11 @@ export function createLoginRateLimiter({
   max = LOGIN_RATE_LIMIT_MAX,
   now = () => Date.now(),
   log = defaultLogger,
+  pruneIntervalMs = windowMs,
 } = {}) {
   const ipHits = new Map();
   const emailHits = new Map();
+  startMapPruner([ipHits, emailHits], { intervalMs: pruneIntervalMs, now });
 
   return (req, res, next) => {
     const currentTime = now();
