@@ -1,16 +1,20 @@
 import crypto from 'node:crypto';
 import { EmailDeliveryError, sendMagicLinkEmail } from '../clients/email.client.js';
 
-const MAGIC_LINK_TTL_MINUTES = 15;
+export const SESSION_COOKIE_NAME = 'axentra_session';
+export const MAGIC_LINK_TTL_MINUTES = 15;
 const MAGIC_LINK_TTL_MS = MAGIC_LINK_TTL_MINUTES * 60 * 1000;
+export const SESSION_TTL_DAYS = 7;
+export const SESSION_TTL_MS = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
 const RESEND_COOLDOWN_SECONDS = 60;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const NEUTRAL_RESPONSE_MESSAGE =
+export const NEUTRAL_RESPONSE_MESSAGE =
   'If your email is registered for this portal, a sign-in link has been sent.';
 
-// Dev-only in-memory store used only when NODE_ENV !== 'production' and Postgres is unavailable/unseeded.
+// Dev-only in-memory stores used only when NODE_ENV !== 'production' and Postgres is unavailable/unseeded.
 const devMagicLinks = new Map();
+const devSessions = new Map();
 
 export function hashToken(rawToken) {
   return crypto.createHash('sha256').update(String(rawToken)).digest('hex');
@@ -18,6 +22,32 @@ export function hashToken(rawToken) {
 
 export function clearDevMagicLinks() {
   devMagicLinks.clear();
+  devSessions.clear();
+}
+
+/**
+ * Parses a Cookie HTTP header into a plain key-value map.
+ */
+export function parseCookies(cookieHeader) {
+  const result = {};
+  if (typeof cookieHeader !== 'string' || !cookieHeader.trim()) {
+    return result;
+  }
+
+  for (const part of cookieHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const rawVal = part.slice(eqIdx + 1).trim();
+    if (!key) continue;
+    try {
+      result[key] = decodeURIComponent(rawVal);
+    } catch {
+      result[key] = rawVal;
+    }
+  }
+
+  return result;
 }
 
 async function defaultQuery(sql, params) {
@@ -31,7 +61,7 @@ function buildMagicLinkUrl({ portalBaseUrl, tenantSlug, rawToken }) {
 }
 
 /**
- * Generate a single-use 15-minute magic link (hash-only persistence) and send it via email.client.js (I02).
+ * Generate a single-use 15-minute magic link (hash-only persistence) and send it via email.client.js (Tasks I01, I02).
  */
 export async function requestMagicLink(
   { tenantSlug, email, locale = 'id' } = {},
@@ -81,7 +111,7 @@ export async function requestMagicLink(
 
     if (tenant) {
       const userRes = await queryFn(
-        `SELECT id, email, display_name FROM client_users WHERE tenant_id = $1 AND LOWER(email) = $2 LIMIT 1`,
+        `SELECT id, email, name FROM client_users WHERE tenant_id = $1 AND LOWER(email) = $2 LIMIT 1`,
         [tenant.id, normalizedEmail],
       );
       clientUser = userRes.rows?.[0] ?? null;
@@ -116,8 +146,7 @@ export async function requestMagicLink(
     };
   }
 
-  // Dev-only fallback: allows testing real Resend email delivery from the frontend
-  // before local Postgres is started or seeded. Disabled in production.
+  // Dev-only fallback: allows testing real Resend email delivery before Postgres is started or seeded.
   const allowDevFallback = !isProd && (!dbReachable || !tenant);
   if (allowDevFallback) {
     devMagicLinks.set(tokenHash, {
@@ -146,7 +175,7 @@ export async function requestMagicLink(
 }
 
 /**
- * Verify a single-use magic link token, mark it used, and create a session token.
+ * Verify a single-use magic link token, mark it used, and create a hashed session token (Task I01).
  */
 export async function verifyMagicLink({ tenantSlug, token } = {}, deps = {}) {
   const normalizedSlug = String(tenantSlug ?? '').trim().toLowerCase();
@@ -157,6 +186,7 @@ export async function verifyMagicLink({ tenantSlug, token } = {}, deps = {}) {
 
   const queryFn = deps.queryFn ?? defaultQuery;
   const nowMs = deps.nowMs ?? Date.now();
+  const nowIso = new Date(nowMs).toISOString();
   const nodeEnv = deps.nodeEnv ?? process.env.NODE_ENV ?? 'development';
   const isProd = nodeEnv === 'production';
   const tokenHash = hashToken(rawToken);
@@ -172,6 +202,11 @@ export async function verifyMagicLink({ tenantSlug, token } = {}, deps = {}) {
     }
     entry.usedAtMs = nowMs;
     const sessionToken = crypto.randomBytes(32).toString('hex');
+    devSessions.set(hashToken(sessionToken), {
+      email: entry.email,
+      tenantSlug: normalizedSlug,
+      expiresAtMs: nowMs + SESSION_TTL_MS,
+    });
     return {
       ok: true,
       email: entry.email,
@@ -183,16 +218,16 @@ export async function verifyMagicLink({ tenantSlug, token } = {}, deps = {}) {
 
   const result = await queryFn(
     `UPDATE magic_links ml
-     SET used_at = NOW()
+     SET used_at = $3::timestamptz
      FROM client_users cu
      JOIN tenants t ON t.id = cu.tenant_id
      WHERE ml.client_user_id = cu.id
        AND t.slug = $1
        AND ml.token_hash = $2
        AND ml.used_at IS NULL
-       AND ml.expires_at > NOW()
+       AND ml.expires_at > $3::timestamptz
      RETURNING cu.id AS client_user_id, cu.email, t.slug`,
-    [normalizedSlug, tokenHash],
+    [normalizedSlug, tokenHash, nowIso],
   );
 
   const row = result.rows?.[0];
@@ -202,7 +237,7 @@ export async function verifyMagicLink({ tenantSlug, token } = {}, deps = {}) {
 
   const sessionToken = crypto.randomBytes(32).toString('hex');
   const sessionHash = hashToken(sessionToken);
-  const sessionExpiresAt = new Date(nowMs + 7 * 24 * 60 * 60 * 1000);
+  const sessionExpiresAt = new Date(nowMs + SESSION_TTL_MS);
 
   await queryFn(
     `INSERT INTO sessions (client_user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
@@ -216,4 +251,130 @@ export async function verifyMagicLink({ tenantSlug, token } = {}, deps = {}) {
     sessionToken,
     mode: 'database',
   };
+}
+
+/**
+ * Resolves an active portal session by hashed cookie token, scoped strictly to `tenantSlug` (Task I01).
+ */
+export async function getSessionContext({ tenantSlug, sessionToken } = {}, deps = {}) {
+  const normalizedSlug = String(tenantSlug ?? '').trim().toLowerCase();
+  const rawToken = String(sessionToken ?? '').trim();
+  if (!normalizedSlug || !rawToken) {
+    return null;
+  }
+
+  const queryFn = deps.queryFn ?? defaultQuery;
+  const nowMs = deps.nowMs ?? Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const nodeEnv = deps.nodeEnv ?? process.env.NODE_ENV ?? 'development';
+  const isProd = nodeEnv === 'production';
+  const sessionHash = hashToken(rawToken);
+
+  if (!isProd && devSessions.has(sessionHash)) {
+    const devEntry = devSessions.get(sessionHash);
+    if (devEntry.tenantSlug === normalizedSlug && devEntry.expiresAtMs > nowMs) {
+      return {
+        sessionId: null,
+        clientUser: {
+          id: null,
+          email: devEntry.email,
+          name: null,
+          preferredLanguage: null,
+          orgIds: [],
+        },
+        tenant: {
+          id: null,
+          slug: devEntry.tenantSlug,
+          portalTitle: `Axentra Portal (${devEntry.tenantSlug})`,
+          defaultLanguage: 'en',
+          assistantEnabled: true,
+          dailyAiLimit: 200,
+          demoMode: false,
+        },
+      };
+    }
+    return null;
+  }
+
+  const sessionRes = await queryFn(
+    `SELECT s.id AS session_id,
+            s.expires_at AS session_expires_at,
+            cu.id AS client_user_id,
+            cu.email,
+            cu.name,
+            cu.preferred_language,
+            t.id AS tenant_id,
+            t.slug AS tenant_slug,
+            t.portal_title,
+            t.default_language,
+            t.assistant_enabled,
+            t.daily_ai_limit,
+            t.demo_mode
+     FROM sessions s
+     JOIN client_users cu ON cu.id = s.client_user_id
+     JOIN tenants t ON t.id = cu.tenant_id
+     WHERE s.token_hash = $1
+       AND t.slug = $2
+       AND s.expires_at > $3::timestamptz
+     LIMIT 1`,
+    [sessionHash, normalizedSlug, nowIso],
+  );
+
+  const row = sessionRes.rows?.[0];
+  if (!row) {
+    return null;
+  }
+
+  const orgRes = await queryFn(
+    `SELECT client_org_id
+     FROM client_user_orgs
+     WHERE client_user_id = $1
+     ORDER BY client_org_id`,
+    [row.client_user_id],
+  );
+
+  return {
+    sessionId: row.session_id,
+    expiresAt: row.session_expires_at,
+    clientUser: {
+      id: row.client_user_id,
+      email: row.email,
+      name: row.name ?? null,
+      preferredLanguage: row.preferred_language ?? null,
+      orgIds: (orgRes.rows ?? []).map((r) => r.client_org_id),
+    },
+    tenant: {
+      id: row.tenant_id,
+      slug: row.tenant_slug,
+      portalTitle: row.portal_title ?? null,
+      defaultLanguage: row.default_language ?? 'en',
+      assistantEnabled: row.assistant_enabled !== false,
+      dailyAiLimit: row.daily_ai_limit ?? 200,
+      demoMode: Boolean(row.demo_mode),
+    },
+  };
+}
+
+/**
+ * Deletes an active session from DB (and dev store if present) on logout (Task I01).
+ */
+export async function revokeSession({ sessionToken } = {}, deps = {}) {
+  const rawToken = String(sessionToken ?? '').trim();
+  if (!rawToken) {
+    return { ok: true, revoked: false };
+  }
+
+  const sessionHash = hashToken(rawToken);
+  const nodeEnv = deps.nodeEnv ?? process.env.NODE_ENV ?? 'development';
+  if (nodeEnv !== 'production') {
+    devSessions.delete(sessionHash);
+  }
+
+  const queryFn = deps.queryFn ?? defaultQuery;
+  const res = await queryFn(
+    `DELETE FROM sessions WHERE token_hash = $1 RETURNING id`,
+    [sessionHash],
+  );
+
+  return { ok: true, revoked: Boolean(res?.rows?.length) };
 }

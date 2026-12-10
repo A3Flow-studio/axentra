@@ -2,70 +2,118 @@ import { Router } from 'express';
 import { requireSession } from '../middleware/requireSession.js';
 import { createLoginRateLimiter } from '../middleware/rateLimit.js';
 import { createAiQuotaMiddleware } from '../middleware/aiQuota.js';
-import { requestMagicLink, verifyMagicLink } from '../services/auth.service.js';
+import {
+  parseCookies,
+  requestMagicLink,
+  revokeSession,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_MS,
+  verifyMagicLink,
+} from '../services/auth.service.js';
 
-export const portalRouter = Router({ mergeParams: true });
+function getSessionCookieBaseOptions({ req, nodeEnv, portalBaseUrl }) {
+  const isHttps =
+    nodeEnv === 'production' ||
+    String(portalBaseUrl || process.env.PORTAL_BASE_URL || '').startsWith('https://') ||
+    Boolean(req?.secure);
 
-const loginRateLimit = createLoginRateLimiter();
-const aiQuotaGuard = createAiQuotaMiddleware();
+  return {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: isHttps ? 'none' : 'lax',
+    path: '/',
+  };
+}
 
-// Public portal auth endpoints
-portalRouter.post('/auth/request-link', loginRateLimit, async (req, res, next) => {
-  try {
-    const result = await requestMagicLink({
-      tenantSlug: req.params.slug,
-      email: req.body?.email,
-      locale: req.body?.locale,
-    });
-    res.status(200).json(result);
-  } catch (err) {
-    next(err);
-  }
-});
+/**
+ * Creates the Client Portal router (`/portal/:slug/*`) with magic-link auth and session guards.
+ */
+export function createPortalRouter({
+  requestMagicLinkFn = requestMagicLink,
+  verifyMagicLinkFn = verifyMagicLink,
+  revokeSessionFn = revokeSession,
+  requireSessionMiddleware = requireSession,
+  loginRateLimitMiddleware = createLoginRateLimiter(),
+  aiQuotaMiddleware = createAiQuotaMiddleware(),
+  nodeEnv = process.env.NODE_ENV || 'development',
+  portalBaseUrl = process.env.PORTAL_BASE_URL || '',
+} = {}) {
+  const router = Router({ mergeParams: true });
 
-portalRouter.get('/auth/verify', async (req, res, next) => {
-  try {
-    const result = await verifyMagicLink({
-      tenantSlug: req.params.slug,
-      token: req.query?.token,
-    });
-    if (!result.ok) {
-      return res.status(400).json({ ok: false, error: 'Sign-in link is invalid or has expired.' });
+  // Public portal auth endpoints
+  router.post('/auth/request-link', loginRateLimitMiddleware, async (req, res, next) => {
+    try {
+      const result = await requestMagicLinkFn({
+        tenantSlug: req.params.slug,
+        email: req.body?.email,
+        locale: req.body?.locale,
+      });
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
     }
+  });
 
-    res.cookie('axentra_session', result.sessionToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+  router.get('/auth/verify', async (req, res, next) => {
+    try {
+      const result = await verifyMagicLinkFn({
+        tenantSlug: req.params.slug,
+        token: req.query?.token,
+      });
+      if (!result.ok) {
+        return res.status(400).json({ ok: false, error: 'Sign-in link is invalid or has expired.' });
+      }
 
-    return res.status(200).json({
-      ok: true,
-      email: result.email,
-      tenantSlug: result.tenantSlug,
-    });
-  } catch (err) {
-    return next(err);
-  }
-});
+      const cookieOptions = {
+        ...getSessionCookieBaseOptions({ req, nodeEnv, portalBaseUrl }),
+        maxAge: SESSION_TTL_MS,
+      };
+      res.cookie(SESSION_COOKIE_NAME, result.sessionToken, cookieOptions);
 
-portalRouter.post('/auth/logout', (_req, res) => {
-  res.clearCookie('axentra_session');
-  res.status(200).json({ ok: true });
-});
+      return res.status(200).json({
+        ok: true,
+        email: result.email,
+        tenantSlug: result.tenantSlug,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
 
-// Protected portal endpoints
-portalRouter.use(requireSession);
+  router.post('/auth/logout', async (req, res, next) => {
+    try {
+      const cookies = parseCookies(req.headers?.cookie);
+      const sessionToken = cookies[SESSION_COOKIE_NAME];
+      if (sessionToken) {
+        await revokeSessionFn({ sessionToken });
+      }
 
-portalRouter.get('/me', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-portalRouter.get('/home', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-portalRouter.get('/search', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-portalRouter.get('/articles/:id', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-portalRouter.post('/articles/:id/feedback', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-portalRouter.post('/chat', aiQuotaGuard, (_req, res) =>
-  res.status(501).json({ error: 'Not implemented yet' })
-);
-portalRouter.get('/conversations', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-portalRouter.post('/requests', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-portalRouter.get('/requests', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+      res.clearCookie(
+        SESSION_COOKIE_NAME,
+        getSessionCookieBaseOptions({ req, nodeEnv, portalBaseUrl }),
+      );
+      return res.status(200).json({ ok: true });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Protected portal endpoints
+  router.use(requireSessionMiddleware);
+
+  router.get('/me', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/home', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/search', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/articles/:id', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.post('/articles/:id/feedback', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.post('/chat', aiQuotaMiddleware, (_req, res) =>
+    res.status(501).json({ error: 'Not implemented yet' })
+  );
+  router.get('/conversations', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.post('/requests', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/requests', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+
+  return router;
+}
+
+export const portalRouter = createPortalRouter();
