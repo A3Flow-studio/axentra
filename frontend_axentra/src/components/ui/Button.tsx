@@ -18,7 +18,7 @@ export function buttonClassName({
   const radius = rounded === 'full' ? 'rounded-full' : 'rounded-[10px]';
 
   const base =
-    `inline-flex items-center justify-center gap-2 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#E2E8F0] disabled:text-[#5B6784] ${radius}`;
+    `ax-pressable inline-flex items-center justify-center gap-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#E2E8F0] disabled:text-[#5B6784] ${radius}`;
 
   const sizes: Record<ButtonSize, string> = {
     sm: 'min-h-9 px-3.5 py-1.5 text-xs',

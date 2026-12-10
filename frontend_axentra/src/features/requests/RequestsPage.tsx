@@ -5,7 +5,8 @@ import { RequestsMasterDetailStage } from '../../components/requests/RequestsMas
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Chip } from '../../components/ui/Chip';
-import { IconAlertCircle, IconCheckCircle, IconInbox, IconPlus } from '../../components/ui/Icons';
+import { FilterSelect } from '../../components/ui/FilterSelect';
+import { IconAlertCircle, IconBuilding, IconCheckCircle, IconInbox, IconPlus } from '../../components/ui/Icons';
 import { Input } from '../../components/ui/Input';
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
@@ -201,19 +202,20 @@ export function RequestsPage() {
                 >
                   {t('portal.requests.orgLabel')}
                 </label>
-                <select
+                <FilterSelect
                   id="req-org"
+                  ariaLabel={t('portal.requests.orgLabel')}
                   value={selectedOrgName}
-                  onChange={(e) => setSelectedOrgName(e.target.value)}
+                  onChange={setSelectedOrgName}
+                  fullWidth
+                  activeHighlight={false}
+                  leadingIcon={<IconBuilding size={14} />}
                   disabled={submitting}
-                  className="min-h-11 w-full rounded-[12px] border border-[#8592A6] bg-white px-3.5 text-base sm:text-sm text-[#101C36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
-                >
-                  {user.orgs.map((org) => (
-                    <option key={org.id} value={org.name}>
-                      {org.name}
-                    </option>
-                  ))}
-                </select>
+                  options={user.orgs.map((org) => ({
+                    value: org.name,
+                    label: org.name,
+                  }))}
+                />
               </div>
             )}
 

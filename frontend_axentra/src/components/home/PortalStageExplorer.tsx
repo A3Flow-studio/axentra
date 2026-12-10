@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { usePortalUi } from '../../context/PortalUiContext';
 import type { PortalArticle, PortalRequest, PortalUser } from '../../types/portal';
+import { EASE_OUT_EXPO } from '../../utils/motionPresets';
 import {
   formatPortalDate,
   getRequestStatusBadge,
@@ -41,6 +44,7 @@ export function PortalStageExplorer({
   loading,
 }: PortalStageExplorerProps) {
   const { t, i18n } = useTranslation();
+  const { openAssistant } = usePortalUi();
   const [activeTab, setActiveTab] = useState<StageExplorerTab>('all');
 
   const allGuides = useMemo(
@@ -169,7 +173,7 @@ export function PortalStageExplorer({
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => setSelectedRequestId(req.id)}
-                        className={`w-full rounded-[18px] p-3.5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0] ${
+                        className={`ax-pressable w-full rounded-[18px] p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0] ${
                           isSelected
                             ? 'bg-[#315CEB] text-white shadow-[0_10px_24px_rgba(49,92,235,0.38)]'
                             : 'border border-[#22365C] bg-[#162544] text-white hover:border-[#315CEB]/60 hover:bg-[#1B2B4B]'
@@ -217,7 +221,16 @@ export function PortalStageExplorer({
               </div>
 
               {/* Right Luminous Royal Blue Hero Detail Card */}
-              <div className="lg:col-span-7 rounded-[24px] bg-gradient-to-br from-[#315CEB] via-[#274FD6] to-[#1D3EAB] p-5 sm:p-6 text-white shadow-[0_14px_34px_rgba(16,28,54,0.35)] flex flex-col justify-between gap-5">
+              <div className="lg:col-span-7 rounded-[24px] bg-gradient-to-br from-[#315CEB] via-[#274FD6] to-[#1D3EAB] p-5 sm:p-6 text-white shadow-[0_14px_34px_rgba(16,28,54,0.35)] flex flex-col">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={`req-${selectedRequest.id}`}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                    className="flex flex-1 flex-col justify-between gap-5"
+                  >
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <div className="text-[11px] font-medium text-[#DBEAFE]">
@@ -310,26 +323,30 @@ export function PortalStageExplorer({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <Link
-                      to={`/portal/${slug}/assistant?q=${encodeURIComponent(
-                        selectedRequest.summary
-                      )}`}
+                    <button
+                      type="button"
+                      onClick={() => openAssistant(selectedRequest.summary)}
                       aria-label={t('portal.requests.askAboutThis')}
                       title={t('portal.requests.askAboutThis')}
                       className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-white/12 text-white transition-colors hover:bg-white/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     >
                       <IconSparkles size={15} />
-                    </Link>
+                    </button>
 
                     <Link
                       to={`/portal/${slug}/requests?ticket=${selectedRequest.id}`}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm transition-colors hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      className="ax-pressable group inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     >
                       <span>{t('portal.requests.viewManage')}</span>
-                      <IconArrowUpRight size={14} />
+                      <IconArrowUpRight
+                        size={14}
+                        className="transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      />
                     </Link>
                   </div>
                 </div>
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
           )
@@ -341,13 +358,14 @@ export function PortalStageExplorer({
             title={t('portal.search.emptyTitle')}
             description={t('portal.search.emptyDescription')}
             action={
-              <Link
-                to={`/portal/${slug}/assistant`}
+              <button
+                type="button"
+                onClick={() => openAssistant()}
                 className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
               >
                 <IconSparkles size={14} />
                 <span>{t('portal.askAssistant')}</span>
-              </Link>
+              </button>
             }
           />
         ) : (
@@ -380,7 +398,7 @@ export function PortalStageExplorer({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => setSelectedGuideId(guide.id)}
-                      className={`w-full rounded-[18px] p-3.5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0] ${
+                      className={`ax-pressable w-full rounded-[18px] p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0] ${
                         isSelected
                           ? 'bg-[#315CEB] text-white shadow-[0_10px_24px_rgba(49,92,235,0.38)]'
                           : 'border border-[#22365C] bg-[#162544] text-white hover:border-[#315CEB]/60 hover:bg-[#1B2B4B]'
@@ -430,7 +448,16 @@ export function PortalStageExplorer({
             </div>
 
             {/* Right Luminous Royal Blue Hero Guide Preview Card */}
-            <div className="lg:col-span-7 rounded-[24px] bg-gradient-to-br from-[#315CEB] via-[#274FD6] to-[#1D3EAB] p-5 sm:p-6 text-white shadow-[0_14px_34px_rgba(16,28,54,0.35)] flex flex-col justify-between gap-5">
+            <div className="lg:col-span-7 rounded-[24px] bg-gradient-to-br from-[#315CEB] via-[#274FD6] to-[#1D3EAB] p-5 sm:p-6 text-white shadow-[0_14px_34px_rgba(16,28,54,0.35)] flex flex-col">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={`guide-${selectedGuide.id}`}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                  className="flex flex-1 flex-col justify-between gap-5"
+                >
               {/* Top 3-Column Metadata Row */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
@@ -487,15 +514,16 @@ export function PortalStageExplorer({
                   </div>
                 </div>
 
-                <Link
-                  to={`/portal/${slug}/assistant?q=${encodeURIComponent(selectedGuide.title)}`}
+                <button
+                  type="button"
+                  onClick={() => openAssistant(selectedGuide.title)}
                   className="rounded-2xl border border-dashed border-white/40 bg-white/6 p-3.5 flex flex-col items-center justify-center gap-1.5 text-center transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <IconSparkles size={16} />
                   <span className="text-xs font-semibold text-white">
                     {t('portal.stage.askAiTile')}
                   </span>
-                </Link>
+                </button>
               </div>
 
               {/* Excerpt + Primary White Pill CTA */}
@@ -518,13 +546,18 @@ export function PortalStageExplorer({
 
                   <Link
                     to={`/portal/${slug}/articles/${selectedGuide.id}`}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm transition-colors hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="ax-pressable group inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <span>{t('portal.readGuide')}</span>
-                    <IconArrowUpRight size={14} />
+                    <IconArrowUpRight
+                      size={14}
+                      className="transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    />
                   </Link>
                 </div>
               </div>
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
         )}

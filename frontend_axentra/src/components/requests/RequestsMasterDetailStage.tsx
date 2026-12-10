@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { usePortalUi } from '../../context/PortalUiContext';
 import type { PortalRequest } from '../../types/portal';
+import { EASE_OUT_EXPO } from '../../utils/motionPresets';
 import {
   formatPortalDate,
   getRequestStatusBadge,
@@ -43,6 +46,7 @@ export function RequestsMasterDetailStage({
   onCreateNewClick,
 }: RequestsMasterDetailStageProps) {
   const { t, i18n } = useTranslation();
+  const { openAssistant } = usePortalUi();
   const [activeTab, setActiveTab] = useState<RequestStageTab>('all');
   const [selectedId, setSelectedId] = useState<number | null>(initialSelectedId);
 
@@ -163,7 +167,7 @@ export function RequestsMasterDetailStage({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => setSelectedId(req.id)}
-                      className={`w-full rounded-[18px] p-3.5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0] ${
+                      className={`ax-pressable w-full rounded-[18px] p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0] ${
                         isSelected
                           ? 'bg-[#315CEB] text-white shadow-[0_10px_24px_rgba(49,92,235,0.38)]'
                           : 'border border-[#22365C] bg-[#162544] text-white hover:border-[#315CEB]/60 hover:bg-[#1B2B4B]'
@@ -205,7 +209,16 @@ export function RequestsMasterDetailStage({
             </div>
 
             {/* Right Luminous Royal Blue Hero Ticket Card */}
-            <div className="lg:col-span-7 rounded-[24px] bg-gradient-to-br from-[#315CEB] via-[#274FD6] to-[#1D3EAB] p-5 sm:p-6 text-white shadow-[0_14px_34px_rgba(16,28,54,0.35)] flex flex-col justify-between gap-5">
+            <div className="lg:col-span-7 rounded-[24px] bg-gradient-to-br from-[#315CEB] via-[#274FD6] to-[#1D3EAB] p-5 sm:p-6 text-white shadow-[0_14px_34px_rgba(16,28,54,0.35)] flex flex-col">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={`ticket-${selectedRequest.id}`}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                  className="flex flex-1 flex-col justify-between gap-5"
+                >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <div className="text-[11px] font-medium text-[#DBEAFE]">
@@ -311,21 +324,25 @@ export function RequestsMasterDetailStage({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/20 pt-4">
-                <Link
-                  to={`/portal/${slug}/assistant?q=${encodeURIComponent(selectedRequest.summary)}`}
+                <button
+                  type="button"
+                  onClick={() => openAssistant(selectedRequest.summary)}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/12 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <IconSparkles size={14} className="text-[#99F6E4]" />
                   <span>{t('portal.requests.askAboutThis')}</span>
-                </Link>
+                </button>
 
                 {mode === 'home' ? (
                   <Link
                     to={`/portal/${slug}/requests?ticket=${selectedRequest.id}`}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm transition-colors hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="ax-pressable group inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <span>{t('portal.requests.viewManage')}</span>
-                    <IconArrowUpRight size={14} />
+                    <IconArrowUpRight
+                      size={14}
+                      className="transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    />
                   </Link>
                 ) : onCreateNewClick ? (
                   <button
@@ -338,6 +355,8 @@ export function RequestsMasterDetailStage({
                   </button>
                 ) : null}
               </div>
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
         )}

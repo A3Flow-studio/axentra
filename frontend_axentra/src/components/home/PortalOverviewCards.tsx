@@ -1,8 +1,11 @@
 import { useMemo } from 'react';
+import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ScopeFilter } from '../../context/PortalSessionContext';
+import { usePortalUi } from '../../context/PortalUiContext';
 import type { PortalArticle, PortalRequest, PortalUser } from '../../types/portal';
+import { EASE_OUT_EXPO } from '../../utils/motionPresets';
 import { isRequestOpen } from '../../utils/portalHelpers';
 import {
   IconArrowUpRight,
@@ -13,6 +16,19 @@ import {
   IconSparkles,
 } from '../ui/Icons';
 
+const SHORT_CATEGORY_LABELS: Record<string, string> = {
+  'Network & VPN': 'VPN',
+  Operations: 'Ops',
+  'Partner sync': 'Sync',
+  'Account access': 'Access',
+  'Developer API': 'API',
+  'SLA & Support': 'SLA',
+};
+
+function formatCategoryShortLabel(category: string): string {
+  return SHORT_CATEGORY_LABELS[category] ?? category.split('&')[0].trim().slice(0, 8);
+}
+
 interface PortalOverviewCardsProps {
   slug: string;
   user: PortalUser;
@@ -22,6 +38,7 @@ interface PortalOverviewCardsProps {
   loading: boolean;
   scopeFilter: ScopeFilter;
   selectedCategory: string;
+  compactGrid?: boolean;
   onSelectScope: (scope: ScopeFilter) => void;
   onSelectCategory: (category: string) => void;
 }
@@ -35,10 +52,12 @@ export function PortalOverviewCards({
   loading,
   scopeFilter,
   selectedCategory,
+  compactGrid = false,
   onSelectScope,
   onSelectCategory,
 }: PortalOverviewCardsProps) {
   const { t } = useTranslation();
+  const { openAssistant } = usePortalUi();
 
   const allArticles = useMemo(
     () => [...orgArticles, ...generalArticles],
@@ -53,7 +72,7 @@ export function PortalOverviewCards({
     return Array.from(map.entries())
       .map(([name, count]) => ({
         name,
-        shortLabel: name.split('&')[0].trim().slice(0, 7),
+        shortLabel: formatCategoryShortLabel(name),
         count,
       }))
       .slice(0, 6);
@@ -69,7 +88,6 @@ export function PortalOverviewCards({
   const totalVisible = allArticles.length;
   const primaryOrgLabel = user.orgs[0]?.name || 'Client Org';
 
-  // Derive sparkline trajectory from request activity + baseline support cadence
   const sparkPoints = useMemo(() => {
     const base = [16, 22, 20, 28, 34, 38 + openRequests.length * 4, 46 + requests.length * 3];
     const maxVal = Math.max(...base, 50);
@@ -86,9 +104,14 @@ export function PortalOverviewCards({
   } 58 Z`;
 
   return (
-    <section aria-label={t('portal.overview.sectionLabel')} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section
+      aria-label={t('portal.overview.sectionLabel')}
+      className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${
+        compactGrid ? '2xl:grid-cols-4' : 'xl:grid-cols-4'
+      }`}
+    >
       {/* Card 1: Visible Guides + Stacked Mini Document Preview */}
-      <div className="flex min-h-[214px] flex-col justify-between overflow-hidden rounded-[22px] border border-[#E2E8F0] bg-[#FAFBFE] p-5">
+      <div className="flex min-h-[214px] flex-col justify-between overflow-hidden rounded-[22px] border border-[#E2E8F0] bg-[#FAFBFE] p-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#C7DCFE] hover:shadow-[0_10px_24px_rgba(16,28,54,0.06)]">
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-medium text-[#44546F]">
@@ -118,7 +141,6 @@ export function PortalOverviewCards({
           </p>
         </div>
 
-        {/* Crisp Geometric Mini Document Composition */}
         <div className="mt-4 flex items-end justify-between gap-2 pt-1" aria-hidden="true">
           <div className="relative h-14 w-full rounded-xl border border-[#E2E8F0] bg-white p-2.5 shadow-[0_4px_12px_rgba(16,28,54,0.04)]">
             <div className="flex items-center justify-between">
@@ -129,19 +151,19 @@ export function PortalOverviewCards({
             </div>
             <div className="mt-2 h-1.5 w-3/4 rounded-full bg-[#E2E8F0]" />
           </div>
-          <div className="flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-[#C7DCFE] bg-[#DCEBFE]/60 text-center">
+          <div className="flex h-14 w-20 shrink-0 flex-col items-center justify-center rounded-xl border border-[#C7DCFE] bg-[#DCEBFE]/60 text-center px-1">
             <span className="text-sm font-semibold tabular-nums text-[#1D4ED8]">
               {loading ? '—' : orgArticles.length}
             </span>
-            <span className="text-[10px] font-medium text-[#44546F]">
+            <span className="text-[10px] font-medium text-[#44546F] truncate max-w-full">
               {t('portal.filters.orgOnly')}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Card 2: Guides by Topic — FINNOVA Vertical Capsule Bar Chart */}
-      <div className="flex min-h-[214px] flex-col justify-between rounded-[22px] border border-[#E2E8F0] bg-[#FAFBFE] p-5">
+      {/* Card 2: Guides by Topic — Clean Non-Clipped Capsule Bar Chart */}
+      <div className="flex min-h-[214px] flex-col justify-between rounded-[22px] border border-[#E2E8F0] bg-[#FAFBFE] p-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#C7DCFE] hover:shadow-[0_10px_24px_rgba(16,28,54,0.06)]">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-medium text-[#44546F]">
@@ -168,8 +190,7 @@ export function PortalOverviewCards({
           </p>
         </div>
 
-        {/* Interactive Capsule Bar Chart */}
-        <div className="mt-3 flex h-[74px] items-end justify-between gap-2 pt-2">
+        <div className="mt-3 flex h-[74px] items-end justify-between gap-1.5 pt-2">
           {categoryCounts.length === 0 ? (
             <div className="flex h-full w-full items-center justify-center text-xs text-[#5B6784]">
               —
@@ -189,19 +210,29 @@ export function PortalOverviewCards({
                   aria-pressed={isSelected}
                   aria-label={`${cat.name}: ${cat.count}`}
                   title={`${cat.name} (${cat.count})`}
-                  className="group flex flex-1 flex-col items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded-lg"
+                  className="group flex flex-1 min-w-0 flex-col items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded-lg"
                 >
                   <div className="flex h-11 w-full items-end justify-center">
-                    <span
-                      style={{ height: `${heightPct}%` }}
-                      className={`w-full max-w-[18px] rounded-full transition-all duration-150 ${
+                    <motion.span
+                      initial={{ scaleY: 0.15, opacity: 0.45 }}
+                      animate={{ scaleY: 1, opacity: 1 }}
+                      transition={{
+                        duration: 0.36,
+                        delay: Math.min(idx * 0.04, 0.2),
+                        ease: EASE_OUT_EXPO,
+                      }}
+                      style={{
+                        height: `${heightPct}%`,
+                        transformOrigin: 'bottom',
+                      }}
+                      className={`w-full max-w-[18px] rounded-full transition-[background-color,box-shadow] duration-150 ${
                         isHighlighted
                           ? 'bg-gradient-to-t from-[#315CEB] to-[#60A5FA] shadow-[0_4px_10px_rgba(49,92,235,0.28)]'
                           : 'bg-gradient-to-t from-[#BFDBFE] to-[#DCEBFE] group-hover:from-[#93C5FD] group-hover:to-[#BFDBFE]'
                       }`}
                     />
                   </div>
-                  <span className="max-w-full truncate text-[10px] font-medium text-[#5B6784]">
+                  <span className="max-w-full whitespace-nowrap text-[10px] font-medium text-[#5B6784]">
                     {cat.shortLabel}
                   </span>
                 </button>
@@ -212,7 +243,7 @@ export function PortalOverviewCards({
       </div>
 
       {/* Card 3: Support Activity — FINNOVA Smooth Sparkline with Nodes */}
-      <div className="flex min-h-[214px] flex-col justify-between rounded-[22px] border border-[#E2E8F0] bg-[#FAFBFE] p-5">
+      <div className="flex min-h-[214px] flex-col justify-between rounded-[22px] border border-[#E2E8F0] bg-[#FAFBFE] p-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#C7DCFE] hover:shadow-[0_10px_24px_rgba(16,28,54,0.06)]">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-medium text-[#44546F]">
@@ -239,7 +270,6 @@ export function PortalOverviewCards({
           </p>
         </div>
 
-        {/* Crisp SVG Sparkline */}
         <div className="mt-2 h-[62px] w-full" aria-hidden="true">
           <svg viewBox="0 0 212 60" className="h-full w-full overflow-visible">
             <defs>
@@ -249,13 +279,16 @@ export function PortalOverviewCards({
               </linearGradient>
             </defs>
             <path d={sparkAreaPath} fill="url(#axentra-spark-fill)" />
-            <path
+            <motion.path
               d={sparkPath}
               fill="none"
               stroke="#315CEB"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 0.65, ease: EASE_OUT_EXPO }}
             />
             {sparkPoints.map((pt, idx) => (
               <circle
@@ -272,8 +305,8 @@ export function PortalOverviewCards({
         </div>
       </div>
 
-      {/* Card 4: Active Audience Scope — FINNOVA 3-Card Selector + Dark Floating CTA */}
-      <div className="flex min-h-[214px] flex-col justify-between rounded-[22px] border border-[#E2E8F0] bg-[#FAFBFE] p-5">
+      {/* Card 4: Active Audience Scope + Opens Docked AI Panel */}
+      <div className="flex min-h-[214px] flex-col justify-between rounded-[22px] border border-[#E2E8F0] bg-[#FAFBFE] p-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#C7DCFE] hover:shadow-[0_10px_24px_rgba(16,28,54,0.06)]">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-medium text-[#44546F]">
@@ -304,7 +337,6 @@ export function PortalOverviewCards({
           </div>
         </div>
 
-        {/* 3 Vertical Mini Cards + Overlapping Dark Navy "Ask AI now" CTA */}
         <div className="relative mt-4 pt-1">
           <div className="grid grid-cols-3 gap-2">
             {(
@@ -333,7 +365,7 @@ export function PortalOverviewCards({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => onSelectScope(item.key)}
-                  className={`flex flex-col items-start justify-between rounded-xl p-2.5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] ${
+                  className={`ax-pressable flex flex-col items-start justify-between rounded-xl p-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] ${
                     selected
                       ? 'bg-gradient-to-b from-[#315CEB] to-[#244BD1] text-white shadow-[0_8px_18px_rgba(49,92,235,0.3)]'
                       : 'border border-[#E2E8F0] bg-white text-[#44546F] hover:border-[#8592A6]'
@@ -358,13 +390,14 @@ export function PortalOverviewCards({
             })}
           </div>
 
-          <Link
-            to={`/portal/${slug}/assistant`}
-            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#101C36] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B2B4B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0]"
+          <button
+            type="button"
+            onClick={() => openAssistant()}
+            className="ax-pressable mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#101C36] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1B2B4B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0]"
           >
             <IconSparkles size={13} className="text-[#37C9D0]" />
             <span>{t('portal.overview.askAiNow')}</span>
-          </Link>
+          </button>
         </div>
       </div>
     </section>
