@@ -18,12 +18,21 @@ function createInMemoryRequestDb() {
         cloud_id: 'cloud-nusa-1',
         jsm_service_desk_id: '10',
         jsm_request_type_id: '100',
+        demo_mode: false,
       },
       {
         id: 2,
         cloud_id: 'cloud-unconfigured',
         jsm_service_desk_id: null,
         jsm_request_type_id: null,
+        demo_mode: false,
+      },
+      {
+        id: 3,
+        cloud_id: 'cloud-demo-backup',
+        jsm_service_desk_id: null,
+        jsm_request_type_id: null,
+        demo_mode: true,
       },
     ],
     users: [
@@ -103,6 +112,14 @@ function createInMemoryRequestDb() {
       const [tenantId, clientUserId] = params;
       state.accessLogs.push({ id: ++logSeq, tenant_id: tenantId, client_user_id: clientUserId, action: 'create_request' });
       return { rows: [] };
+    }
+
+    if (sql.includes('COUNT(*)::int AS cnt FROM requests')) {
+      const [tenantId] = params;
+      const cnt = state.requests.filter(
+        (r) => r.tenant_id === tenantId && String(r.jsm_request_key || '').startsWith('DEMO-')
+      ).length;
+      return { rows: [{ cnt }] };
     }
 
     if (sql.includes('FROM requests') && sql.includes('ORDER BY created_at DESC')) {
@@ -300,4 +317,37 @@ test('A05: propagates upstream JSM error when both primary and fallback fail', a
     (err) => err instanceof AtlassianApiError && err.status === 502
   );
   assert.equal(db.state.requests.length, 0);
+});
+
+test('J02/A05: demo_mode simulates DEMO tickets when JSM is unconfigured or system token is missing', async () => {
+  const db = createInMemoryRequestDb();
+  const svc = createJsmRequestService({
+    queryFn: db.queryFn,
+    getSystemTokenFn: async () => {
+      throw new JsmRequestError('System token missing', 409, 'SYSTEM_TOKEN_MISSING');
+    },
+    createJsmRequestFn: async () => {
+      throw new Error('Should not call external JSM in demo simulation fallback');
+    },
+  });
+
+  // Tenant 3 has demo_mode=true & no JSM config -> simulates DEMO-101
+  const demo1 = await svc.createEscalationRequest({
+    tenantId: 3,
+    clientUserId: 101,
+    summary: 'Demo backup escalation #1',
+    orgName: 'PT Alfa',
+  });
+  assert.equal(demo1.jsmRequestKey, 'DEMO-101');
+  assert.equal(demo1.demoSimulated, true);
+
+  // Even if tenant 1 sets demo_mode=true with JSM IDs set, missing system token still falls back to DEMO ticket
+  db.state.tenants[0].demo_mode = true;
+  const demo2 = await svc.createEscalationRequest({
+    tenantId: 1,
+    clientUserId: 101,
+    summary: 'Demo backup escalation #2',
+  });
+  assert.equal(demo2.jsmRequestKey, 'DEMO-101');
+  assert.equal(demo2.demoSimulated, true);
 });

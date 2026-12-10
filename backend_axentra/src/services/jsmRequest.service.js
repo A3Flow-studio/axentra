@@ -71,6 +71,7 @@ export function formatClientRequest(row, extra = {}) {
     status: row.status,
     ...(extra.orgName ? { orgName: extra.orgName } : {}),
     ...(typeof extra.usedFallback === 'boolean' ? { usedFallback: extra.usedFallback } : {}),
+    ...(typeof extra.demoSimulated === 'boolean' ? { demoSimulated: extra.demoSimulated } : {}),
     createdAt: createdIso,
     updatedAt: createdIso,
   };
@@ -121,7 +122,7 @@ export function createJsmRequestService({
 
     const [tenantRes, userRes] = await Promise.all([
       queryFn(
-        `SELECT id, cloud_id, jsm_service_desk_id, jsm_request_type_id
+        `SELECT id, cloud_id, jsm_service_desk_id, jsm_request_type_id, demo_mode
          FROM tenants
          WHERE id = $1
          LIMIT 1`,
@@ -141,16 +142,9 @@ export function createJsmRequestService({
       throw new JsmRequestError('Tenant not found', 404, 'TENANT_NOT_FOUND');
     }
 
-    if (!tenantRow.jsm_service_desk_id || !tenantRow.jsm_request_type_id) {
-      throw new JsmRequestError(
-        'JSM support integration is not configured yet for this portal.',
-        409,
-        'JSM_NOT_CONFIGURED'
-      );
-    }
-
     const userRow = userRes?.rows?.[0] || null;
-    const { apiBaseUrl, systemToken } = await getSystemTokenFn(tenantId);
+    const isDemoMode = Boolean(tenantRow.demo_mode);
+    const hasJsmConfig = Boolean(tenantRow.jsm_service_desk_id && tenantRow.jsm_request_type_id);
 
     const storedDetails = cleanDetails || transcript || '';
     const upstreamDescription = buildUpstreamDescription({
@@ -160,20 +154,62 @@ export function createJsmRequestService({
       transcript: cleanDetails ? transcript : '',
     });
 
-    const created = await createJsmRequestFn({
-      apiBaseUrl,
-      cloudId: tenantRow.cloud_id,
-      systemToken,
-      serviceDeskId: tenantRow.jsm_service_desk_id,
-      requestTypeId: tenantRow.jsm_request_type_id,
-      summary: cleanSummary,
-      description: upstreamDescription,
-      raiseOnBehalfOf: userRow?.jsm_account_id || null,
-      reporterName: userRow?.name || null,
-      reporterEmail: userRow?.email || null,
-    });
+    let created = null;
+    let demoSimulated = false;
 
-    if (created.usedFallback) {
+    if (!hasJsmConfig) {
+      if (!isDemoMode) {
+        throw new JsmRequestError(
+          'JSM support integration is not configured yet for this portal.',
+          409,
+          'JSM_NOT_CONFIGURED'
+        );
+      }
+      demoSimulated = true;
+    } else {
+      let tokenCtx = null;
+      try {
+        tokenCtx = await getSystemTokenFn(tenantId);
+      } catch (err) {
+        if (isDemoMode && ['SYSTEM_TOKEN_MISSING', 'SYSTEM_TOKEN_EXPIRED'].includes(err?.code)) {
+          demoSimulated = true;
+        } else {
+          throw err;
+        }
+      }
+
+      if (!demoSimulated) {
+        created = await createJsmRequestFn({
+          apiBaseUrl: tokenCtx.apiBaseUrl,
+          cloudId: tenantRow.cloud_id,
+          systemToken: tokenCtx.systemToken,
+          serviceDeskId: tenantRow.jsm_service_desk_id,
+          requestTypeId: tenantRow.jsm_request_type_id,
+          summary: cleanSummary,
+          description: upstreamDescription,
+          raiseOnBehalfOf: userRow?.jsm_account_id || null,
+          reporterName: userRow?.name || null,
+          reporterEmail: userRow?.email || null,
+        });
+      }
+    }
+
+    if (demoSimulated) {
+      const countRes = await queryFn(
+        `SELECT COUNT(*)::int AS cnt FROM requests WHERE tenant_id = $1 AND jsm_request_key LIKE 'DEMO-%'`,
+        [tenantId]
+      );
+      const nextNum = 101 + Number(countRes?.rows?.[0]?.cnt || 0);
+      created = {
+        issueKey: `DEMO-${nextNum}`,
+        status: 'Open (Demo)',
+        usedFallback: false,
+      };
+      logger.info(
+        { tenantId, clientUserId, issueKey: created.issueKey },
+        'Created simulated DEMO ticket in backup demo mode (J02)'
+      );
+    } else if (created?.usedFallback) {
       logger.info(
         {
           tenantId,
@@ -218,6 +254,7 @@ export function createJsmRequestService({
     return formatClientRequest(saved, {
       orgName: orgName ? String(orgName).trim() : null,
       usedFallback: Boolean(created.usedFallback),
+      ...(demoSimulated ? { demoSimulated: true } : {}),
     });
   }
 

@@ -134,7 +134,8 @@ export function createAudienceFilter({ queryFn = query } = {}) {
     limit = DEFAULT_SEARCH_LIMIT,
   } = {}) {
     const cleanTenantId = normalizePositiveInt(tenantId);
-    const cleanQuery = typeof searchQuery === 'string' ? searchQuery.trim() : '';
+    const cleanQuery =
+      typeof searchQuery === 'string' ? searchQuery.replace(/\0/g, '').trim() : '';
     if (!cleanTenantId || !cleanQuery) return [];
 
     const safeOrgIds = normalizeOrgIds(orgIds);
