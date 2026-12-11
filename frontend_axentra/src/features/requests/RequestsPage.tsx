@@ -28,6 +28,7 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
   const initialSelectedId =
     Number.isFinite(initialTicketParam) && initialTicketParam > 0 ? initialTicketParam : null;
   const presetSummary = searchParams.get('summary') || searchParams.get('title') || '';
+  const presetDetails = searchParams.get('details') || '';
   const openFormByDefault =
     forceNew || searchParams.get('new') === '1' || Boolean(presetSummary);
   // D13 mock-only hook to preview the empty state without deleting data.
@@ -41,7 +42,7 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
   const [showNewForm, setShowNewForm] = useState(openFormByDefault);
   const [selectedOrgName, setSelectedOrgName] = useState<string>(user.orgs[0]?.name || '');
   const [summary, setSummary] = useState(presetSummary);
-  const [details, setDetails] = useState('');
+  const [details, setDetails] = useState(presetDetails);
   const [priority, setPriority] = useState<RequestPriority>('Normal');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -58,6 +59,11 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
     const preset = searchParams.get('summary') || searchParams.get('title');
     if (preset) {
       setSummary(preset);
+      setShowNewForm(true);
+    }
+    const presetBody = searchParams.get('details');
+    if (presetBody) {
+      setDetails(presetBody);
       setShowNewForm(true);
     }
   }, [searchParams]);

@@ -5,6 +5,15 @@ import id from './locales/id.json';
 
 const LANG_STORAGE_KEY = 'axentra_portal_lang';
 
+export function hasSavedLanguage(): boolean {
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    return saved === 'id' || saved === 'en';
+  } catch {
+    return false;
+  }
+}
+
 function getInitialLanguage(): string {
   try {
     const saved = window.localStorage.getItem(LANG_STORAGE_KEY);

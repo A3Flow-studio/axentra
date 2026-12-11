@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation } from 'react-router-dom';
-import i18n from '../i18n';
+import i18n, { hasSavedLanguage } from '../i18n';
 import { MOCK_PORTAL_USERS } from '../mocks/fixtures';
 import { ApiError, USE_MOCK, USE_REAL_AUTH_EMAIL } from '../services/apiClient';
 import { logoutSession } from '../api/authApi';
@@ -136,9 +136,13 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       setTenantSlug(me.tenant.slug);
       setAuthenticated(true);
 
-      const lang = me.user.preferredLanguage || me.tenant.defaultLanguage;
-      if (lang && (lang === 'en' || lang === 'id') && i18n.language !== lang) {
-        void i18n.changeLanguage(lang);
+      // Apply the tenant/user language only when the user has not picked
+      // a language explicitly; an explicit choice is persisted by i18n.
+      if (!hasSavedLanguage()) {
+        const lang = me.user.preferredLanguage || me.tenant.defaultLanguage;
+        if (lang && (lang === 'en' || lang === 'id') && i18n.language !== lang) {
+          void i18n.changeLanguage(lang);
+        }
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
