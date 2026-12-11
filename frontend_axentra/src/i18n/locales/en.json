@@ -152,7 +152,14 @@
       "privateNote": "Private to {{org}} · Visible only to authorized members of your organization.",
       "publicNote": "General guide · Available to all organizations on {{portal}}.",
       "stillNeedHelp": "Still need help with this topic?",
-      "stillNeedHelpBody": "Ask our scoped assistant for step-by-step guidance or open a ticket with support."
+      "stillNeedHelpBody": "Ask our scoped assistant for step-by-step guidance or open a ticket with support.",
+      "helpfulTitle": "Was this guide helpful?",
+      "helpfulBody": "Your feedback helps us improve the documentation.",
+      "helpfulYes": "Yes, helpful",
+      "helpfulNo": "Not helpful",
+      "helpfulThanks": "Thanks for your feedback.",
+      "helpfulError": "Could not save your feedback. Please try again.",
+      "relatedHeading": "Related guides"
     },
     "assistant": {
       "title": "AI Assistant",

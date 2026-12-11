@@ -152,7 +152,14 @@
       "privateNote": "Privat untuk {{org}} · Hanya dapat dilihat oleh anggota organisasi yang berwenang.",
       "publicNote": "Panduan umum · Tersedia untuk seluruh organisasi di {{portal}}.",
       "stillNeedHelp": "Masih membutuhkan bantuan untuk topik ini?",
-      "stillNeedHelpBody": "Tanyakan asisten kami atau buat tiket langsung ke tim dukungan."
+      "stillNeedHelpBody": "Tanyakan asisten kami atau buat tiket langsung ke tim dukungan.",
+      "helpfulTitle": "Apakah panduan ini membantu?",
+      "helpfulBody": "Masukan Anda membantu kami memperbaiki dokumentasi.",
+      "helpfulYes": "Ya, membantu",
+      "helpfulNo": "Tidak membantu",
+      "helpfulThanks": "Terima kasih atas masukan Anda.",
+      "helpfulError": "Gagal menyimpan masukan. Silakan coba lagi.",
+      "relatedHeading": "Panduan terkait"
     },
     "assistant": {
       "title": "Asisten AI",

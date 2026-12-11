@@ -92,6 +92,14 @@ export async function mockGetArticleById(
   return match;
 }
 
+export async function mockSubmitArticleFeedback(
+  _articleId: number,
+  _helpful: boolean
+): Promise<{ ok: boolean }> {
+  await delay(200);
+  return { ok: true };
+}
+
 export async function mockGetUserRequests(user: PortalUser): Promise<PortalRequest[]> {
   await delay();
   return [...(EXTRA_REQUESTS[user.id] || []), ...(MOCK_REQUESTS_BY_USER[user.id] || [])];
