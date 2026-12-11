@@ -98,6 +98,21 @@ export async function requestMagicLink(
     rawToken,
   });
 
+  const emailProvider = String(
+    deps.emailProvider ?? process.env.EMAIL_PROVIDER ?? 'resend'
+  ).toLowerCase();
+  if (!isProd && (emailProvider === 'console' || emailProvider === 'noop')) {
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        msg: 'dev magic link',
+        tenantSlug: normalizedSlug,
+        email: normalizedEmail,
+        magicLinkUrl,
+      })
+    );
+  }
+
   let dbReachable = true;
   let tenant = null;
   let clientUser = null;

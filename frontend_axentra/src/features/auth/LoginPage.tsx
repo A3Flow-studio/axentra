@@ -15,8 +15,8 @@ import { Input } from '../../components/ui/Input';
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { mockRequestMagicLink } from '../../mocks/handlers';
-import { apiFetch, USE_MOCK, USE_REAL_AUTH_EMAIL } from '../../services/apiClient';
+import { requestMagicLink } from '../../api/authApi';
+import { ApiError, USE_MOCK } from '../../services/apiClient';
 import type { MagicLinkResult } from '../../types/portal';
 
 type AuthStep = 'idle' | 'submitting' | 'sent' | 'error';
@@ -47,21 +47,19 @@ export function LoginPage() {
     setStep('submitting');
     setErrorMessage('');
     try {
-      const res: MagicLinkResult = !USE_REAL_AUTH_EMAIL
-        ? await mockRequestMagicLink(targetEmail)
-        : await apiFetch<MagicLinkResult>(`/portal/${encodeURIComponent(slug)}/auth/request-link`, {
-            method: 'POST',
-            body: JSON.stringify({
-              email: targetEmail.trim(),
-              locale: i18n.language,
-            }),
-          });
+      const res: MagicLinkResult = await requestMagicLink(slug, targetEmail, i18n.language);
       setCountdown(res.retryAfterSec ?? 60);
       setStep('sent');
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Unable to send sign-in link right now.'
-      );
+      if (err instanceof ApiError && err.status === 429) {
+        const seconds = err.retryAfterSec ?? 60;
+        setCountdown(seconds);
+        setErrorMessage(t('portal.rateLimited', { seconds }));
+      } else {
+        setErrorMessage(
+          err instanceof Error ? err.message : 'Unable to send sign-in link right now.'
+        );
+      }
       setStep('error');
     }
   }

@@ -100,6 +100,46 @@ export async function mockSubmitArticleFeedback(
   return { ok: true };
 }
 
+export async function mockGetPortalMe(
+  user: PortalUser,
+  slug: string
+): Promise<{
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    initials: string;
+    orgs: PortalUser['orgs'];
+  };
+  tenant: {
+    id: number;
+    slug: string;
+    portalTitle: string;
+    defaultLanguage: string;
+    assistantEnabled: boolean;
+    demoMode: boolean;
+  };
+}> {
+  await delay();
+  return {
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      initials: user.initials,
+      orgs: user.orgs,
+    },
+    tenant: {
+      id: 0,
+      slug,
+      portalTitle: 'Nusa Support Portal',
+      defaultLanguage: 'en',
+      assistantEnabled: true,
+      demoMode: true,
+    },
+  };
+};
+
 export async function mockGetUserRequests(user: PortalUser): Promise<PortalRequest[]> {
   await delay();
   return [...(EXTRA_REQUESTS[user.id] || []), ...(MOCK_REQUESTS_BY_USER[user.id] || [])];

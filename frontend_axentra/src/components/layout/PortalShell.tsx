@@ -18,6 +18,7 @@ import {
 import { HeaderInlineSearch } from './HeaderInlineSearch';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { PortalUiProvider, usePortalUi } from '../../context/PortalUiContext';
+import { Spinner } from '../ui/Spinner';
 import { POPOVER_VARIANTS, SPRING_PILL } from '../../utils/motionPresets';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { USE_MOCK } from '../../services/apiClient';
@@ -42,7 +43,7 @@ function PortalShellInner() {
   const slug = usePortalSlug();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, authenticated, availableUsers, getPortalTitle, switchUser, logout } =
+  const { user, authenticated, booting, availableUsers, getPortalTitle, switchUser, logout } =
     usePortalSession();
   const { assistantOpen, toggleAssistant } = usePortalUi();
 
@@ -123,6 +124,14 @@ function PortalShellInner() {
 
   const activeNavKey: NavRoute['key'] | null =
     navItems.find((item) => isRouteActive(item.path, item.key))?.key ?? null;
+
+  if (!USE_MOCK && booting) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#EAEFF7] text-[#315CEB]">
+        <Spinner size={28} />
+      </div>
+    );
+  }
 
   if (!USE_MOCK && !authenticated) {
     return <Navigate to={`${basePath}/login`} replace />;

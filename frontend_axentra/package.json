@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:real": "vite --mode real",
     "build": "tsc -b && vite build",
+    "build:real": "tsc -b && vite build --mode real",
     "preview": "vite preview"
   },
   "dependencies": {

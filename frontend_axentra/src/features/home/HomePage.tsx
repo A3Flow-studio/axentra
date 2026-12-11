@@ -21,8 +21,7 @@ import { SkeletonCard } from '../../components/ui/Spinner';
 import { usePortalSession, type ScopeFilter } from '../../context/PortalSessionContext';
 import { usePortalUi } from '../../context/PortalUiContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { mockGetPortalHome } from '../../mocks/handlers';
-import { apiFetch, USE_MOCK } from '../../services/apiClient';
+import { getPortalHome } from '../../api/portalApi';
 import type { PortalArticle, PortalRequest } from '../../types/portal';
 import { formatPortalDate, getBadgeTone } from '../../utils/portalHelpers';
 
@@ -53,20 +52,7 @@ export function HomePage() {
     setLoading(true);
     setHasError(false);
 
-    const load = USE_MOCK
-      ? mockGetPortalHome(user)
-      : Promise.all([
-          apiFetch<{ articles: PortalArticle[] }>(`/portal/${slug}/articles`, {
-            signal: controller.signal,
-          }),
-          apiFetch<{ requests: PortalRequest[] }>(`/portal/${slug}/requests`, {
-            signal: controller.signal,
-          }),
-        ]).then(([artRes, reqRes]) => ({
-          orgArticles: artRes.articles.filter((a) => a.audienceBadge === 'org'),
-          generalArticles: artRes.articles.filter((a) => a.audienceBadge === 'public'),
-          requests: reqRes.requests,
-        }));
+    const load = getPortalHome(slug, user, { signal: controller.signal });
 
     load
       .then((data) => {
