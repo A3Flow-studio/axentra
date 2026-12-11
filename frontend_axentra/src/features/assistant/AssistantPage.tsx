@@ -126,6 +126,9 @@ export function AssistantPage() {
   const orgDisplay = user.orgs.map((o) => o.name).join(' + ') || user.email;
   const lastUserQuestion =
     [...messages].reverse().find((m) => m.role === 'user')?.content || question;
+  const lastAssistantAnswer =
+    [...messages].reverse().find((m) => m.role === 'assistant')?.content || '';
+  const escalateDetails = lastAssistantAnswer.trim().slice(0, 500);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
@@ -220,9 +223,12 @@ export function AssistantPage() {
 
                   <div className="flex justify-end pt-1">
                     <Link
-                      to={`/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
-                        lastUserQuestion
-                      )}`}
+                      to={
+                        `/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
+                          lastUserQuestion
+                        )}` +
+                        (escalateDetails ? `&details=${encodeURIComponent(escalateDetails)}` : '')
+                      }
                       className="inline-flex min-h-6 items-center gap-1 px-2 text-xs font-semibold text-[#315CEB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded"
                     >
                       <IconPlus size={13} />
@@ -313,7 +319,7 @@ export function AssistantPage() {
             lastUserQuestion.trim()
               ? `/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
                   lastUserQuestion.trim()
-                )}`
+                )}` + (escalateDetails ? `&details=${encodeURIComponent(escalateDetails)}` : '')
               : `/portal/${slug}/requests?new=1`
           }
           className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}

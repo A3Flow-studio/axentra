@@ -14,9 +14,7 @@ import { Input } from '../../components/ui/Input';
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { mockRequestMagicLink } from '../../mocks/handlers';
-import { apiFetch, USE_REAL_AUTH_EMAIL } from '../../services/apiClient';
-import type { MagicLinkResult } from '../../types/portal';
+import { requestMagicLink } from '../../api/authApi';
 
 const SIMPLE_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -45,17 +43,7 @@ export function InvalidLinkPage() {
     setSubmitting(true);
     setErrorMessage('');
     try {
-      if (!USE_REAL_AUTH_EMAIL) {
-        await mockRequestMagicLink(cleaned);
-      } else {
-        await apiFetch<MagicLinkResult>(
-          `/portal/${encodeURIComponent(slug)}/auth/request-link`,
-          {
-            method: 'POST',
-            body: JSON.stringify({ email: cleaned, locale: i18n.language }),
-          }
-        );
-      }
+      await requestMagicLink(slug, cleaned, i18n.language);
       setSent(true);
     } catch (err) {
       setErrorMessage(

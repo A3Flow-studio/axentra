@@ -6,24 +6,20 @@ import { AxentraMark } from '../../components/ui/Icons';
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { apiFetch, USE_REAL_AUTH_EMAIL } from '../../services/apiClient';
-
-type VerifyResponse = { ok: boolean; email: string; tenantSlug: string };
+import { USE_REAL_AUTH_EMAIL } from '../../services/apiClient';
+import { verifyMagicLink, type VerifyLinkResult } from '../../api/authApi';
 
 // Deduplicate single-use token verification across React StrictMode double-effects.
-const inFlightVerifications = new Map<string, Promise<VerifyResponse>>();
+const inFlightVerifications = new Map<string, Promise<VerifyLinkResult>>();
 
-function verifyTokenOnce(slug: string, token: string): Promise<VerifyResponse> {
+function verifyTokenOnce(slug: string, token: string): Promise<VerifyLinkResult> {
   const key = `${slug}:${token}`;
   const existing = inFlightVerifications.get(key);
   if (existing) {
     return existing;
   }
 
-  const request = apiFetch<VerifyResponse>(
-    `/portal/${encodeURIComponent(slug)}/auth/verify?token=${encodeURIComponent(token)}`,
-    { method: 'GET' }
-  ).finally(() => {
+  const request = verifyMagicLink(slug, token).finally(() => {
     window.setTimeout(() => {
       inFlightVerifications.delete(key);
     }, 3000);

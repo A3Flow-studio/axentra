@@ -18,6 +18,7 @@
     "sentHelpNote": "Didn't receive the email? Check your spam folder or contact your account administrator.",
     "resendCountdown": "Resend available in {{seconds}}s",
     "resendReady": "Resend sign-in link",
+    "rateLimited": "Too many attempts. Please wait {{seconds}}s before trying again.",
     "differentEmail": "Use a different email",
     "demoPreview": "Preview portal directly as {{name}}",
     "testExpiredLink": "Preview invalid link screen",

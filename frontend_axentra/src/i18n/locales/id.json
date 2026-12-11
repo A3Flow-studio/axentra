@@ -18,6 +18,7 @@
     "sentHelpNote": "Belum menerima email? Periksa folder spam atau hubungi administrator akun Anda.",
     "resendCountdown": "Kirim ulang tersedia dalam {{seconds}} detik",
     "resendReady": "Kirim ulang link masuk",
+    "rateLimited": "Terlalu banyak percobaan. Tunggu {{seconds}} detik sebelum mencoba lagi.",
     "differentEmail": "Gunakan email lain",
     "demoPreview": "Buka pratinjau portal sebagai {{name}}",
     "testExpiredLink": "Pratinjau layar link tidak valid",

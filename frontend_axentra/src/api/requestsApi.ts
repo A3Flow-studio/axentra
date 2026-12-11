@@ -3,6 +3,7 @@ import {
   mockGetUserRequests,
   type CreateRequestInput as MockCreateRequestInput,
 } from '../mocks/handlers';
+import { apiFetch, USE_MOCK } from '../services/apiClient';
 import type { PortalRequest, PortalUser } from '../types/portal';
 
 export interface CreateRequestInput {
@@ -13,28 +14,52 @@ export interface CreateRequestInput {
 }
 
 /**
- * D11 request data access behind stable functions (mock-only for now).
- * UI components must call these instead of branching mock/real inline.
+ * D11 request data access behind stable functions.
+ * A06 adds the real GET/POST /requests transport with normalization here,
+ * so UI components stay untouched.
  */
 export async function getUserRequests(
-  _slug: string,
+  slug: string,
   user: PortalUser,
   opts?: { signal?: AbortSignal }
 ): Promise<PortalRequest[]> {
-  void opts?.signal;
-  return mockGetUserRequests(user);
+  if (USE_MOCK) {
+    void opts?.signal;
+    return mockGetUserRequests(user);
+  }
+  const res = await apiFetch<{ requests: PortalRequest[] }>(
+    `/portal/${encodeURIComponent(slug)}/requests`,
+    { signal: opts?.signal }
+  );
+  return res.requests;
 }
 
 export async function createRequest(
-  _slug: string,
+  slug: string,
   user: PortalUser,
   input: CreateRequestInput
 ): Promise<PortalRequest> {
-  const payload: MockCreateRequestInput = {
-    summary: input.summary,
-    description: input.details?.trim() || undefined,
-    orgName: input.orgName,
-    priority: input.priority ?? 'Normal',
-  };
-  return mockCreateRequest(user, payload);
+  const summary = input.summary.trim();
+  if (USE_MOCK) {
+    const payload: MockCreateRequestInput = {
+      summary,
+      description: input.details?.trim() || undefined,
+      orgName: input.orgName,
+      priority: input.priority ?? 'Normal',
+    };
+    return mockCreateRequest(user, payload);
+  }
+  const res = await apiFetch<PortalRequest | { request: PortalRequest }>(
+    `/portal/${encodeURIComponent(slug)}/requests`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        summary,
+        description: input.details?.trim() || undefined,
+        orgName: input.orgName || user.orgs[0]?.name,
+        priority: input.priority ?? 'Normal',
+      }),
+    }
+  );
+  return 'request' in res ? res.request : res;
 }

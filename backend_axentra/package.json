@@ -7,6 +7,8 @@
     "dev": "node --env-file-if-exists=.env --watch src/index.js",
     "start": "node --env-file-if-exists=.env src/index.js",
     "migrate": "node --env-file-if-exists=.env src/db/migrate.js",
+    "seed:local": "node --env-file-if-exists=.env scripts/seedLocalNusa.mjs",
+    "e2e:portal": "node --env-file-if-exists=.env scripts/e2ePortalApi.mjs",
     "test": "node --test tests/**/*.test.js"
   },
   "dependencies": {
