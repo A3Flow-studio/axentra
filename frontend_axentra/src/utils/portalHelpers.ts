@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { AudienceTone } from '../components/ui/AudienceBadge';
 import type { PortalArticle, PortalRequest } from '../types/portal';
 
@@ -30,7 +31,29 @@ export function formatPortalTitleFromSlug(slug: string): string {
 }
 
 export function isRequestOpen(req: PortalRequest): boolean {
-  return req.status.toLowerCase() !== 'resolved';
+  const lower = req.status.trim().toLowerCase();
+  return lower !== 'resolved' && lower !== 'closed';
+}
+
+export function getRequestStatusKey(status: string): string | null {
+  const lower = status.trim().toLowerCase();
+  if (lower === 'open') return 'open';
+  if (lower === 'in progress' || lower === 'in_progress') return 'inProgress';
+  if (
+    lower === 'waiting for customer' ||
+    lower === 'waiting for you' ||
+    lower === 'pending customer' ||
+    lower === 'pending'
+  ) {
+    return 'waitingForYou';
+  }
+  if (lower === 'resolved' || lower === 'closed') return 'resolved';
+  return null;
+}
+
+export function formatRequestStatus(t: TFunction, status: string): string {
+  const key = getRequestStatusKey(status);
+  return key ? t(`portal.requests.status.${key}`) : status;
 }
 
 export function getRequestStatusBadge(status: string, surface: 'light' | 'dark'): string {

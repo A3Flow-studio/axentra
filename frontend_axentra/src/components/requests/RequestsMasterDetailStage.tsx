@@ -7,6 +7,7 @@ import type { PortalRequest } from '../../types/portal';
 import { EASE_OUT_EXPO } from '../../utils/motionPresets';
 import {
   formatPortalDate,
+  formatRequestStatus,
   getRequestStatusBadge,
   isRequestOpen,
 } from '../../utils/portalHelpers';
@@ -190,7 +191,7 @@ export function RequestsMasterDetailStage({
                               : getRequestStatusBadge(req.status, 'dark')
                           }`}
                         >
-                          {req.status}
+                          {formatRequestStatus(t, req.status)}
                         </span>
                       </div>
 
@@ -228,9 +229,9 @@ export function RequestsMasterDetailStage({
                     <span className="text-xl font-semibold tracking-tight text-white">
                       {selectedRequest.jsmRequestKey}
                     </span>
-                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                      {selectedRequest.status}
-                    </span>
+                      <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                        {formatRequestStatus(t, selectedRequest.status)}
+                      </span>
                   </div>
                 </div>
 
@@ -286,7 +287,9 @@ export function RequestsMasterDetailStage({
                     <span>{t('portal.stage.statusLabel')}</span>
                     <IconClock size={13} />
                   </div>
-                  <div className="text-sm font-semibold text-white">{selectedRequest.status}</div>
+                  <div className="text-sm font-semibold text-white">
+                    {formatRequestStatus(t, selectedRequest.status)}
+                  </div>
                 </div>
 
                 <div className="rounded-2xl border border-white/20 bg-white/12 p-3.5 flex flex-col justify-between gap-2.5">

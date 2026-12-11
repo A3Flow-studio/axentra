@@ -108,6 +108,12 @@
         "open": "Aktif",
         "resolved": "Selesai"
       },
+      "status": {
+        "open": "Terbuka",
+        "inProgress": "Sedang diproses",
+        "waitingForYou": "Menunggu Anda",
+        "resolved": "Selesai"
+      },
       "emptyTitle": "Belum ada permintaan di tampilan ini",
       "emptyDescription": "Butuh bantuan lebih lanjut? Buat permintaan bantuan baru untuk tim dukungan Anda.",
       "selectPrompt": "Pilih salah satu permintaan di daftar untuk melihat detail lengkap.",
@@ -122,6 +128,13 @@
       "priorityLabel": "Prioritas",
       "submit": "Kirim permintaan",
       "createdNotice": "Permintaan bantuan {{key}} berhasil dibuat.",
+      "success": {
+        "title": "Permintaan terkirim",
+        "body": "Permintaan bantuan {{key}} berhasil dibuat. Tim kami akan segera menghubungi Anda.",
+        "viewRequests": "Lihat permintaan saya",
+        "newRequest": "Buat permintaan lain",
+        "allRequests": "Kembali ke semua permintaan"
+      },
       "errorLoading": "Gagal memuat daftar permintaan saat ini.",
       "retry": "Coba lagi",
       "priority": {

@@ -1,33 +1,34 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { RequestsMasterDetailStage } from '../../components/requests/RequestsMasterDetailStage';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Chip } from '../../components/ui/Chip';
 import { FilterSelect } from '../../components/ui/FilterSelect';
-import { IconAlertCircle, IconBuilding, IconCheckCircle, IconInbox, IconPlus } from '../../components/ui/Icons';
+import { IconAlertCircle, IconBuilding, IconInbox, IconPlus } from '../../components/ui/Icons';
 import { Input } from '../../components/ui/Input';
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { mockCreateRequest, mockGetUserRequests } from '../../mocks/handlers';
-import { apiFetch, USE_MOCK } from '../../services/apiClient';
+import { createRequest, getUserRequests } from '../../api/requestsApi';
 import type { PortalRequest } from '../../types/portal';
 
 type RequestPriority = 'High' | 'Normal' | 'Low';
 
-export function RequestsPage() {
+export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) {
   const { t } = useTranslation();
   const slug = usePortalSlug();
+  const navigate = useNavigate();
   const { user } = usePortalSession();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const initialTicketParam = Number(searchParams.get('ticket'));
   const initialSelectedId =
     Number.isFinite(initialTicketParam) && initialTicketParam > 0 ? initialTicketParam : null;
+  const presetSummary = searchParams.get('summary') || searchParams.get('title') || '';
   const openFormByDefault =
-    searchParams.get('new') === '1' || Boolean(searchParams.get('summary'));
+    forceNew || searchParams.get('new') === '1' || Boolean(presetSummary);
 
   const [requests, setRequests] = useState<PortalRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,13 +37,12 @@ export function RequestsPage() {
 
   const [showNewForm, setShowNewForm] = useState(openFormByDefault);
   const [selectedOrgName, setSelectedOrgName] = useState<string>(user.orgs[0]?.name || '');
-  const [summary, setSummary] = useState(searchParams.get('summary') || '');
+  const [summary, setSummary] = useState(presetSummary);
   const [details, setDetails] = useState('');
   const [priority, setPriority] = useState<RequestPriority>('Normal');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [createdKey, setCreatedKey] = useState<string | null>(null);
-  const [focusedRequestId, setFocusedRequestId] = useState<number | null>(initialSelectedId);
+  const [focusedRequestId] = useState<number | null>(initialSelectedId);
 
   useEffect(() => {
     setSelectedOrgName(user.orgs[0]?.name || '');
@@ -52,9 +52,9 @@ export function RequestsPage() {
     if (searchParams.get('new') === '1') {
       setShowNewForm(true);
     }
-    const presetSummary = searchParams.get('summary');
-    if (presetSummary) {
-      setSummary(presetSummary);
+    const preset = searchParams.get('summary') || searchParams.get('title');
+    if (preset) {
+      setSummary(preset);
       setShowNewForm(true);
     }
   }, [searchParams]);
@@ -65,12 +65,7 @@ export function RequestsPage() {
     setLoading(true);
     setLoadError(false);
 
-    const load = USE_MOCK
-      ? mockGetUserRequests(user)
-      : apiFetch<{ requests: PortalRequest[] }>(
-          `/portal/${encodeURIComponent(slug)}/requests`,
-          { signal: controller.signal }
-        ).then((res) => res.requests);
+    const load = getUserRequests(slug, user, { signal: controller.signal });
 
     load
       .then((res) => {
@@ -95,37 +90,20 @@ export function RequestsPage() {
     if (!summary.trim()) return;
     setSubmitting(true);
     setSubmitError(null);
-    setCreatedKey(null);
 
     try {
-      const created = USE_MOCK
-        ? await mockCreateRequest(user, {
-            summary,
-            description: details,
-            orgName: selectedOrgName || user.orgs[0]?.name,
-            priority,
-          })
-        : await apiFetch<PortalRequest | { request: PortalRequest }>(
-            `/portal/${encodeURIComponent(slug)}/requests`,
-            {
-              method: 'POST',
-              body: JSON.stringify({
-                summary: summary.trim(),
-                description: details.trim() || undefined,
-                orgName: selectedOrgName || user.orgs[0]?.name,
-                priority,
-              }),
-            }
-          ).then((res) => ('request' in res ? res.request : res));
+      const created = await createRequest(slug, user, {
+        summary,
+        details,
+        orgName: selectedOrgName || user.orgs[0]?.name,
+        priority,
+      });
 
-      setRequests((prev) => [created, ...prev]);
-      setFocusedRequestId(created.id);
-      setCreatedKey(created.jsmRequestKey);
-      setSummary('');
-      setDetails('');
-      setPriority('Normal');
-      setShowNewForm(false);
-      setSearchParams({ ticket: String(created.id) }, { replace: true });
+      navigate(
+        `/portal/${encodeURIComponent(slug)}/requests/success?key=${encodeURIComponent(
+          created.jsmRequestKey
+        )}&id=${created.id}`
+      );
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : t('portal.requests.errorLoading')
@@ -158,17 +136,6 @@ export function RequestsPage() {
           <span>{showNewForm ? t('portal.filters.reset') : t('portal.createRequest')}</span>
         </Button>
       </div>
-
-      {createdKey && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex items-center gap-2.5 rounded-2xl border border-[#99F6E4] bg-[#CCFBF1]/70 px-4 py-3 text-sm font-medium text-[#0F766E]"
-        >
-          <IconCheckCircle size={18} className="shrink-0" />
-          <span>{t('portal.requests.createdNotice', { key: createdKey })}</span>
-        </div>
-      )}
 
       {showNewForm && (
         <Card className="p-5 sm:p-6 space-y-4">

@@ -108,6 +108,12 @@
         "open": "Open",
         "resolved": "Resolved"
       },
+      "status": {
+        "open": "Open",
+        "inProgress": "In progress",
+        "waitingForYou": "Waiting for you",
+        "resolved": "Resolved"
+      },
       "emptyTitle": "No requests in this view",
       "emptyDescription": "Need help beyond the guides? Open a new support request for your team.",
       "selectPrompt": "Select a request from the list to inspect full details.",
@@ -122,6 +128,13 @@
       "priorityLabel": "Priority",
       "submit": "Submit request",
       "createdNotice": "Support request {{key}} has been created.",
+      "success": {
+        "title": "Request submitted",
+        "body": "Your support request {{key}} has been created. Our team will get back to you soon.",
+        "viewRequests": "View my requests",
+        "newRequest": "Create another request",
+        "allRequests": "Back to all requests"
+      },
       "errorLoading": "Unable to load support requests right now.",
       "retry": "Try again",
       "priority": {
