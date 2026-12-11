@@ -89,7 +89,9 @@
       "statusLabel": "Status",
       "askAiTile": "Tanya AI",
       "newTicketTile": "Tiket baru",
-      "catalogHeading": "Katalog lengkap panduan"
+      "catalogHeading": "Katalog lengkap panduan",
+      "catalogEmptyTitle": "Tidak ada panduan yang cocok dengan filter",
+      "catalogEmptyDescription": "Coba hapus pencarian atau filter untuk melihat semua panduan yang tersedia untuk organisasi Anda."
     },
     "filters": {
       "activeFilters": "Filter aktif",

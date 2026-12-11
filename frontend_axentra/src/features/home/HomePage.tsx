@@ -5,6 +5,7 @@ import { PortalOverviewCards } from '../../components/home/PortalOverviewCards';
 import { PortalStageExplorer } from '../../components/home/PortalStageExplorer';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button, buttonClassName } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { FilterSelect, type FilterSelectOption } from '../../components/ui/FilterSelect';
 import {
   IconAlertCircle,
@@ -384,6 +385,17 @@ export function HomePage() {
             <SkeletonCard />
             <SkeletonCard />
           </div>
+        ) : catalogGuides.length === 0 ? (
+          <EmptyState
+            icon={<IconBook size={20} />}
+            title={t('portal.stage.catalogEmptyTitle')}
+            description={t('portal.stage.catalogEmptyDescription')}
+            action={
+              <Button size="sm" rounded="full" onClick={resetAllFilters}>
+                {t('portal.filters.reset')}
+              </Button>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {catalogGuides.map((article) => {

@@ -89,7 +89,9 @@
       "statusLabel": "Status",
       "askAiTile": "Ask AI",
       "newTicketTile": "New ticket",
-      "catalogHeading": "Full guide catalog"
+      "catalogHeading": "Full guide catalog",
+      "catalogEmptyTitle": "No guides match your filters",
+      "catalogEmptyDescription": "Try clearing the search or filters to see all guides available to your organization."
     },
     "filters": {
       "activeFilters": "Active filters",

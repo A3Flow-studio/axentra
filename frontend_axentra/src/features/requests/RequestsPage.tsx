@@ -12,6 +12,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { createRequest, getUserRequests } from '../../api/requestsApi';
+import { USE_MOCK } from '../../services/apiClient';
 import type { PortalRequest } from '../../types/portal';
 
 type RequestPriority = 'High' | 'Normal' | 'Low';
@@ -29,6 +30,8 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
   const presetSummary = searchParams.get('summary') || searchParams.get('title') || '';
   const openFormByDefault =
     forceNew || searchParams.get('new') === '1' || Boolean(presetSummary);
+  // D13 mock-only hook to preview the empty state without deleting data.
+  const forceEmpty = USE_MOCK && searchParams.get('empty') === '1';
 
   const [requests, setRequests] = useState<PortalRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,7 +68,9 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
     setLoading(true);
     setLoadError(false);
 
-    const load = getUserRequests(slug, user, { signal: controller.signal });
+    const load = forceEmpty
+      ? Promise.resolve([] as PortalRequest[])
+      : getUserRequests(slug, user, { signal: controller.signal });
 
     load
       .then((res) => {
@@ -83,7 +88,7 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
       active = false;
       controller.abort();
     };
-  }, [user, slug, reloadKey]);
+  }, [user, slug, reloadKey, forceEmpty]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
