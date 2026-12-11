@@ -16,8 +16,7 @@ import { SkeletonCard } from '../../components/ui/Spinner';
 import { usePortalSession, type ScopeFilter } from '../../context/PortalSessionContext';
 import { usePortalUi } from '../../context/PortalUiContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { mockSearchArticles } from '../../mocks/handlers';
-import { apiFetch, USE_MOCK } from '../../services/apiClient';
+import { searchArticles } from '../../api/searchApi';
 import type { PortalArticle } from '../../types/portal';
 import { formatPortalDate, getBadgeTone } from '../../utils/portalHelpers';
 
@@ -49,12 +48,7 @@ export function SearchPage() {
     setLoading(true);
     setHasError(false);
 
-    const load = USE_MOCK
-      ? mockSearchArticles(q, user)
-      : apiFetch<{ articles: PortalArticle[] }>(
-          `/portal/${encodeURIComponent(slug)}/search?q=${encodeURIComponent(q)}`,
-          { signal: controller.signal }
-        ).then((res) => res.articles);
+    const load = searchArticles(slug, q, user, { signal: controller.signal });
 
     load
       .then((items) => {
@@ -232,7 +226,7 @@ export function SearchPage() {
                     label={
                       item.audienceBadge === 'public'
                         ? t('portal.generalBadge')
-                        : t('portal.privateOrgBadge', { org: item.orgName || 'Org' })
+                        : t('portal.privateOrgBadge', { org: item.orgName || t('portal.orgFallback') })
                     }
                     tone={getBadgeTone(item)}
                   />

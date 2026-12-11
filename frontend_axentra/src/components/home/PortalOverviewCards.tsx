@@ -86,7 +86,7 @@ export function PortalOverviewCards({
   const openRequests = useMemo(() => requests.filter(isRequestOpen), [requests]);
   const resolvedCount = Math.max(0, requests.length - openRequests.length);
   const totalVisible = allArticles.length;
-  const primaryOrgLabel = user.orgs[0]?.name || 'Client Org';
+  const primaryOrgLabel = user.orgs[0]?.name || t('portal.orgFallback');
 
   const sparkPoints = useMemo(() => {
     const base = [16, 22, 20, 28, 34, 38 + openRequests.length * 4, 46 + requests.length * 3];

@@ -8,6 +8,7 @@ import { SearchPage } from '../features/search/SearchPage';
 import { ArticlePage } from '../features/article/ArticlePage';
 import { AssistantPage } from '../features/assistant/AssistantPage';
 import { RequestsPage } from '../features/requests/RequestsPage';
+import { RequestSuccessPage } from '../features/requests/RequestSuccessPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
 
 export function AppRoutes() {
@@ -22,6 +23,8 @@ export function AppRoutes() {
         <Route path="articles/:id" element={<ArticlePage />} />
         <Route path="assistant" element={<AssistantPage />} />
         <Route path="requests" element={<RequestsPage />} />
+        <Route path="requests/new" element={<RequestsPage forceNew />} />
+        <Route path="requests/success" element={<RequestSuccessPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/portal/nusa/login" replace />} />

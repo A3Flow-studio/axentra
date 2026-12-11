@@ -48,5 +48,7 @@ export interface AssistantMessage {
   role: 'user' | 'assistant';
   content: string;
   citations?: PortalArticle[];
+  kind?: 'answer' | 'fallback';
+  answered?: boolean;
   createdAt: string;
 }

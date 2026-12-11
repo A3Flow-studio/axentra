@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button, buttonClassName } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import {
   IconAlertCircle,
+  IconBook,
+  IconCheckCircle,
   IconClock,
   IconPlus,
   IconSearch,
@@ -17,8 +19,11 @@ import { SkeletonCard } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalUi } from '../../context/PortalUiContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { mockGetArticleById } from '../../mocks/handlers';
-import { apiFetch, USE_MOCK } from '../../services/apiClient';
+import {
+  getArticleById,
+  getRelatedArticles,
+  submitArticleFeedback as sendArticleFeedback,
+} from '../../api/articleApi';
 import type { PortalArticle } from '../../types/portal';
 import { formatPortalDate, getBadgeTone } from '../../utils/portalHelpers';
 
@@ -26,26 +31,27 @@ export function ArticlePage() {
   const { t, i18n } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const slug = usePortalSlug();
+  const navigate = useNavigate();
   const { user, getPortalTitle } = usePortalSession();
   const { openAssistant } = usePortalUi();
   const [article, setArticle] = useState<PortalArticle | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [feedbackState, setFeedbackState] = useState<
+    'idle' | 'submitting' | 'thanks' | 'error'
+  >('idle');
+  const [related, setRelated] = useState<PortalArticle[]>([]);
 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
     setLoading(true);
     setHasError(false);
+    setFeedbackState('idle');
 
     const articleId = Number(id);
-    const load = USE_MOCK
-      ? mockGetArticleById(articleId, user)
-      : apiFetch<{ article: PortalArticle } | PortalArticle>(
-          `/portal/${encodeURIComponent(slug)}/articles/${encodeURIComponent(String(id || ''))}`,
-          { signal: controller.signal }
-        ).then((res) => ('article' in res ? res.article : res));
+    const load = getArticleById(slug, articleId, user, { signal: controller.signal });
 
     load
       .then((res) => {
@@ -65,6 +71,61 @@ export function ArticlePage() {
       controller.abort();
     };
   }, [id, user, slug, reloadKey]);
+
+  useEffect(() => {
+    if (!article) {
+      setRelated([]);
+      return;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+    const load = getRelatedArticles(slug, article.category, article.id, user, {
+      signal: controller.signal,
+    });
+
+    load
+      .then((rows) => {
+        if (!active) return;
+        setRelated(rows);
+      })
+      .catch((err) => {
+        if (!active || (err instanceof DOMException && err.name === 'AbortError')) return;
+        setRelated([]);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [article, user, slug]);
+
+  async function submitFeedback(helpful: boolean) {
+    if (!article || feedbackState === 'submitting') return;
+    setFeedbackState('submitting');
+
+    if (helpful) {
+      try {
+        await sendArticleFeedback(slug, article.id, true);
+        setFeedbackState('thanks');
+      } catch {
+        setFeedbackState('error');
+      }
+      return;
+    }
+
+    try {
+      await sendArticleFeedback(slug, article.id, false);
+    } catch {
+      // Still escalate to a support request even if feedback logging fails.
+    }
+
+    navigate(
+      `/portal/${encodeURIComponent(slug)}/requests?new=1&summary=${encodeURIComponent(
+        `Question about: ${article.title}`
+      )}`
+    );
+  }
 
   const portalTitle = getPortalTitle(slug);
 
@@ -136,7 +197,7 @@ export function ArticlePage() {
                   label={
                     article.audienceBadge === 'public'
                       ? t('portal.generalBadge')
-                      : t('portal.privateOrgBadge', { org: article.orgName || 'Org' })
+                      : t('portal.privateOrgBadge', { org: article.orgName || t('portal.orgFallback') })
                   }
                   tone={getBadgeTone(article)}
                 />
@@ -187,6 +248,86 @@ export function ArticlePage() {
               </span>
             </div>
           </Card>
+
+          {/* Was this article helpful? */}
+          <Card className="p-5 sm:p-6 space-y-3">
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold text-[#101C36]">
+                {t('portal.article.helpfulTitle')}
+              </h2>
+              <p className="text-xs text-[#5B6784]">{t('portal.article.helpfulBody')}</p>
+            </div>
+
+            {feedbackState === 'thanks' ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center gap-2 rounded-xl border border-[#99F6E4] bg-[#CCFBF1]/70 px-3.5 py-2.5 text-xs font-medium text-[#0F766E]"
+              >
+                <IconCheckCircle size={16} className="shrink-0" />
+                <span>{t('portal.article.helpfulThanks')}</span>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    rounded="full"
+                    disabled={feedbackState === 'submitting'}
+                    onClick={() => void submitFeedback(true)}
+                  >
+                    <IconCheckCircle size={14} />
+                    <span>{t('portal.article.helpfulYes')}</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    rounded="full"
+                    disabled={feedbackState === 'submitting'}
+                    onClick={() => void submitFeedback(false)}
+                  >
+                    <IconAlertCircle size={14} />
+                    <span>{t('portal.article.helpfulNo')}</span>
+                  </Button>
+                </div>
+                {feedbackState === 'error' && (
+                  <p role="alert" className="text-xs text-[#991B1B]">
+                    {t('portal.article.helpfulError')}
+                  </p>
+                )}
+              </>
+            )}
+          </Card>
+
+          {related.length > 0 && (
+            <Card className="p-5 sm:p-6 space-y-3">
+              <h2 className="text-sm font-semibold text-[#101C36]">
+                {t('portal.article.relatedHeading')}
+              </h2>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {related.map((item) => (
+                  <Link
+                    key={item.id}
+                    to={`/portal/${slug}/articles/${item.id}`}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 text-xs transition-colors hover:border-[#315CEB] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2 font-medium text-[#101C36]">
+                      <IconBook size={14} className="shrink-0 text-[#315CEB]" />
+                      <span className="truncate">{item.title}</span>
+                    </span>
+                    <AudienceBadge
+                      label={
+                        item.audienceBadge === 'public'
+                          ? t('portal.generalBadge')
+                          : t('portal.privateOrgBadge', { org: item.orgName || t('portal.orgFallback') })
+                      }
+                      tone={getBadgeTone(item)}
+                    />
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          )}
 
           {/* Bottom Escalation Strip */}
           <Card className="p-5 sm:p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between bg-[#F1F5F9]/60">

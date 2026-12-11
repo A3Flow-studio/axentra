@@ -5,6 +5,7 @@ import { PortalOverviewCards } from '../../components/home/PortalOverviewCards';
 import { PortalStageExplorer } from '../../components/home/PortalStageExplorer';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button, buttonClassName } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { FilterSelect, type FilterSelectOption } from '../../components/ui/FilterSelect';
 import {
   IconAlertCircle,
@@ -194,7 +195,7 @@ export function HomePage() {
     [categories, orgArticles.length, generalArticles.length, t]
   );
 
-  const orgDisplay = user.orgs.map((o) => o.name).join(', ') || 'your organization';
+  const orgDisplay = user.orgs.map((o) => o.name).join(', ') || t('portal.orgFallback');
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-7 space-y-6">
@@ -384,6 +385,17 @@ export function HomePage() {
             <SkeletonCard />
             <SkeletonCard />
           </div>
+        ) : catalogGuides.length === 0 ? (
+          <EmptyState
+            icon={<IconBook size={20} />}
+            title={t('portal.stage.catalogEmptyTitle')}
+            description={t('portal.stage.catalogEmptyDescription')}
+            action={
+              <Button size="sm" rounded="full" onClick={resetAllFilters}>
+                {t('portal.filters.reset')}
+              </Button>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {catalogGuides.map((article) => {
@@ -391,7 +403,7 @@ export function HomePage() {
               const badgeText =
                 article.audienceBadge === 'public'
                   ? t('portal.generalBadge')
-                  : t('portal.privateOrgBadge', { org: article.orgName || 'Org' });
+                  : t('portal.privateOrgBadge', { org: article.orgName || t('portal.orgFallback') });
 
               return (
                 <Link

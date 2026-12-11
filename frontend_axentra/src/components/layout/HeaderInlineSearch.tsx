@@ -6,8 +6,8 @@ import { EASE_OUT_EXPO, POPOVER_VARIANTS, SPRING_PANEL } from '../../utils/motio
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalUi } from '../../context/PortalUiContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { mockGetUserRequests, mockSearchArticles } from '../../mocks/handlers';
-import { apiFetch, USE_MOCK } from '../../services/apiClient';
+import { searchArticles } from '../../api/searchApi';
+import { getUserRequests } from '../../api/requestsApi';
 import type { PortalArticle, PortalRequest } from '../../types/portal';
 import { getBadgeTone } from '../../utils/portalHelpers';
 import { AudienceBadge } from '../ui/AudienceBadge';
@@ -87,45 +87,23 @@ export function HeaderInlineSearch() {
     const timer = window.setTimeout(() => {
       setLoading(true);
 
-      const load = USE_MOCK
-        ? Promise.all([mockSearchArticles(trimmed, user), mockGetUserRequests(user)]).then(
-            ([foundGuides, allRequests]) => {
-              const lower = trimmed.toLowerCase();
-              const filteredReqs = !lower
-                ? allRequests.slice(0, 2)
-                : allRequests
-                    .filter(
-                      (r) =>
-                        r.jsmRequestKey.toLowerCase().includes(lower) ||
-                        r.summary.toLowerCase().includes(lower) ||
-                        r.status.toLowerCase().includes(lower)
-                    )
-                    .slice(0, 2);
-              return { guides: foundGuides.slice(0, 4), requests: filteredReqs };
-            }
-          )
-        : Promise.all([
-            apiFetch<{ articles: PortalArticle[] }>(
-              `/portal/${encodeURIComponent(slug)}/search?q=${encodeURIComponent(trimmed)}`,
-              { signal: controller.signal }
-            ),
-            apiFetch<{ requests: PortalRequest[] }>(
-              `/portal/${encodeURIComponent(slug)}/requests`,
-              { signal: controller.signal }
-            ),
-          ]).then(([artRes, reqRes]) => {
-            const lower = trimmed.toLowerCase();
-            const reqs = !lower
-              ? reqRes.requests.slice(0, 2)
-              : reqRes.requests
-                  .filter(
-                    (r) =>
-                      r.jsmRequestKey.toLowerCase().includes(lower) ||
-                      r.summary.toLowerCase().includes(lower)
-                  )
-                  .slice(0, 2);
-            return { guides: artRes.articles.slice(0, 4), requests: reqs };
-          });
+      const load = Promise.all([
+        searchArticles(slug, trimmed, user, { signal: controller.signal }),
+        getUserRequests(slug, user, { signal: controller.signal }),
+      ]).then(([foundGuides, allRequests]) => {
+        const lower = trimmed.toLowerCase();
+        const filteredReqs = !lower
+          ? allRequests.slice(0, 2)
+          : allRequests
+              .filter(
+                (r) =>
+                  r.jsmRequestKey.toLowerCase().includes(lower) ||
+                  r.summary.toLowerCase().includes(lower) ||
+                  r.status.toLowerCase().includes(lower)
+              )
+              .slice(0, 2);
+        return { guides: foundGuides.slice(0, 4), requests: filteredReqs };
+      });
 
       load
         .then((res) => {
@@ -228,7 +206,7 @@ export function HeaderInlineSearch() {
                     label={
                       guide.audienceBadge === 'public'
                         ? t('portal.generalBadge')
-                        : guide.orgName || 'Org'
+                        : guide.orgName || t('portal.orgFallback')
                     }
                     tone={getBadgeTone(guide)}
                   />

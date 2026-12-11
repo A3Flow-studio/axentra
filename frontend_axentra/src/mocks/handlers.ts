@@ -92,6 +92,14 @@ export async function mockGetArticleById(
   return match;
 }
 
+export async function mockSubmitArticleFeedback(
+  _articleId: number,
+  _helpful: boolean
+): Promise<{ ok: boolean }> {
+  await delay(200);
+  return { ok: true };
+}
+
 export async function mockGetUserRequests(user: PortalUser): Promise<PortalRequest[]> {
   await delay();
   return [...(EXTRA_REQUESTS[user.id] || []), ...(MOCK_REQUESTS_BY_USER[user.id] || [])];
@@ -131,9 +139,29 @@ export async function mockCreateRequest(
 export async function mockAskAssistant(
   question: string,
   user: PortalUser
-): Promise<{ answer: string; citations: PortalArticle[] }> {
+): Promise<{
+  answer: string;
+  citations: PortalArticle[];
+  answered?: boolean;
+  fallbackMode?: 'search_only';
+  quotaRetryAfterSec?: number;
+}> {
   await delay(320);
+
+  if (/\bquota\b/i.test(question)) {
+    return { answer: '', citations: [], quotaRetryAfterSec: 60 };
+  }
+
   const visible = MOCK_ALL_ARTICLES.filter((a) => isArticleVisibleToUser(a, user));
+
+  if (/\bllm-down\b/i.test(question)) {
+    return {
+      answer:
+        'The AI assistant is temporarily unavailable. These are the most relevant guides we found for your question.',
+      citations: visible.slice(0, 3),
+      fallbackMode: 'search_only',
+    };
+  }
   const tokens = question
     .toLowerCase()
     .split(/[^a-z0-9]+/)

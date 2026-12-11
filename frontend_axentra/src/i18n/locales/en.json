@@ -1,6 +1,7 @@
 {
   "portal": {
     "brandLabel": "Client portal",
+    "orgFallback": "Organization",
     "skipToContent": "Skip to main content",
     "toggleLanguage": "Switch language",
     "accountMenuLabel": "Account menu for {{name}}",
@@ -88,7 +89,9 @@
       "statusLabel": "Status",
       "askAiTile": "Ask AI",
       "newTicketTile": "New ticket",
-      "catalogHeading": "Full guide catalog"
+      "catalogHeading": "Full guide catalog",
+      "catalogEmptyTitle": "No guides match your filters",
+      "catalogEmptyDescription": "Try clearing the search or filters to see all guides available to your organization."
     },
     "filters": {
       "activeFilters": "Active filters",
@@ -108,6 +111,12 @@
         "open": "Open",
         "resolved": "Resolved"
       },
+      "status": {
+        "open": "Open",
+        "inProgress": "In progress",
+        "waitingForYou": "Waiting for you",
+        "resolved": "Resolved"
+      },
       "emptyTitle": "No requests in this view",
       "emptyDescription": "Need help beyond the guides? Open a new support request for your team.",
       "selectPrompt": "Select a request from the list to inspect full details.",
@@ -122,6 +131,13 @@
       "priorityLabel": "Priority",
       "submit": "Submit request",
       "createdNotice": "Support request {{key}} has been created.",
+      "success": {
+        "title": "Request submitted",
+        "body": "Your support request {{key}} has been created. Our team will get back to you soon.",
+        "viewRequests": "View my requests",
+        "newRequest": "Create another request",
+        "allRequests": "Back to all requests"
+      },
       "errorLoading": "Unable to load support requests right now.",
       "retry": "Try again",
       "priority": {
@@ -152,7 +168,14 @@
       "privateNote": "Private to {{org}} · Visible only to authorized members of your organization.",
       "publicNote": "General guide · Available to all organizations on {{portal}}.",
       "stillNeedHelp": "Still need help with this topic?",
-      "stillNeedHelpBody": "Ask our scoped assistant for step-by-step guidance or open a ticket with support."
+      "stillNeedHelpBody": "Ask our scoped assistant for step-by-step guidance or open a ticket with support.",
+      "helpfulTitle": "Was this guide helpful?",
+      "helpfulBody": "Your feedback helps us improve the documentation.",
+      "helpfulYes": "Yes, helpful",
+      "helpfulNo": "Not helpful",
+      "helpfulThanks": "Thanks for your feedback.",
+      "helpfulError": "Could not save your feedback. Please try again.",
+      "relatedHeading": "Related guides"
     },
     "assistant": {
       "title": "AI Assistant",
@@ -166,6 +189,11 @@
       "sourcesHeading": "Sources used",
       "escalate": "Need human support? Open a request",
       "errorMessage": "Unable to reach the assistant right now. Please try again.",
+      "fallbackNotice": "Search-only mode",
+      "fallbackMessage": "The AI assistant is temporarily unavailable. These are the most relevant guides we found for your question.",
+      "limitTitle": "Daily assistant limit reached",
+      "limitBody": "Your organization has reached its AI assistant limit for today. You can still search guides or open a support request.",
+      "limitRetryIn": "Try again in about {{seconds}} seconds.",
       "closePanel": "Close assistant",
       "clearChat": "Clear",
       "openLabel": "Open AI Assistant",

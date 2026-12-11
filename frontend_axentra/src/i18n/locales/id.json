@@ -1,6 +1,7 @@
 {
   "portal": {
     "brandLabel": "Portal klien",
+    "orgFallback": "Organisasi",
     "skipToContent": "Lewati ke konten utama",
     "toggleLanguage": "Ganti bahasa",
     "accountMenuLabel": "Menu akun untuk {{name}}",
@@ -88,7 +89,9 @@
       "statusLabel": "Status",
       "askAiTile": "Tanya AI",
       "newTicketTile": "Tiket baru",
-      "catalogHeading": "Katalog lengkap panduan"
+      "catalogHeading": "Katalog lengkap panduan",
+      "catalogEmptyTitle": "Tidak ada panduan yang cocok dengan filter",
+      "catalogEmptyDescription": "Coba hapus pencarian atau filter untuk melihat semua panduan yang tersedia untuk organisasi Anda."
     },
     "filters": {
       "activeFilters": "Filter aktif",
@@ -108,6 +111,12 @@
         "open": "Aktif",
         "resolved": "Selesai"
       },
+      "status": {
+        "open": "Terbuka",
+        "inProgress": "Sedang diproses",
+        "waitingForYou": "Menunggu Anda",
+        "resolved": "Selesai"
+      },
       "emptyTitle": "Belum ada permintaan di tampilan ini",
       "emptyDescription": "Butuh bantuan lebih lanjut? Buat permintaan bantuan baru untuk tim dukungan Anda.",
       "selectPrompt": "Pilih salah satu permintaan di daftar untuk melihat detail lengkap.",
@@ -122,6 +131,13 @@
       "priorityLabel": "Prioritas",
       "submit": "Kirim permintaan",
       "createdNotice": "Permintaan bantuan {{key}} berhasil dibuat.",
+      "success": {
+        "title": "Permintaan terkirim",
+        "body": "Permintaan bantuan {{key}} berhasil dibuat. Tim kami akan segera menghubungi Anda.",
+        "viewRequests": "Lihat permintaan saya",
+        "newRequest": "Buat permintaan lain",
+        "allRequests": "Kembali ke semua permintaan"
+      },
       "errorLoading": "Gagal memuat daftar permintaan saat ini.",
       "retry": "Coba lagi",
       "priority": {
@@ -152,7 +168,14 @@
       "privateNote": "Privat untuk {{org}} · Hanya dapat dilihat oleh anggota organisasi yang berwenang.",
       "publicNote": "Panduan umum · Tersedia untuk seluruh organisasi di {{portal}}.",
       "stillNeedHelp": "Masih membutuhkan bantuan untuk topik ini?",
-      "stillNeedHelpBody": "Tanyakan asisten kami atau buat tiket langsung ke tim dukungan."
+      "stillNeedHelpBody": "Tanyakan asisten kami atau buat tiket langsung ke tim dukungan.",
+      "helpfulTitle": "Apakah panduan ini membantu?",
+      "helpfulBody": "Masukan Anda membantu kami memperbaiki dokumentasi.",
+      "helpfulYes": "Ya, membantu",
+      "helpfulNo": "Tidak membantu",
+      "helpfulThanks": "Terima kasih atas masukan Anda.",
+      "helpfulError": "Gagal menyimpan masukan. Silakan coba lagi.",
+      "relatedHeading": "Panduan terkait"
     },
     "assistant": {
       "title": "Asisten AI",
@@ -166,6 +189,11 @@
       "sourcesHeading": "Sumber panduan",
       "escalate": "Butuh bantuan tim? Buat permintaan bantuan",
       "errorMessage": "Asisten tidak dapat dijangkau saat ini. Silakan coba lagi.",
+      "fallbackNotice": "Mode pencarian saja",
+      "fallbackMessage": "Asisten AI sedang tidak tersedia. Berikut panduan yang paling relevan dengan pertanyaan Anda.",
+      "limitTitle": "Batas harian asisten tercapai",
+      "limitBody": "Organisasi Anda telah mencapai batas asisten AI hari ini. Anda masih bisa mencari panduan atau membuat permintaan bantuan.",
+      "limitRetryIn": "Coba lagi dalam sekitar {{seconds}} detik.",
       "closePanel": "Tutup asisten",
       "clearChat": "Bersihkan",
       "openLabel": "Buka Asisten AI",

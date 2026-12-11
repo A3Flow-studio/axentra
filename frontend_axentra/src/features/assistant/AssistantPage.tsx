@@ -15,8 +15,7 @@ import {
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { mockAskAssistant } from '../../mocks/handlers';
-import { apiFetch, USE_MOCK } from '../../services/apiClient';
+import { askAssistant, searchAssistantFallback } from '../../api/assistantApi';
 import type { AssistantMessage, PortalArticle } from '../../types/portal';
 import { getBadgeTone } from '../../utils/portalHelpers';
 
@@ -29,7 +28,11 @@ export function AssistantPage() {
   const [question, setQuestion] = useState(params.get('q') || '');
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const [error, setError] = useState<{
+    type: 'quota' | 'network';
+    retryAfterSec?: number;
+  } | null>(null);
+  const [failedQuestion, setFailedQuestion] = useState<string | null>(null);
 
   // Sync URL ?q= parameter cleanly when navigating from Search or Guide pages
   useEffect(() => {
@@ -42,7 +45,8 @@ export function AssistantPage() {
   // Prevent cross-organization leakage if active client/persona changes
   useEffect(() => {
     setMessages([]);
-    setHasError(false);
+    setError(null);
+    setFailedQuestion(null);
   }, [user.id]);
 
   async function submitQuestion(rawText: string) {
@@ -59,29 +63,50 @@ export function AssistantPage() {
     setMessages((prev) => [...prev, userMsg]);
     setQuestion('');
     setSubmitting(true);
-    setHasError(false);
+    setError(null);
+    setFailedQuestion(null);
 
     try {
-      const result = USE_MOCK
-        ? await mockAskAssistant(trimmed, user)
-        : await apiFetch<{ answer: string; citations?: PortalArticle[] }>(
-            `/portal/${encodeURIComponent(slug)}/chat`,
-            {
-              method: 'POST',
-              body: JSON.stringify({ question: trimmed }),
-            }
-          );
+      const result = await askAssistant(slug, trimmed, user);
+
+      if (result.quotaRetryAfterSec !== undefined) {
+        setError({ type: 'quota', retryAfterSec: result.quotaRetryAfterSec });
+        setFailedQuestion(trimmed);
+        return;
+      }
 
       const assistantMsg: AssistantMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
         content: result.answer,
         citations: result.citations || [],
+        kind: result.fallbackMode === 'search_only' ? 'fallback' : 'answer',
+        answered: result.answered,
         createdAt: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch {
-      setHasError(true);
+      setFailedQuestion(trimmed);
+      setError({ type: 'network' });
+
+      try {
+        const top = await searchAssistantFallback(slug, trimmed, user);
+        if (top.length > 0) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `assistant-${Date.now()}`,
+              role: 'assistant',
+              content: t('portal.assistant.fallbackMessage'),
+              citations: top,
+              kind: 'fallback',
+              createdAt: new Date().toISOString(),
+            },
+          ]);
+        }
+      } catch {
+        // Search fallback is best-effort; the retry banner remains available.
+      }
     } finally {
       setSubmitting(false);
     }
@@ -154,6 +179,13 @@ export function AssistantPage() {
                   key={msg.id}
                   className="rounded-2xl border border-[#C7DCFE] bg-[#DCEBFE]/45 p-4 space-y-3 text-sm text-[#101C36]"
                 >
+                  {msg.kind === 'fallback' && (
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#92400E]">
+                      <IconAlertCircle size={13} className="shrink-0" />
+                      <span>{t('portal.assistant.fallbackNotice')}</span>
+                    </div>
+                  )}
+
                   <p className="leading-relaxed">{msg.content}</p>
 
                   {msg.citations && msg.citations.length > 0 && (
@@ -176,7 +208,7 @@ export function AssistantPage() {
                               label={
                                 cite.audienceBadge === 'public'
                                   ? t('portal.generalBadge')
-                                  : cite.orgName || 'Org'
+                                  : cite.orgName || t('portal.orgFallback')
                               }
                               tone={getBadgeTone(cite)}
                             />
@@ -210,13 +242,51 @@ export function AssistantPage() {
           </div>
         )}
 
-        {hasError && (
+        {error?.type === 'network' && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B]"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B]"
           >
-            <IconAlertCircle size={16} className="shrink-0" />
-            <span>{t('portal.assistant.errorMessage')}</span>
+            <div className="flex items-center gap-2">
+              <IconAlertCircle size={16} className="shrink-0" />
+              <span>{t('portal.assistant.errorMessage')}</span>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              rounded="full"
+              disabled={submitting || !failedQuestion}
+              onClick={() => failedQuestion && void submitQuestion(failedQuestion)}
+            >
+              {t('portal.requests.retry')}
+            </Button>
+          </div>
+        )}
+
+        {error?.type === 'quota' && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-3 text-xs text-[#92400E]"
+          >
+            <div className="flex items-start gap-2">
+              <IconAlertCircle size={16} className="mt-0.5 shrink-0" />
+              <div className="space-y-0.5">
+                <div className="font-semibold">{t('portal.assistant.limitTitle')}</div>
+                <p>{t('portal.assistant.limitBody')}</p>
+                {error.retryAfterSec ? (
+                  <p>{t('portal.assistant.limitRetryIn', { seconds: error.retryAfterSec })}</p>
+                ) : null}
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              rounded="full"
+              disabled={submitting || !failedQuestion}
+              onClick={() => failedQuestion && void submitQuestion(failedQuestion)}
+            >
+              {t('portal.requests.retry')}
+            </Button>
           </div>
         )}
 
