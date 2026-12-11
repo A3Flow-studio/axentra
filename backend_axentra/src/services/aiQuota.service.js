@@ -1,20 +1,24 @@
+import { env } from '../config/env.js';
 import { pruneExpiredMap, startMapPruner } from '../utils/expiringMap.js';
 
 /**
- * Task A04: AI usage quota enforcement.
+ * Task A04 & J05: AI usage quota & global LLM monthly budget enforcement.
  * Enforces:
  * 1. Tenant assistant_enabled flag and daily_ai_limit against ai_usage (per UTC day).
- * 2. Per-user hourly question cap to prevent single-user abuse or cost spikes.
+ * 2. Global monthly LLM budget / question cap across all tenants (per UTC month).
+ * 3. Per-user hourly question cap to prevent single-user abuse or cost spikes.
  */
 
-export const DEFAULT_TENANT_DAILY_AI_LIMIT = 200;
-export const DEFAULT_USER_HOURLY_AI_LIMIT = 20;
+export const DEFAULT_TENANT_DAILY_AI_LIMIT = env.AI_TENANT_DAILY_DEFAULT_LIMIT;
+export const DEFAULT_USER_HOURLY_AI_LIMIT = env.AI_USER_HOURLY_LIMIT;
 export const USER_HOURLY_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 
 export const ASSISTANT_DISABLED_MESSAGE =
   'AI assistant is currently disabled by your workspace administrator.';
 export const TENANT_DAILY_LIMIT_MESSAGE =
   'Daily AI assistant limit reached for this portal. Please search the knowledge base or create a support request.';
+export const GLOBAL_MONTHLY_LIMIT_MESSAGE =
+  'Monthly AI assistant budget limit reached across the service. Please search the knowledge base or create a support request.';
 export const USER_HOURLY_LIMIT_MESSAGE =
   'Hourly AI question limit reached for your account. Please wait before asking another question, or create a support request.';
 
@@ -40,6 +44,125 @@ export function secondsUntilNextUtcMidnight(timestampMs = Date.now()) {
     0
   );
   return Math.max(1, Math.ceil((nextMidnightMs - timestampMs) / 1000));
+}
+
+export function formatUtcMonth(timestampMs = Date.now()) {
+  return new Date(timestampMs).toISOString().slice(0, 7);
+}
+
+export function getUtcMonthBounds(timestampMs = Date.now()) {
+  const d = new Date(timestampMs);
+  const year = d.getUTCFullYear();
+  const monthIdx = d.getUTCMonth();
+  const startDate = new Date(Date.UTC(year, monthIdx, 1)).toISOString().slice(0, 10);
+  const nextMonthStartDate = new Date(Date.UTC(year, monthIdx + 1, 1)).toISOString().slice(0, 10);
+  return {
+    month: startDate.slice(0, 7),
+    startDate,
+    nextMonthStartDate,
+  };
+}
+
+export function secondsUntilNextUtcMonth(timestampMs = Date.now()) {
+  const d = new Date(timestampMs);
+  const nextMonthMs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 0, 0, 0, 0);
+  return Math.max(1, Math.ceil((nextMonthMs - timestampMs) / 1000));
+}
+
+/**
+ * Computes global monthly LLM question & USD budget limits from overrides or environment config (Task J05).
+ */
+export function resolveGlobalMonthlyBudgetConfig(overrides = {}) {
+  const rawBudgetUsd = Number(overrides.monthlyBudgetUsd ?? env.LLM_MONTHLY_BUDGET_USD);
+  const monthlyBudgetUsd = Number.isFinite(rawBudgetUsd) && rawBudgetUsd >= 0 ? rawBudgetUsd : 25;
+
+  const rawCostPerQ = Number(
+    overrides.estimatedCostPerQuestionUsd ?? env.LLM_ESTIMATED_COST_PER_QUESTION_USD
+  );
+  const estimatedCostPerQuestionUsd =
+    Number.isFinite(rawCostPerQ) && rawCostPerQ > 0 ? rawCostPerQ : 0.003;
+
+  const rawQuestionLimit = Number(
+    overrides.monthlyQuestionLimit ?? env.LLM_GLOBAL_MONTHLY_QUESTION_LIMIT
+  );
+  const monthlyQuestionLimit =
+    Number.isInteger(rawQuestionLimit) && rawQuestionLimit >= 0 ? rawQuestionLimit : 0;
+
+  const rawThreshold = Number(overrides.alertThresholdPercent ?? env.LLM_ALERT_THRESHOLD_PERCENT);
+  const alertThresholdPercent =
+    Number.isFinite(rawThreshold) && rawThreshold >= 1 && rawThreshold <= 100 ? rawThreshold : 80;
+
+  const effectiveQuestionLimit =
+    monthlyQuestionLimit > 0
+      ? monthlyQuestionLimit
+      : monthlyBudgetUsd > 0
+      ? Math.max(1, Math.floor(monthlyBudgetUsd / estimatedCostPerQuestionUsd))
+      : 0;
+
+  return {
+    monthlyBudgetUsd,
+    estimatedCostPerQuestionUsd,
+    monthlyQuestionLimit,
+    effectiveQuestionLimit,
+    alertThresholdPercent,
+  };
+}
+
+/**
+ * Checks aggregate global monthly AI usage against configured USD/question budget (Task J05).
+ */
+export async function checkGlobalMonthlyAiBudget({
+  queryFn,
+  now = () => Date.now(),
+  ...budgetOverrides
+} = {}) {
+  const runQuery = await resolveQueryFn(queryFn);
+  const currentTime = now();
+  const { month, startDate, nextMonthStartDate } = getUtcMonthBounds(currentTime);
+  const config = resolveGlobalMonthlyBudgetConfig(budgetOverrides);
+
+  const usageRes = await runQuery(
+    `SELECT COALESCE(SUM(question_count), 0) AS monthly_questions
+     FROM ai_usage
+     WHERE usage_date >= $1 AND usage_date < $2`,
+    [startDate, nextMonthStartDate]
+  );
+
+  const used = Math.max(0, Number(usageRes?.rows?.[0]?.monthly_questions || 0));
+  const limit = config.effectiveQuestionLimit;
+  const estimatedCostUsd = Number((used * config.estimatedCostPerQuestionUsd).toFixed(4));
+  const percentUsed = limit > 0 ? Math.round((used / limit) * 100) : 0;
+  const remaining = limit > 0 ? Math.max(0, limit - used) : null;
+
+  if (limit > 0 && used >= limit) {
+    return {
+      allowed: false,
+      status: 429,
+      code: 'GLOBAL_MONTHLY_AI_BUDGET_EXCEEDED',
+      error: GLOBAL_MONTHLY_LIMIT_MESSAGE,
+      limit,
+      used,
+      remaining: 0,
+      month,
+      estimatedCostUsd,
+      monthlyBudgetUsd: config.monthlyBudgetUsd,
+      percentUsed,
+      alertThresholdPercent: config.alertThresholdPercent,
+      retryAfterSec: secondsUntilNextUtcMonth(currentTime),
+    };
+  }
+
+  return {
+    allowed: true,
+    limit,
+    used,
+    remaining,
+    month,
+    estimatedCostUsd,
+    monthlyBudgetUsd: config.monthlyBudgetUsd,
+    percentUsed,
+    alertThresholdPercent: config.alertThresholdPercent,
+  };
 }
 
 /**
@@ -230,13 +353,14 @@ export function createUserHourlyAiLimiter({
 }
 
 /**
- * Combined quota check: verifies tenant daily limit first, then consumes a per-user hourly slot.
+ * Combined quota check: verifies tenant daily limit, global monthly LLM budget, then consumes a per-user hourly slot.
  */
 export async function enforceAiQuota({
   tenantId,
   clientUserId,
   queryFn,
   userLimiter,
+  globalBudgetConfig,
   now = () => Date.now(),
 }) {
   const tenantQuota = await checkTenantDailyAiQuota({ tenantId, queryFn, now });
@@ -244,6 +368,21 @@ export async function enforceAiQuota({
     return {
       ...tenantQuota,
       tenantQuota,
+      globalBudget: null,
+      userQuota: null,
+    };
+  }
+
+  const globalBudget = await checkGlobalMonthlyAiBudget({
+    queryFn,
+    now,
+    ...(globalBudgetConfig || {}),
+  });
+  if (!globalBudget.allowed) {
+    return {
+      ...globalBudget,
+      tenantQuota,
+      globalBudget,
       userQuota: null,
     };
   }
@@ -258,6 +397,7 @@ export async function enforceAiQuota({
     return {
       ...userQuota,
       tenantQuota,
+      globalBudget,
       userQuota,
     };
   }
@@ -265,6 +405,77 @@ export async function enforceAiQuota({
   return {
     allowed: true,
     tenantQuota,
+    globalBudget,
     userQuota,
+  };
+}
+
+/**
+ * Returns live AI budget, quota, and abuse-cap telemetry for the Admin Console (Task J05).
+ */
+export async function getAiBudgetSummary({
+  tenantId,
+  queryFn,
+  now = () => Date.now(),
+  globalBudgetConfig,
+  notificationConfig = null,
+} = {}) {
+  const currentTime = now();
+  const [globalBudget, tenantQuota] = await Promise.all([
+    checkGlobalMonthlyAiBudget({ queryFn, now: () => currentTime, ...(globalBudgetConfig || {}) }),
+    tenantId ? checkTenantDailyAiQuota({ tenantId, queryFn, now: () => currentTime }) : null,
+  ]);
+
+  const globalStatus =
+    !globalBudget.allowed
+      ? 'exceeded'
+      : globalBudget.limit > 0 && globalBudget.percentUsed >= globalBudget.alertThresholdPercent
+      ? 'warning'
+      : 'ok';
+
+  let tenantSummary = null;
+  if (tenantQuota) {
+    const tenantLimit = tenantQuota.limit ?? DEFAULT_TENANT_DAILY_AI_LIMIT;
+    const tenantUsed = tenantQuota.used ?? 0;
+    const tenantPct = tenantLimit > 0 ? Math.round((tenantUsed / tenantLimit) * 100) : 0;
+    tenantSummary = {
+      date: tenantQuota.usageDate ?? formatUtcDate(currentTime),
+      assistantEnabled: tenantQuota.code !== 'ASSISTANT_DISABLED',
+      questionsUsed: tenantUsed,
+      dailyLimit: tenantLimit,
+      remaining: tenantQuota.remaining ?? 0,
+      percentUsed: tenantPct,
+      status: !tenantQuota.allowed
+        ? tenantQuota.code === 'ASSISTANT_DISABLED'
+          ? 'disabled'
+          : 'exceeded'
+        : tenantPct >= globalBudget.alertThresholdPercent
+        ? 'warning'
+        : 'ok',
+    };
+  }
+
+  return {
+    globalMonthly: {
+      month: globalBudget.month,
+      questionsUsed: globalBudget.used,
+      questionLimit: globalBudget.limit,
+      remaining: globalBudget.remaining,
+      estimatedCostUsd: globalBudget.estimatedCostUsd,
+      monthlyBudgetUsd: globalBudget.monthlyBudgetUsd,
+      percentUsed: globalBudget.percentUsed,
+      alertThresholdPercent: globalBudget.alertThresholdPercent,
+      status: globalStatus,
+    },
+    tenantDaily: tenantSummary,
+    limits: {
+      defaultTenantDailyAiLimit: env.AI_TENANT_DAILY_DEFAULT_LIMIT,
+      userHourlyAiLimit: env.AI_USER_HOURLY_LIMIT,
+      portalRequestHourlyLimit: env.PORTAL_REQUEST_HOURLY_LIMIT,
+      maxArticlesPerTenant: env.SYNC_MAX_ARTICLES_PER_TENANT,
+      maxArticleChars: env.SYNC_MAX_ARTICLE_CHARS,
+      maxRawHtmlChars: env.SYNC_MAX_RAW_HTML_CHARS,
+    },
+    notifications: notificationConfig,
   };
 }

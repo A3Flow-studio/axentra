@@ -349,3 +349,239 @@ export async function sendMagicLinkEmail(
     subject: rendered.subject,
   };
 }
+
+/**
+ * Renders an operational cost/quota alert email for administrators (Task J05).
+ */
+export function renderCostAlertEmail({
+  title,
+  severity = 'warning',
+  summary,
+  metrics = {},
+  actionNote = '',
+} = {}) {
+  const cleanSeverity = String(severity).toLowerCase() === 'critical' ? 'critical' : 'warning';
+  const cleanTitle = String(title || 'Axentra Cost & Quota Alert').trim();
+  const cleanSummary = String(summary || '').trim();
+  const cleanActionNote = String(actionNote || '').trim();
+  const badgeText = cleanSeverity === 'critical' ? 'CRITICAL' : 'WARNING';
+  const badgeBg = cleanSeverity === 'critical' ? '#B91C1C' : '#B45309';
+  const subjectPrefix = cleanSeverity === 'critical' ? '[Axentra CRITICAL]' : '[Axentra Alert]';
+  const subject = `${subjectPrefix} ${cleanTitle}`;
+
+  const entries = Object.entries(metrics || {}).filter(
+    ([, val]) => val !== undefined && val !== null && val !== ''
+  );
+
+  const metricsRowsHtml = entries
+    .map(
+      ([k, v]) =>
+        `<tr>
+          <td style="padding:6px 10px;border-bottom:1px solid #DFE1E6;font-size:13px;color:#44546F;font-weight:600;">${escapeHtml(k)}</td>
+          <td style="padding:6px 10px;border-bottom:1px solid #DFE1E6;font-size:13px;color:#172B4D;text-align:right;font-family:monospace;">${escapeHtml(String(v))}</td>
+        </tr>`
+    )
+    .join('');
+
+  const metricsBlockHtml =
+    entries.length > 0
+      ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0;border:1px solid #DFE1E6;border-radius:8px;overflow:hidden;">${metricsRowsHtml}</table>`
+      : '';
+
+  const actionBlockHtml = cleanActionNote
+    ? `<p style="margin:0 0 16px 0;padding:12px 14px;background-color:#F7F8F9;border-left:3px solid ${badgeBg};border-radius:4px;font-size:13px;line-height:20px;color:#172B4D;">${escapeHtml(cleanActionNote)}</p>`
+    : '';
+
+  const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml(subject)}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#F7F8F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#172B4D;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F7F8F9;padding:28px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:580px;background-color:#FFFFFF;border:1px solid #DFE1E6;border-radius:12px;overflow:hidden;">
+            <tr>
+              <td style="background-color:#101C36;padding:18px 24px;">
+                <span style="display:inline-block;padding:3px 9px;border-radius:999px;background-color:${badgeBg};color:#FFFFFF;font-size:11px;font-weight:700;letter-spacing:0.4px;vertical-align:middle;margin-right:8px;">${badgeText}</span>
+                <span style="font-size:15px;font-weight:700;color:#FFFFFF;vertical-align:middle;">Axentra Cost &amp; Abuse Protection</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px;">
+                <h1 style="margin:0 0 10px 0;font-size:19px;line-height:26px;font-weight:700;color:#172B4D;">${escapeHtml(cleanTitle)}</h1>
+                <p style="margin:0 0 18px 0;font-size:14px;line-height:21px;color:#44546F;">${escapeHtml(cleanSummary)}</p>
+                ${metricsBlockHtml}
+                ${actionBlockHtml}
+              </td>
+            </tr>
+            <tr>
+              <td style="background-color:#F7F8F9;padding:12px 24px;border-top:1px solid #DFE1E6;">
+                <p style="margin:0;font-size:12px;line-height:18px;color:#626F86;">Sent automatically by Axentra backend quota monitor.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  const metricsLines = entries.map(([k, v]) => `- ${k}: ${v}`);
+  const text = [
+    `[${badgeText}] ${cleanTitle}`,
+    '',
+    cleanSummary,
+    ...(metricsLines.length > 0 ? ['', ...metricsLines] : []),
+    ...(cleanActionNote ? ['', `Action: ${cleanActionNote}`] : []),
+    '',
+    '--',
+    'Sent automatically by Axentra backend quota monitor.',
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
+function normalizeRecipientList(to) {
+  const rawItems = Array.isArray(to) ? to : String(to ?? '').split(/[,;]/);
+  const unique = [];
+  const seen = new Set();
+  for (const raw of rawItems) {
+    const trimmed = String(raw ?? '').trim();
+    if (!trimmed) continue;
+    const validated = validateEmailAddress(trimmed, 'to');
+    const lower = validated.toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      unique.push(validated);
+    }
+  }
+  if (unique.length === 0) {
+    throw new EmailDeliveryError('At least one recipient email is required', {
+      status: 400,
+      code: 'INVALID_EMAIL_ADDRESS',
+    });
+  }
+  return unique;
+}
+
+/**
+ * Sends a cost/quota threshold alert email via Resend (or console/noop in dev/test) (Task J05).
+ */
+export async function sendCostAlertEmail(
+  { to, title, severity = 'warning', summary, metrics = {}, actionNote = '', idempotencyKey } = {},
+  options = {},
+) {
+  const recipients = normalizeRecipientList(to);
+  const { provider, apiKey, from, apiUrl, timeoutMs } = resolveEmailConfig(options);
+  const rendered = renderCostAlertEmail({ title, severity, summary, metrics, actionNote });
+
+  if (provider === 'console' || provider === 'noop') {
+    return {
+      ok: true,
+      provider,
+      messageId: `local-alert-${Date.now()}`,
+      from: from || 'onboarding@resend.dev',
+      to: recipients,
+      subject: rendered.subject,
+    };
+  }
+
+  if (provider !== 'resend') {
+    throw new EmailDeliveryError(`Unsupported EMAIL_PROVIDER: ${provider}`, {
+      status: 500,
+      provider,
+      code: 'UNSUPPORTED_EMAIL_PROVIDER',
+    });
+  }
+
+  if (!apiKey || apiKey.startsWith('replace-with-')) {
+    throw new EmailDeliveryError('EMAIL_API_KEY is missing or still a placeholder', {
+      status: 500,
+      provider,
+      code: 'EMAIL_API_KEY_MISSING',
+    });
+  }
+
+  const sender = validateEmailAddress(from, 'EMAIL_FROM');
+  const fetchFn = options.fetchFn ?? globalThis.fetch;
+  if (typeof fetchFn !== 'function') {
+    throw new EmailDeliveryError('Fetch API is unavailable in this runtime', {
+      status: 500,
+      provider,
+      code: 'FETCH_UNAVAILABLE',
+    });
+  }
+
+  const headers = {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = String(idempotencyKey).slice(0, 256);
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response;
+  try {
+    response = await fetchFn(apiUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        from: sender,
+        to: recipients,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+      }),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    const isAbort = err?.name === 'AbortError';
+    throw new EmailDeliveryError(
+      isAbort ? `Resend alert request timed out after ${timeoutMs}ms` : `Failed to reach Resend API: ${err?.message || 'network error'}`,
+      {
+        status: isAbort ? 504 : 502,
+        provider,
+        code: isAbort ? 'EMAIL_TIMEOUT' : 'EMAIL_NETWORK_ERROR',
+        retryable: true,
+        cause: err,
+      },
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+
+  if (!response.ok) {
+    const providerMessage = body?.message || body?.error || `HTTP ${response.status}`;
+    const retryable = response.status === 429 || response.status >= 500;
+    throw new EmailDeliveryError(`Resend alert delivery failed (${response.status}): ${providerMessage}`, {
+      status: response.status,
+      provider,
+      code: body?.name || 'RESEND_API_ERROR',
+      retryable,
+    });
+  }
+
+  return {
+    ok: true,
+    provider,
+    messageId: body?.id ?? null,
+    from: sender,
+    to: recipients,
+    subject: rendered.subject,
+  };
+}

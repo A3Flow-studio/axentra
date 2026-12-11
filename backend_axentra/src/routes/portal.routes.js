@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireSession } from '../middleware/requireSession.js';
-import { createLoginRateLimiter } from '../middleware/rateLimit.js';
+import { createLoginRateLimiter, createRequestRateLimiter } from '../middleware/rateLimit.js';
 import { createAiQuotaMiddleware } from '../middleware/aiQuota.js';
 import {
   parseCookies,
@@ -67,6 +67,7 @@ export function createPortalRouter({
   revokeSessionFn = revokeSession,
   requireSessionMiddleware = requireSession,
   loginRateLimitMiddleware = createLoginRateLimiter(),
+  requestRateLimitMiddleware = createRequestRateLimiter(),
   aiQuotaMiddleware = createAiQuotaMiddleware(),
   portalService = createPortalService(),
   chatService = createChatService(),
@@ -247,7 +248,7 @@ export function createPortalRouter({
       return next(err);
     }
   });
-  router.post('/requests', async (req, res, next) => {
+  router.post('/requests', requestRateLimitMiddleware, async (req, res, next) => {
     const parsed = createRequestBodySchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({

@@ -5,8 +5,11 @@ import {
   fetchJsmOrgUsers,
   fetchJsmOrganizations,
 } from '../clients/atlassian.client.js';
+import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
-import { htmlToPlainText } from './htmlToText.service.js';
+import { formatUtcDate } from './aiQuota.service.js';
+import { costAlertService } from './costAlert.service.js';
+import { DEFAULT_MAX_TEXT_LENGTH, htmlToPlainText } from './htmlToText.service.js';
 import { analyzeAudienceLabels } from './labelParser.service.js';
 import { getSystemToken } from './tenant.service.js';
 
@@ -615,12 +618,15 @@ export async function syncConfluenceArticles({
   tenantId,
   apiBaseUrl = null,
   systemToken = null,
-  maxPages = DEFAULT_SYNC_MAX_PAGES,
+  maxPages = env.SYNC_MAX_ARTICLES_PER_TENANT,
+  maxArticleChars = env.SYNC_MAX_ARTICLE_CHARS,
+  maxRawHtmlChars = env.SYNC_MAX_RAW_HTML_CHARS,
   labelDelayMs = DEFAULT_LABEL_FETCH_DELAY_MS,
   fetchPagesFn = fetchConfluencePages,
   fetchLabelsFn = fetchConfluencePageLabels,
   getSystemTokenFn = getSystemToken,
   htmlToTextFn = htmlToPlainText,
+  alertService = costAlertService,
   sleepFn = defaultSleep,
   queryFn,
   withTransactionFn,
@@ -640,6 +646,19 @@ export async function syncConfluenceArticles({
     throw new Error(`Tenant ${tenantId} not found`);
   }
 
+  const effectiveMaxPages =
+    Number.isInteger(Number(maxPages)) && Number(maxPages) > 0
+      ? Number(maxPages)
+      : DEFAULT_SYNC_MAX_PAGES;
+  const effectiveMaxArticleChars =
+    Number.isInteger(Number(maxArticleChars)) && Number(maxArticleChars) > 0
+      ? Number(maxArticleChars)
+      : DEFAULT_MAX_TEXT_LENGTH;
+  const effectiveMaxRawHtmlChars =
+    Number.isInteger(Number(maxRawHtmlChars)) && Number(maxRawHtmlChars) > 0
+      ? Number(maxRawHtmlChars)
+      : 500_000;
+
   if (!tenant.kb_space_id) {
     log.info(
       { tenantId, cloudId: tenant.cloud_id },
@@ -653,6 +672,10 @@ export async function syncConfluenceArticles({
       articlesVisible: 0,
       unlabeledCount: 0,
       orgsFound: 0,
+      articlesCapped: false,
+      articlesTruncated: 0,
+      maxArticlesPerTenant: effectiveMaxPages,
+      maxArticleChars: effectiveMaxArticleChars,
       kbSpaceConfigured: false,
     };
   }
@@ -670,12 +693,17 @@ export async function syncConfluenceArticles({
     cloudId: tenant.cloud_id,
     systemToken: effectiveToken,
     spaceId: tenant.kb_space_id,
-    maxPages,
+    maxPages: effectiveMaxPages,
   });
 
+  const boundedPages = Array.isArray(pages) ? pages.slice(0, effectiveMaxPages) : [];
+  const articlesCapped =
+    (Array.isArray(pages) && pages.length > boundedPages.length) ||
+    boundedPages.length >= effectiveMaxPages;
+
   const preparedPages = [];
-  for (let i = 0; i < pages.length; i += 1) {
-    const page = pages[i];
+  for (let i = 0; i < boundedPages.length; i += 1) {
+    const page = boundedPages[i];
     if (i > 0 && labelDelayMs > 0) {
       await sleepFn(labelDelayMs);
     }
@@ -709,6 +737,7 @@ export async function syncConfluenceArticles({
 
     let articlesUpserted = 0;
     let articlesSkipped = 0;
+    let articlesTruncated = 0;
     const audienceWarnings = [];
 
     for (const { page, cleanLabels } of preparedPages) {
@@ -731,7 +760,25 @@ export async function syncConfluenceArticles({
           [articleId, cleanLabels]
         );
       } else {
-        const bodyText = htmlToTextFn(page.bodyStorage || '');
+        const rawHtml = String(page.bodyStorage || '');
+        const rawHtmlTruncated = rawHtml.length > effectiveMaxRawHtmlChars;
+        const safeRawHtml = rawHtmlTruncated
+          ? rawHtml.slice(0, effectiveMaxRawHtmlChars)
+          : rawHtml;
+
+        let bodyText = htmlToTextFn(safeRawHtml, { maxLength: effectiveMaxArticleChars });
+        bodyText = typeof bodyText === 'string' ? bodyText : String(bodyText || '');
+        const plainTextTruncated =
+          rawHtmlTruncated ||
+          bodyText.length > effectiveMaxArticleChars ||
+          bodyText.endsWith('...');
+        if (bodyText.length > effectiveMaxArticleChars) {
+          bodyText = bodyText.slice(0, effectiveMaxArticleChars);
+        }
+        if (plainTextTruncated) {
+          articlesTruncated += 1;
+        }
+
         const sourceVersion =
           page.version !== null && page.version !== undefined ? Number(page.version) : null;
         const sourceUpdatedAt = page.updatedAt || null;
@@ -786,12 +833,11 @@ export async function syncConfluenceArticles({
     }
 
     let articlesDeleted = 0;
-    const isTruncated =
-      Number.isInteger(maxPages) && maxPages > 0 && preparedPages.length >= maxPages;
+    const isTruncated = articlesCapped;
 
     if (isTruncated) {
       log.warn(
-        { tenantId, maxPages },
+        { tenantId, maxPages: effectiveMaxPages },
         'Skipping deleted-article prune because Confluence sync reached maxPages cap'
       );
     } else {
@@ -819,10 +865,34 @@ export async function syncConfluenceArticles({
       articlesVisible: visibility.articlesVisible,
       unlabeledCount: visibility.unlabeledCount,
       orgsFound: orgIdByCode.size,
+      articlesCapped,
+      articlesTruncated,
+      maxArticlesPerTenant: effectiveMaxPages,
+      maxArticleChars: effectiveMaxArticleChars,
       kbSpaceConfigured: true,
       warnings: audienceWarnings,
     };
   });
+
+  if (articlesCapped) {
+    alertService
+      ?.notifyCostAlert?.({
+        alertKey: `sync-article-cap:${tenantId}:${formatUtcDate()}`,
+        severity: 'warning',
+        event: 'sync_article_cap_reached',
+        title: `Tenant ${tenantId} hit Confluence sync cap (${effectiveMaxPages} articles)`,
+        summary: `Confluence sync stopped at the configured per-tenant ceiling of ${effectiveMaxPages} articles to protect database and LLM prompt costs.`,
+        metrics: {
+          tenantId,
+          spaceId: tenant.kb_space_id,
+          articlesSynced: txResult.articlesFound,
+          maxArticlesPerTenant: effectiveMaxPages,
+          articlesTruncated: txResult.articlesTruncated,
+        },
+        actionNote: 'Increase SYNC_MAX_ARTICLES_PER_TENANT only if a larger knowledge base is approved.',
+      })
+      ?.catch?.(() => {});
+  }
 
   log.info(
     {
@@ -931,6 +1001,10 @@ export async function runTenantSync({
       usersSynced: Number(metrics.usersSynced ?? 0),
       membershipsRemoved: Number(metrics.membershipsRemoved ?? 0),
       jsmFallbackManual: Boolean(metrics.jsmFallbackManual),
+      articlesCapped: Boolean(metrics.articlesCapped),
+      articlesTruncated: Number(metrics.articlesTruncated ?? 0),
+      maxArticlesPerTenant: metrics.maxArticlesPerTenant ?? env.SYNC_MAX_ARTICLES_PER_TENANT,
+      maxArticleChars: metrics.maxArticleChars ?? env.SYNC_MAX_ARTICLE_CHARS,
     };
   } catch (err) {
     await failSyncRun({

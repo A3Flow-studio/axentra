@@ -4,7 +4,12 @@ import {
   createAssistantService,
   detectQuestionLanguage,
 } from './assistant.service.js';
-import { recordTenantAiUsage } from './aiQuota.service.js';
+import {
+  checkGlobalMonthlyAiBudget,
+  checkTenantDailyAiQuota,
+  recordTenantAiUsage,
+} from './aiQuota.service.js';
+import { costAlertService } from './costAlert.service.js';
 import { fetchOrgNameMap, formatPortalArticle } from './portal.service.js';
 
 const DEFAULT_CONVERSATION_LIMIT = 20;
@@ -43,6 +48,8 @@ export function createChatService({
   audienceFilter = createAudienceFilter({ queryFn }),
   assistantService = createAssistantService({ audienceFilter }),
   recordUsageFn = recordTenantAiUsage,
+  alertService = costAlertService,
+  globalBudgetConfig,
 } = {}) {
   async function resolveOrCreateConversation({ tenantId, clientUserId, conversationId = null }) {
     if (conversationId != null) {
@@ -144,6 +151,35 @@ export function createChatService({
 
     if (aiResult.usedLlm) {
       await recordUsageFn({ tenantId, queryFn });
+      try {
+        const [tenantQuota, globalBudget] = await Promise.all([
+          checkTenantDailyAiQuota({ tenantId, queryFn }),
+          checkGlobalMonthlyAiBudget({ queryFn, ...(globalBudgetConfig || {}) }),
+        ]);
+        if (tenantQuota && typeof tenantQuota.limit === 'number' && tenantQuota.limit > 0) {
+          await alertService?.evaluateAndNotifyUsage?.({
+            scope: 'tenant-daily',
+            tenantId,
+            periodKey: tenantQuota.usageDate,
+            used: tenantQuota.used,
+            limit: tenantQuota.limit,
+          });
+        }
+        if (globalBudget && typeof globalBudget.limit === 'number' && globalBudget.limit > 0) {
+          await alertService?.evaluateAndNotifyUsage?.({
+            scope: 'global-monthly',
+            tenantId: null,
+            periodKey: globalBudget.month,
+            used: globalBudget.used,
+            limit: globalBudget.limit,
+            estimatedCostUsd: globalBudget.estimatedCostUsd,
+            budgetUsd: globalBudget.monthlyBudgetUsd,
+            thresholdPercent: globalBudget.alertThresholdPercent,
+          });
+        }
+      } catch {
+        // Alert notifications must never break portal chat responses
+      }
     }
 
     const formattedSources = enrichSourcesOrgName(aiResult.sources || [], orgNameByCode);
