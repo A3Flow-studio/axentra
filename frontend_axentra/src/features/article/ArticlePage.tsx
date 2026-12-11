@@ -197,7 +197,7 @@ export function ArticlePage() {
                   label={
                     article.audienceBadge === 'public'
                       ? t('portal.generalBadge')
-                      : t('portal.privateOrgBadge', { org: article.orgName || 'Org' })
+                      : t('portal.privateOrgBadge', { org: article.orgName || t('portal.orgFallback') })
                   }
                   tone={getBadgeTone(article)}
                 />
@@ -319,7 +319,7 @@ export function ArticlePage() {
                       label={
                         item.audienceBadge === 'public'
                           ? t('portal.generalBadge')
-                          : t('portal.privateOrgBadge', { org: item.orgName || 'Org' })
+                          : t('portal.privateOrgBadge', { org: item.orgName || t('portal.orgFallback') })
                       }
                       tone={getBadgeTone(item)}
                     />

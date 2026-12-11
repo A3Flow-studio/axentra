@@ -1,6 +1,7 @@
 {
   "portal": {
     "brandLabel": "Client portal",
+    "orgFallback": "Organization",
     "skipToContent": "Skip to main content",
     "toggleLanguage": "Switch language",
     "accountMenuLabel": "Account menu for {{name}}",

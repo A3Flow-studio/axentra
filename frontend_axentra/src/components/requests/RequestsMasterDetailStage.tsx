@@ -241,7 +241,7 @@ export function RequestsMasterDetailStage({
                   </div>
                   <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-white">
                     <IconBuilding size={15} className="text-[#99F6E4]" />
-                    <span>{selectedRequest.orgName || primaryOrgName || 'Client Org'}</span>
+                    <span>{selectedRequest.orgName || primaryOrgName || t('portal.orgFallback')}</span>
                   </div>
                 </div>
 
@@ -297,9 +297,9 @@ export function RequestsMasterDetailStage({
                     <span>{t('portal.stage.scopeLabel')}</span>
                     <IconShield size={13} />
                   </div>
-                  <div className="truncate text-sm font-semibold text-white">
-                    {selectedRequest.orgName || primaryOrgName || 'Client Org'}
-                  </div>
+                    <div className="truncate text-sm font-semibold text-white">
+                      {selectedRequest.orgName || primaryOrgName || t('portal.orgFallback')}
+                    </div>
                 </div>
 
                 {onCreateNewClick ? (

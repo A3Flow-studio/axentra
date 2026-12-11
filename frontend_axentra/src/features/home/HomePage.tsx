@@ -194,7 +194,7 @@ export function HomePage() {
     [categories, orgArticles.length, generalArticles.length, t]
   );
 
-  const orgDisplay = user.orgs.map((o) => o.name).join(', ') || 'your organization';
+  const orgDisplay = user.orgs.map((o) => o.name).join(', ') || t('portal.orgFallback');
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-7 space-y-6">
@@ -391,7 +391,7 @@ export function HomePage() {
               const badgeText =
                 article.audienceBadge === 'public'
                   ? t('portal.generalBadge')
-                  : t('portal.privateOrgBadge', { org: article.orgName || 'Org' });
+                  : t('portal.privateOrgBadge', { org: article.orgName || t('portal.orgFallback') });
 
               return (
                 <Link

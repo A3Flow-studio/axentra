@@ -97,7 +97,7 @@ export function PortalStageExplorer({
     { key: 'requests' as const, label: t('portal.stage.requestsTab'), count: requests.length },
   ];
 
-  const primaryOrgName = user.orgs[0]?.name || 'Client Organization';
+  const primaryOrgName = user.orgs[0]?.name || t('portal.orgFallback');
   const showRequestsMode = activeTab === 'requests';
 
   return (
@@ -390,7 +390,7 @@ export function PortalStageExplorer({
                   const scopeLabel =
                     guide.audienceBadge === 'public'
                       ? t('portal.generalBadge')
-                      : guide.orgName || 'Org';
+                      : guide.orgName || t('portal.orgFallback');
 
                   return (
                     <button

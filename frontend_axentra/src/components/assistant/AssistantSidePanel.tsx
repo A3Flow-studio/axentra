@@ -284,7 +284,7 @@ export function AssistantSidePanel() {
                           label={
                             cite.audienceBadge === 'public'
                               ? t('portal.generalBadge')
-                              : cite.orgName || 'Org'
+                              : cite.orgName || t('portal.orgFallback')
                           }
                           tone={getBadgeTone(cite)}
                         />

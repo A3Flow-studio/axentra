@@ -206,7 +206,7 @@ export function HeaderInlineSearch() {
                     label={
                       guide.audienceBadge === 'public'
                         ? t('portal.generalBadge')
-                        : guide.orgName || 'Org'
+                        : guide.orgName || t('portal.orgFallback')
                     }
                     tone={getBadgeTone(guide)}
                   />

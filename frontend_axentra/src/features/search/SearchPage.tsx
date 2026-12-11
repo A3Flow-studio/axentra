@@ -226,7 +226,7 @@ export function SearchPage() {
                     label={
                       item.audienceBadge === 'public'
                         ? t('portal.generalBadge')
-                        : t('portal.privateOrgBadge', { org: item.orgName || 'Org' })
+                        : t('portal.privateOrgBadge', { org: item.orgName || t('portal.orgFallback') })
                     }
                     tone={getBadgeTone(item)}
                   />

@@ -1,6 +1,7 @@
 {
   "portal": {
     "brandLabel": "Portal klien",
+    "orgFallback": "Organisasi",
     "skipToContent": "Lewati ke konten utama",
     "toggleLanguage": "Ganti bahasa",
     "accountMenuLabel": "Menu akun untuk {{name}}",
