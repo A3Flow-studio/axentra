@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { verifyFit } from '../middleware/verifyFit.js';
 import { ensureTenant } from '../middleware/ensureTenant.js';
 import { clearDemoData, loadDemoData } from '../services/demo.service.js';
+import { getAiBudgetSummary } from '../services/aiQuota.service.js';
+import { costAlertService } from '../services/costAlert.service.js';
 import { getSyncHistory } from '../services/sync.service.js';
 
 /**
@@ -11,6 +13,7 @@ export function createAdminRouter({
   verifyFitMiddleware = verifyFit,
   ensureTenantMiddleware = ensureTenant,
   getSyncHistoryFn = getSyncHistory,
+  getAiBudgetSummaryFn = getAiBudgetSummary,
   loadDemoDataFn = loadDemoData,
   clearDemoDataFn = clearDemoData,
 } = {}) {
@@ -50,6 +53,19 @@ export function createAdminRouter({
         limit: req.query?.limit,
       });
       return res.json(history);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/budget', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const summary = await getAiBudgetSummaryFn({
+        tenantId,
+        notificationConfig: costAlertService.getNotificationConfig(),
+      });
+      return res.json(summary);
     } catch (err) {
       return next(err);
     }

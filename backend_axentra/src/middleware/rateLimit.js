@@ -1,8 +1,11 @@
 import crypto from 'node:crypto';
+import { env } from '../config/env.js';
 import { pruneExpiredMap, startMapPruner } from '../utils/expiringMap.js';
 
 export const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 export const LOGIN_RATE_LIMIT_MAX = 5;
+export const REQUEST_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+export const REQUEST_RATE_LIMIT_MAX = env.PORTAL_REQUEST_HOURLY_LIMIT;
 export const NEUTRAL_RATE_LIMIT_MESSAGE =
   'Too many sign-in requests. Please wait a few minutes and try again.';
 
@@ -140,4 +143,25 @@ export function createLoginRateLimiter({
 
     return next();
   };
+}
+
+/**
+ * Task J05: Portal JSM request creation rate limiter.
+ * Enforces max support requests per hour per authenticated portal user (or client IP fallback).
+ */
+export function createRequestRateLimiter({
+  windowMs = REQUEST_RATE_LIMIT_WINDOW_MS,
+  max = REQUEST_RATE_LIMIT_MAX,
+  now = () => Date.now(),
+  log = defaultLogger,
+} = {}) {
+  return rateLimit({
+    windowMs,
+    max,
+    now,
+    log,
+    keyGenerator: (req) =>
+      `req:${req.tenant?.id ?? 'unknown'}:${req.clientUser?.id ?? extractClientIp(req)}`,
+    message: 'Hourly support request limit reached. Please wait before submitting another request.',
+  });
 }

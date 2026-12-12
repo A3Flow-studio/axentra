@@ -106,6 +106,18 @@ function createInMemoryChatDb() {
       return { rows: count > 0 ? [{ question_count: count }] : [] };
     }
 
+    if (sql.includes('COALESCE(SUM(question_count), 0) AS monthly_questions')) {
+      const [startDate, nextMonthStartDate] = params;
+      let total = 0;
+      for (const [key, count] of state.aiUsage.entries()) {
+        const usageDate = key.split(':')[1];
+        if (usageDate >= startDate && usageDate < nextMonthStartDate) {
+          total += count;
+        }
+      }
+      return { rows: [{ monthly_questions: total }] };
+    }
+
     if (sql.includes('INSERT INTO ai_usage')) {
       const key = `${params[0]}:${params[1]}`;
       const next = (state.aiUsage.get(key) || 0) + 1;
