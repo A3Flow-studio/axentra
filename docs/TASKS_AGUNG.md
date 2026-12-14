@@ -1,21 +1,20 @@
 # Daftar Task Axentra — Agung Nugroho
 
-> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) pada **10 Desember 2026**.
+> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) pada **14 Desember 2026**.
 > Mencakup seluruh task milik **Agung Nugroho** yang berstatus **Dalam Proses** dan **Belum mulai**.
 
 ## Ringkasan
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 4 | 13 jam |
+| **Dalam Proses** | 3 | 10 jam |
 | **Belum mulai** | 4 | 13 jam |
-| **Total Aktif** | **8** | **26 jam** |
+| **Total Aktif** | **7** | **23 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
-| [ ] | [J05 Pasang perlindungan biaya dan penyalahgunaan](https://app.notion.com/p/42b9281641a98032997fc29892bb7902) | Dalam Proses | Tinggi | Backend | 2026-12-16 -> 2026-12-17 | 3 j |
 | [ ] | [J06 Buat link instalasi production](https://app.notion.com/p/42b9281641a98075a669ee868ef9f4ec) | Dalam Proses | Tinggi | Forge | 2026-12-17 -> 2026-12-18 | 2 j |
 | [ ] | [Q05 Pasang pemantauan server](https://app.notion.com/p/42b9281641a980ba91bdd6dada4d9c2a) | Dalam Proses | Tinggi | Backend | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | [J08 Opsional - Rovo agent Audience Auditor dan modul MCP](https://app.notion.com/p/42b9281641a980f1a289c775f29d24dd) | Dalam Proses | Rendah | Forge | 2026-12-19 -> 2026-12-20 | 6 j |
@@ -26,26 +25,7 @@
 
 ---
 
-## 1. Dalam Proses (4 Task)
-
-### J05 Pasang perlindungan biaya dan penyalahgunaan
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 3 jam
-- **Fase:** 09 Demo dan juri | **Bagian:** Backend
-- **Jadwal:** 2026-12-16 s/d 2026-12-17 | **Kerjakan Setelah:** A04
-- **Selesai Bila:** Batas anggaran LLM dan batas per tenant aktif, dan ada notifikasi
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98032997fc29892bb7902)
-
-**Deskripsi:**  
-Juri dan pihak lain bisa mencoba banyak kali sampai Februari. Biaya harus aman.
-
-**Tutorial & Langkah Kerja:**
-1. Atur batas anggaran bulanan di akun LLM.
-2. Pastikan batas per tenant dan per pengguna dari A04 aktif.
-3. Batasi jumlah dan ukuran artikel per tenant.
-4. Atur notifikasi saat biaya mendekati batas.
-
----
+## 1. Dalam Proses (3 Task)
 
 ### J06 Buat link instalasi production
 
