@@ -40,7 +40,7 @@ function decodeHtmlEntities(text) {
       return String.fromCodePoint(code);
     })
     .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => {
-      const code = parseInt(hex, 16);
+      const code = Number.parseInt(hex, 16);
       if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return '';
       return String.fromCodePoint(code);
     })
@@ -117,26 +117,74 @@ function processImagesAndLinks(input) {
     });
 }
 
+function replaceTagBlocks(input, tagName, replacer) {
+  const lower = input.toLowerCase();
+  const openPrefix = `<${tagName.toLowerCase()}`;
+  const closeTag = `</${tagName.toLowerCase()}>`;
+  let out = '';
+  let cursor = 0;
+
+  while (cursor < input.length) {
+    const start = lower.indexOf(openPrefix, cursor);
+    if (start === -1) {
+      out += input.slice(cursor);
+      break;
+    }
+    const boundaryChar = lower[start + openPrefix.length];
+    const isValidBoundary =
+      boundaryChar === '>' ||
+      boundaryChar === '/' ||
+      boundaryChar === ' ' ||
+      boundaryChar === '\t' ||
+      boundaryChar === '\n' ||
+      boundaryChar === '\r';
+    if (!isValidBoundary) {
+      out += input.slice(cursor, start + openPrefix.length);
+      cursor = start + openPrefix.length;
+      continue;
+    }
+
+    const openEnd = input.indexOf('>', start + openPrefix.length);
+    if (openEnd === -1) {
+      out += input.slice(cursor);
+      break;
+    }
+
+    const closeStart = lower.indexOf(closeTag, openEnd + 1);
+    if (closeStart === -1) {
+      out += input.slice(cursor, openEnd + 1);
+      cursor = openEnd + 1;
+      continue;
+    }
+
+    out += input.slice(cursor, start);
+    const inner = input.slice(openEnd + 1, closeStart);
+    out += replacer(inner);
+    cursor = closeStart + closeTag.length;
+  }
+
+  return out;
+}
+
 function convertConfluenceTasks(input) {
-  return input
-    .replace(/<ac:task(?:\s+[^>]*)?>([\s\S]*?)<\/ac:task>/gi, (_m, inner) => {
-      const isComplete = /<ac:task-status>\s*complete\s*<\/ac:task-status>/i.test(inner);
-      const marker = isComplete ? '[x]' : '[ ]';
-      const body = inner
-        .replace(/<ac:task-id>[\s\S]*?<\/ac:task-id>/gi, '')
-        .replace(/<ac:task-status>[\s\S]*?<\/ac:task-status>/gi, '')
-        .replace(/<ac:task-body[^>]*>([\s\S]*?)<\/ac:task-body>/gi, '$1')
-        .replace(/<(?:br|hr)\s*\/?>/gi, ' ')
-        .replace(/<\/?(?:p|div)\b[^>]*>/gi, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      return `\n- ${marker} ${body}\n`;
-    })
-    .replace(/<\/?ac:task-list\b[^>]*>/gi, '\n');
+  const converted = replaceTagBlocks(input, 'ac:task', (inner) => {
+    const isComplete = /<ac:task-status>\s*complete\s*<\/ac:task-status>/i.test(inner);
+    const marker = isComplete ? '[x]' : '[ ]';
+    const body = inner
+      .replace(/<ac:task-id>[\s\S]*?<\/ac:task-id>/gi, '')
+      .replace(/<ac:task-status>[\s\S]*?<\/ac:task-status>/gi, '')
+      .replace(/<ac:task-body[^>]*>([\s\S]*?)<\/ac:task-body>/gi, '$1')
+      .replace(/<(?:br|hr)\s*\/?>/gi, ' ')
+      .replace(/<\/?(?:p|div)\b[^>]*>/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return `\n- ${marker} ${body}\n`;
+  });
+  return converted.replace(/<\/?ac:task-list\b[^>]*>/gi, '\n');
 }
 
 function convertListItems(input) {
-  return input.replace(/<li(?:\s+[^>]*)?>([\s\S]*?)<\/li>/gi, (_m, inner) => {
+  return replaceTagBlocks(input, 'li', (inner) => {
     const flatItem = inner
       .replace(/<(?:br|hr)\s*\/?>/gi, ' ')
       .replace(/<\/?(?:p|div)\b[^>]*>/gi, ' ')
@@ -201,10 +249,9 @@ function truncateAtBoundary(text, maxLength) {
 export function htmlToPlainText(html = '', { maxLength = DEFAULT_MAX_TEXT_LENGTH } = {}) {
   if (!html) return '';
 
-  let text = String(html)
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, ' ');
+  let text = String(html).replace(/<!--[\s\S]*?-->/g, ' ');
+  text = replaceTagBlocks(text, 'script', () => ' ');
+  text = replaceTagBlocks(text, 'style', () => ' ');
 
   text = processConfluenceMacros(text);
   text = processImagesAndLinks(text);
@@ -221,7 +268,7 @@ export function htmlToPlainText(html = '', { maxLength = DEFAULT_MAX_TEXT_LENGTH
       '\n'
     )
     // Strip all remaining inline HTML / Confluence XML tags without inserting extra spaces before punctuation
-    .replace(/<\/?[a-zA-Z][a-zA-Z0-9:_-]*(?:\s+[^>]*)?\/?>/g, '');
+    .replace(/<\/?[a-zA-Z][^>]*>/g, '');
 
   text = text.replace(/\r\n?/g, '\n');
   text = decodeHtmlEntities(text);

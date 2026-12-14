@@ -18,19 +18,23 @@ const CICI = 'cici@beta.example';
 let pass = 0;
 let fail = 0;
 const failures = [];
+function sanitizeLogValue(value) {
+  return String(value ?? '').replace(/[\r\n]+/g, ' ');
+}
+
 function check(name, cond, extra = '') {
   if (cond) {
     pass += 1;
-    console.log(`PASS  ${name}`);
+    console.log(`PASS  ${sanitizeLogValue(name)}`);
   } else {
     fail += 1;
     failures.push(name);
-    console.log(`FAIL  ${name} ${extra}`);
+    console.log(`FAIL  ${sanitizeLogValue(name)} ${sanitizeLogValue(extra)}`);
   }
 }
 
 // ---------- spawn backend ----------
-const server = spawn('node', ['src/index.js'], {
+const server = spawn(process.execPath, ['src/index.js'], {
   cwd: new URL('..', import.meta.url),
   env: {
     ...process.env,
@@ -75,13 +79,25 @@ async function waitForHealth() {
   return false;
 }
 
+function resolveLocalTestUrl(path) {
+  const raw = String(path ?? '');
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('..')) {
+    throw new Error(`Invalid local test path: ${sanitizeLogValue(raw)}`);
+  }
+  const target = new URL(raw, BASE);
+  if (target.origin !== BASE) {
+    throw new Error(`Refused non-local test URL origin: ${target.origin}`);
+  }
+  return target;
+}
+
 // ---------- tiny cookie-jar client ----------
 function makeClient() {
   let cookie = '';
   async function req(method, path, body) {
     const headers = { 'Content-Type': 'application/json' };
     if (cookie) headers.Cookie = cookie;
-    const res = await fetch(`${BASE}${path}`, {
+    const res = await fetch(resolveLocalTestUrl(path), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

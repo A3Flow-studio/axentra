@@ -96,8 +96,18 @@ export function buildAssistantPrompts({
 
 function extractJsonObjectText(rawContent) {
   const trimmed = String(rawContent || '').trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1].trim() : trimmed;
+  let candidate = trimmed;
+  const fenceStart = trimmed.indexOf('```');
+  if (fenceStart !== -1) {
+    const fenceEnd = trimmed.indexOf('```', fenceStart + 3);
+    if (fenceEnd !== -1) {
+      let inner = trimmed.slice(fenceStart + 3, fenceEnd);
+      if (inner.slice(0, 4).toLowerCase() === 'json') {
+        inner = inner.slice(4);
+      }
+      candidate = inner.trim();
+    }
+  }
   const start = candidate.indexOf('{');
   const end = candidate.lastIndexOf('}');
   if (start !== -1 && end > start) {
