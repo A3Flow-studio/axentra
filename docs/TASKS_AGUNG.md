@@ -7,16 +7,14 @@
 
 | Kategori | Jumlah Task | Total Estimasi |
 |---|---:|---:|
-| **Dalam Proses** | 3 | 10 jam |
+| **Dalam Proses** | 1 | 6 jam |
 | **Belum mulai** | 4 | 13 jam |
-| **Total Aktif** | **7** | **23 jam** |
+| **Total Aktif** | **5** | **19 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
 | Cek | Task | Status | Prioritas | Bagian | Jadwal | Est. |
 |---|---|---|---|---|---|---:|
-| [ ] | [J06 Buat link instalasi production](https://app.notion.com/p/42b9281641a98075a669ee868ef9f4ec) | Dalam Proses | Tinggi | Forge | 2026-12-17 -> 2026-12-18 | 2 j |
-| [ ] | [Q05 Pasang pemantauan server](https://app.notion.com/p/42b9281641a980ba91bdd6dada4d9c2a) | Dalam Proses | Tinggi | Backend | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | [J08 Opsional - Rovo agent Audience Auditor dan modul MCP](https://app.notion.com/p/42b9281641a980f1a289c775f29d24dd) | Dalam Proses | Rendah | Forge | 2026-12-19 -> 2026-12-20 | 6 j |
 | [ ] | [Q03 Perbaiki bug dari semua uji](https://app.notion.com/p/42b9281641a980a8a9d7dd11e036095a) | Belum mulai | Tinggi | Manajemen | 2026-12-19 -> 2026-12-20 | 6 j |
 | [ ] | [Q06 Bekukan kode dan deploy production terakhir](https://app.notion.com/p/42b9281641a98043bd24c2f6c26d88c2) | Belum mulai | Tinggi | Manajemen | 2026-12-20 -> 2026-12-20 | 1 j |
@@ -25,47 +23,7 @@
 
 ---
 
-## 1. Dalam Proses (3 Task)
-
-### J06 Buat link instalasi production
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 2 jam
-- **Fase:** 09 Demo dan juri | **Bagian:** Forge
-- **Jadwal:** 2026-12-17 s/d 2026-12-18 | **Kerjakan Setelah:** S6, K08
-- **Selesai Bila:** Link instalasi production terbukti bisa dipakai dari akun lain
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a98075a669ee868ef9f4ec)
-
-**Deskripsi:**  
-Ini link yang akan dikirim ke juri.
-
-**Tutorial & Langkah Kerja:**
-1. Deploy production: `forge deploy -e production`.
-2. Di Developer Console buka Distribution, atur Sharing, pilih produk Confluence dan JSM.
-3. Salin link dan simpan di Akses dan tautan.
-4. Uji dari akun lain sekali lagi (ulangi S6).
-5. Ingat: jangan ajukan ke Marketplace, karena link tidak akan bisa dipakai lagi.
-Referensi: https://developer.atlassian.com/platform/forge/distribute-your-apps
-
----
-
-### Q05 Pasang pemantauan server
-
-- **Status:** Dalam Proses | **Prioritas:** Tinggi | **Estimasi:** 2 jam
-- **Fase:** 10 Poles dan uji | **Bagian:** Backend
-- **Jadwal:** 2026-12-18 s/d 2026-12-19 | **Kerjakan Setelah:** H08
-- **Selesai Bila:** Tim mendapat notifikasi saat server mati dan ada cara cepat mengecek biaya LLM
-- **Notion:** [Buka di Notion](https://app.notion.com/p/42b9281641a980ba91bdd6dada4d9c2a)
-
-**Deskripsi:**  
-Server harus hidup sampai pertengahan Februari.
-
-**Tutorial & Langkah Kerja:**
-1. Monitor /health tiap 5 menit.
-2. Kirim notifikasi ke email dan grup tim.
-3. Pastikan log error mudah dibaca di Render.
-4. Tentukan siapa yang mengecek tagihan LLM tiap hari.
-
----
+## 1. Dalam Proses (1 Task)
 
 ### J08 Opsional - Rovo agent Audience Auditor dan modul MCP
 
