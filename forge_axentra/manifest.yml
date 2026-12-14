@@ -40,7 +40,7 @@ resources:
 remotes:
   - key: kb-backend
     baseUrl:
-      default: https://your-axentra-backend.onrender.com
+      default: https://axentra-backend-0kv9.onrender.com
     operations:
       - compute
 
@@ -50,11 +50,14 @@ permissions:
     - read:app-user-token
     - read:page:confluence
     - read:space:confluence
+    - read:label:confluence
     - read:servicedesk:jira-service-management
     - read:servicedesk.organization:jira-service-management
     - read:organization.user:jira-service-management
     - read:servicedesk.customer:jira-service-management
     - read:customer:jira-service-management
+    - read:request:jira-service-management
+    - write:request:jira-service-management
 
 app:
   runtime:
