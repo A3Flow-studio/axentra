@@ -1,10 +1,40 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { verifyFit } from '../middleware/verifyFit.js';
 import { ensureTenant } from '../middleware/ensureTenant.js';
+import { validate } from '../middleware/validate.js';
 import { clearDemoData, loadDemoData } from '../services/demo.service.js';
 import { getAiBudgetSummary } from '../services/aiQuota.service.js';
 import { costAlertService } from '../services/costAlert.service.js';
 import { getSyncHistory } from '../services/sync.service.js';
+import {
+  getAdminArticles,
+  getAdminOrgs,
+  getAdminSettings,
+  getDashboardStats,
+  getUnansweredQuestions,
+  previewAdminSearch,
+  updateAdminOrgCode,
+  updateAdminSettings,
+} from '../services/admin.service.js';
+
+const updateSettingsSchema = z.object({
+  assistantEnabled: z.boolean().optional(),
+  defaultLanguage: z.enum(['en', 'id']).optional(),
+  dailyAiLimit: z.coerce.number().int().min(10).max(5000).optional(),
+  kbSpaceId: z.string().trim().max(128).nullable().optional(),
+  jsmProjectKey: z.string().trim().max(64).nullable().optional(),
+  jsmServiceDeskId: z.string().trim().max(64).nullable().optional(),
+  jsmRequestTypeId: z.string().trim().max(64).nullable().optional(),
+  portalTitle: z.string().trim().min(1).max(120).optional(),
+  slug: z.string().trim().min(1).max(64).optional(),
+  setupCompleted: z.boolean().optional(),
+});
+
+const updateOrgSchema = z.object({
+  orgId: z.coerce.number().int().positive(),
+  code: z.string().trim().min(1).max(64),
+});
 
 /**
  * Creates the Forge Admin Console router protected by FIT + tenant auto-registration.
@@ -12,6 +42,14 @@ import { getSyncHistory } from '../services/sync.service.js';
 export function createAdminRouter({
   verifyFitMiddleware = verifyFit,
   ensureTenantMiddleware = ensureTenant,
+  getAdminSettingsFn = getAdminSettings,
+  updateAdminSettingsFn = updateAdminSettings,
+  getAdminOrgsFn = getAdminOrgs,
+  updateAdminOrgCodeFn = updateAdminOrgCode,
+  getAdminArticlesFn = getAdminArticles,
+  previewAdminSearchFn = previewAdminSearch,
+  getUnansweredQuestionsFn = getUnansweredQuestions,
+  getDashboardStatsFn = getDashboardStats,
   getSyncHistoryFn = getSyncHistory,
   getAiBudgetSummaryFn = getAiBudgetSummary,
   loadDemoDataFn = loadDemoData,
@@ -36,14 +74,101 @@ export function createAdminRouter({
     });
   });
 
-  router.get('/settings', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.put('/settings', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.get('/orgs', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.put('/orgs', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.get('/articles', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.get('/preview/search', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.get('/questions', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
-  router.get('/stats', (_req, res) => res.status(501).json({ error: 'Not implemented yet' }));
+  router.get('/settings', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const settings = await getAdminSettingsFn({ tenantId });
+      return res.json(settings);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.put('/settings', validate(updateSettingsSchema), async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const updated = await updateAdminSettingsFn({ tenantId, patch: req.body });
+      return res.json(updated);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/orgs', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const data = await getAdminOrgsFn({ tenantId });
+      return res.json(data);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.put('/orgs', validate(updateOrgSchema), async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const data = await updateAdminOrgCodeFn({
+        tenantId,
+        orgId: req.body.orgId,
+        code: req.body.code,
+      });
+      return res.json(data);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/articles', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const siteUrl = req.tenant?.site_url || null;
+      const articles = await getAdminArticlesFn({ tenantId, siteUrl });
+      return res.json(articles);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/preview/search', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const rawOrgs = typeof req.query?.orgs === 'string' ? req.query.orgs : '';
+      const orgCodes = rawOrgs
+        .split(',')
+        .map((c) => c.trim().toLowerCase())
+        .filter(Boolean);
+      const q = typeof req.query?.q === 'string' ? req.query.q : '';
+      const result = await previewAdminSearchFn({ tenantId, orgCodes, q });
+      return res.json(result);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/questions', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const siteUrl = req.tenant?.site_url || null;
+      const questions = await getUnansweredQuestionsFn({
+        tenantId,
+        siteUrl,
+        limit: req.query?.limit,
+      });
+      return res.json(questions);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/stats', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const stats = await getDashboardStatsFn({ tenantId });
+      return res.json(stats);
+    } catch (err) {
+      return next(err);
+    }
+  });
 
   router.get('/sync-runs', async (req, res, next) => {
     try {
