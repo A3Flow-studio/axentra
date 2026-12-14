@@ -6,10 +6,11 @@
  * plain-text bodies to maximize inbox deliverability.
  */
 
+import { isValidEmailAddress } from '../utils/stringSafety.js';
+
 const RESEND_API_URL = 'https://api.resend.com/emails';
 const DEFAULT_PORTAL_TITLE = 'Axentra Client Portal';
 const DEFAULT_EXPIRES_MINUTES = 15;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export class EmailDeliveryError extends Error {
   constructor(message, { status = 500, provider = 'resend', code = 'EMAIL_DELIVERY_FAILED', retryable = false, cause } = {}) {
@@ -56,7 +57,7 @@ function validateEmailAddress(rawEmail, fieldName) {
   // Allow "Display Name <user@domain.tld>" for From/Reply-To headers
   const angleMatch = value.match(/<([^<>]+)>$/);
   const addressOnly = angleMatch ? angleMatch[1].trim() : value;
-  if (!EMAIL_REGEX.test(addressOnly)) {
+  if (!isValidEmailAddress(addressOnly)) {
     throw new EmailDeliveryError(`${fieldName} must be a valid email address`, {
       status: 400,
       code: 'INVALID_EMAIL_ADDRESS',

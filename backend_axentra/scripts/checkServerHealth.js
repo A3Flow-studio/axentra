@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { createCostAlertService } from '../src/services/costAlert.service.js';
+import { stripTrailingChar } from '../src/utils/stringSafety.js';
 
 export const DEFAULT_HEALTH_BASE_URL = 'https://axentra-backend-0kv9.onrender.com';
 export const DEFAULT_PROBE_TIMEOUT_MS = 15_000;
@@ -101,7 +102,10 @@ export async function checkServerHealth({
   }),
   now = () => Date.now(),
 } = {}) {
-  const cleanBase = String(baseUrl || DEFAULT_HEALTH_BASE_URL).trim().replace(/\/+$/, '');
+  const cleanBase = stripTrailingChar(
+    String(baseUrl || DEFAULT_HEALTH_BASE_URL).trim(),
+    '/'
+  );
   const checkedAt = new Date(now()).toISOString();
 
   const health = await probeEndpoint({

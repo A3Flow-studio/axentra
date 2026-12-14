@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { stripTrailingChar } from '../utils/stringSafety.js';
 
 export const DEFAULT_LLM_TIMEOUT_MS = 20_000;
 export const DEFAULT_LLM_MAX_TOKENS = 1200;
@@ -38,9 +39,10 @@ export function resolveLlmConfig({ provider, apiKey, baseUrl, model } = {}) {
     .toLowerCase();
   const defaults = PROVIDER_DEFAULTS[cleanProvider] || PROVIDER_DEFAULTS.openai;
 
-  const cleanBaseUrl = String(baseUrl ?? env.LLM_BASE_URL ?? defaults.baseUrl)
-    .trim()
-    .replace(/\/+$/, '');
+  const cleanBaseUrl = stripTrailingChar(
+    String(baseUrl ?? env.LLM_BASE_URL ?? defaults.baseUrl).trim(),
+    '/'
+  );
   const cleanModel = String(model ?? env.LLM_MODEL ?? defaults.model).trim() || defaults.model;
   const cleanApiKey = String(apiKey ?? env.LLM_API_KEY ?? '').trim();
 

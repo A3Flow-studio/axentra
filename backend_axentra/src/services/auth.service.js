@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { EmailDeliveryError, sendMagicLinkEmail } from '../clients/email.client.js';
+import { isValidEmailAddress, stripTrailingChar } from '../utils/stringSafety.js';
 
 export const SESSION_COOKIE_NAME = 'axentra_session';
 export const MAGIC_LINK_TTL_MINUTES = 15;
@@ -7,7 +8,6 @@ const MAGIC_LINK_TTL_MS = MAGIC_LINK_TTL_MINUTES * 60 * 1000;
 export const SESSION_TTL_DAYS = 7;
 export const SESSION_TTL_MS = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
 const RESEND_COOLDOWN_SECONDS = 60;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const NEUTRAL_RESPONSE_MESSAGE =
   'If your email is registered for this portal, a sign-in link has been sent.';
@@ -56,7 +56,10 @@ async function defaultQuery(sql, params) {
 }
 
 function buildMagicLinkUrl({ portalBaseUrl, tenantSlug, rawToken }) {
-  const base = String(portalBaseUrl || process.env.PORTAL_BASE_URL || 'http://localhost:5173').replace(/\/+$/, '');
+  const base = stripTrailingChar(
+    String(portalBaseUrl || process.env.PORTAL_BASE_URL || 'http://localhost:5173'),
+    '/'
+  );
   return `${base}/portal/${encodeURIComponent(tenantSlug)}/verify?token=${encodeURIComponent(rawToken)}`;
 }
 
@@ -76,7 +79,7 @@ export async function requestMagicLink(
       code: 'INVALID_TENANT_SLUG',
     });
   }
-  if (!EMAIL_REGEX.test(normalizedEmail)) {
+  if (!isValidEmailAddress(normalizedEmail)) {
     throw new EmailDeliveryError('Please enter a valid email address', {
       status: 400,
       code: 'INVALID_EMAIL_ADDRESS',

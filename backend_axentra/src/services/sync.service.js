@@ -7,6 +7,7 @@ import {
 } from '../clients/atlassian.client.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
+import { stripEdgeChar } from '../utils/stringSafety.js';
 import { formatUtcDate } from './aiQuota.service.js';
 import { costAlertService } from './costAlert.service.js';
 import { DEFAULT_MAX_TEXT_LENGTH, htmlToPlainText } from './htmlToText.service.js';
@@ -358,11 +359,13 @@ async function resolveSyncAuth({ tenantId, apiBaseUrl, systemToken, getSystemTok
  */
 export function generateInitialOrgCode(name, existingCodes = new Set()) {
   const base =
-    String(name || '')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'org';
+    stripEdgeChar(
+      String(name || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-'),
+      '-'
+    ) || 'org';
 
   let candidate = base;
   let suffix = 2;

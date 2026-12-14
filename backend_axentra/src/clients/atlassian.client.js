@@ -1,3 +1,5 @@
+import { stripTrailingChar } from '../utils/stringSafety.js';
+
 const DEFAULT_TIMEOUT_MS = 15_000;
 export const DEFAULT_SYNC_MAX_PAGES = 200;
 const DEFAULT_MAX_RETRIES = 3;
@@ -39,7 +41,7 @@ export class AtlassianApiError extends Error {
  * Forge FIT `app.apiBaseUrl` may carry `/ex/confluence/{cloudId}` or `/ex/jira/{cloudId}`.
  */
 export function resolveProductBaseUrl({ apiBaseUrl, cloudId, product = 'confluence' }) {
-  const cleanBase = typeof apiBaseUrl === 'string' ? apiBaseUrl.trim().replace(/\/+$/, '') : '';
+  const cleanBase = typeof apiBaseUrl === 'string' ? stripTrailingChar(apiBaseUrl.trim(), '/') : '';
   const targetPrefix = product === 'jira' ? '/ex/jira/' : '/ex/confluence/';
 
   if (cleanBase) {
@@ -68,8 +70,8 @@ export function resolveNextPageUrl(baseUrl, nextLink) {
     return trimmed;
   }
 
-  const cleanBase = baseUrl.replace(/\/+$/, '');
-  const basePath = new URL(cleanBase).pathname.replace(/\/+$/, '');
+  const cleanBase = stripTrailingChar(baseUrl, '/');
+  const basePath = stripTrailingChar(new URL(cleanBase).pathname, '/');
 
   if (basePath && trimmed.startsWith(`${basePath}/`)) {
     const origin = new URL(cleanBase).origin;
