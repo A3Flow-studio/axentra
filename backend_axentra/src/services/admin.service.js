@@ -325,7 +325,7 @@ export function createAdminService({
 
     return {
       orgs,
-      orphanOrgLabels: [...orphanSet].sort(),
+      orphanOrgLabels: [...orphanSet].sort((a, b) => a.localeCompare(b)),
     };
   }
 
@@ -555,7 +555,7 @@ export function createAdminService({
       normalizedQuestion: g.normalizedQuestion,
       sampleQuestions: g.sampleQuestions,
       count: g.count,
-      orgs: [...g.orgSet].sort(),
+      orgs: [...g.orgSet].sort((a, b) => a.localeCompare(b)),
       lastAskedAt: g.lastAskedAt,
       createArticleUrl: buildConfluenceCreateUrl(siteUrl, g.normalizedQuestion),
     }));
