@@ -20,6 +20,7 @@ export interface JsmProject {
 export interface WizardConfig {
   kbSpaceId: string;
   jsmProjectKey: string;
+  jsmServiceDeskId?: string;
   portalTitle: string;
   slug: string;
   defaultLanguage: 'en' | 'id';
@@ -49,6 +50,7 @@ export interface AdminOverview {
 export interface RemoteResult<T> {
   data: T;
   source: DataSourceMode;
+  error?: string;
 }
 
 export interface ClientOrg {
@@ -63,6 +65,7 @@ export interface ClientOrg {
 export interface OrgsResponse {
   orgs: ClientOrg[];
   orphanOrgLabels: string[];
+  previewUsers?: PreviewUserOption[];
 }
 
 export type ArticleVisibility = 'visible' | 'hidden_unlabeled' | 'hidden_internal' | 'hidden_unmatched';

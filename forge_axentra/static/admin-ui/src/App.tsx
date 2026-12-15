@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { OverviewPage } from './features/overview/OverviewPage';
 import { KnowledgeBasePage } from './features/kb/KnowledgeBasePage';
 import { AudiencePage } from './features/audience/AudiencePage';
 import { WizardSection } from './features/wizard/WizardSection';
 import { SettingsSection } from './features/settings/SettingsSection';
 import { Button } from './components/ui/Button';
-import { BrandMark, IconSettings } from './components/ui/Icons';
+import { BrandMark, IconAlert, IconRefresh, IconSettings } from './components/ui/Icons';
 import { SkeletonList } from './components/ui/Skeleton';
 import { fetchAdminOverview, triggerInitialSync } from './services/forgeRemote';
 import type { AdminOverview, AdminTab, DataSourceMode } from './types/admin';
@@ -21,24 +21,33 @@ export function App() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [source, setSource] = useState<DataSourceMode>('mock');
   const [loading, setLoading] = useState(true);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    fetchAdminOverview()
+  const loadOverview = useCallback(() => {
+    setLoading(true);
+    setRemoteError(null);
+    return fetchAdminOverview()
       .then((result) => {
-        if (!active) return;
         setOverview(result.data);
         setSource(result.source);
         setTab(result.data.setupCompleted ? 'overview' : 'wizard');
       })
+      .catch((err) => {
+        setRemoteError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to reach Axentra backend over Forge Remote.'
+        );
+      })
       .finally(() => {
-        if (active) setLoading(false);
+        setLoading(false);
       });
-    return () => {
-      active = false;
-    };
   }, []);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
 
   async function handleSyncNow() {
     setSyncing(true);
@@ -128,8 +137,37 @@ export function App() {
 
       {/* Main Content */}
       <main className="w-full max-w-[1260px] px-4 py-5 sm:px-6">
-        {loading || !overview ? (
+        {loading ? (
           <SkeletonList rows={4} />
+        ) : remoteError || !overview ? (
+          <div
+            role="alert"
+            className="mx-auto max-w-2xl rounded-[8px] border border-[#FFD5D2] bg-white p-6 shadow-[0_1px_2px_rgba(9,30,66,0.04)]"
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-[#FFECEB] text-[#AE2E24]">
+                <IconAlert size={18} />
+              </span>
+              <div className="space-y-2">
+                <h1 className="text-base font-semibold text-[#172B4D]">
+                  Cannot connect to Axentra backend
+                </h1>
+                <p className="text-xs leading-relaxed text-[#44546F]">
+                  {remoteError || 'The backend did not return workspace overview data.'}
+                </p>
+                <p className="text-xs text-[#626F86]">
+                  If your backend is hosted on Render free tier, it may take up to 30 seconds to wake from sleep, or verify that{' '}
+                  <code className="rounded bg-[#F7F8F9] px-1 py-0.5 font-mono text-[#172B4D]">FORGE_APP_ID</code> matches this app ID in Render environment variables.
+                </p>
+                <div className="pt-2">
+                  <Button variant="primary" size="sm" onClick={() => void loadOverview()}>
+                    <IconRefresh size={13} />
+                    <span>Retry connection</span>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
         ) : (
           <>
             {tab === 'overview' && (
@@ -153,6 +191,7 @@ export function App() {
 
             {tab === 'audience' && (
               <AudiencePage
+                portalSlug={overview.config.slug}
                 syncing={syncing}
                 onSyncNow={() => void handleSyncNow()}
                 onNavigate={setTab}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button } from '../../components/ui/Button';
 import {
@@ -53,30 +53,35 @@ export function OverviewPage({
   const [articles, setArticles] = useState<AdminArticle[]>([]);
   const [questions, setQuestions] = useState<UnansweredQuestionGroup[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
+  const loadDashboard = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    return Promise.all([
       fetchDashboardStats(),
       fetchAdminOrgs(),
       fetchAdminArticles(),
       fetchUnansweredQuestions(),
     ])
       .then(([statsRes, orgsRes, articlesRes, questionsRes]) => {
-        if (!active) return;
         setStats(statsRes.data);
         setOrgs(orgsRes.data.orgs);
         setOrphanLabels(orgsRes.data.orphanOrgLabels);
         setArticles(articlesRes.data);
         setQuestions(questionsRes.data);
       })
+      .catch((err) => {
+        setLoadError(err instanceof Error ? err.message : 'Unable to load dashboard telemetry.');
+      })
       .finally(() => {
-        if (active) setLoading(false);
+        setLoading(false);
       });
-    return () => {
-      active = false;
-    };
   }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
 
   const selectedSpace = overview.spaces.find((s) => s.id === overview.config.kbSpaceId);
   const selectedProject = overview.jsmProjects.find((p) => p.key === overview.config.jsmProjectKey);
@@ -103,7 +108,7 @@ export function OverviewPage({
 
   const sparkBars = stats?.dailyActivity?.length
     ? stats.dailyActivity.map((d) => d.questions)
-    : [18, 24, 21, 27, 23, 14, 15];
+    : [0, 0, 0, 0, 0, 0, 0];
   const maxSpark = Math.max(1, ...sparkBars);
 
   return (
@@ -165,8 +170,22 @@ export function OverviewPage({
         </div>
       )}
 
-      {loading || !stats ? (
+      {loading ? (
         <SkeletonList rows={5} />
+      ) : loadError || !stats ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <IconAlert size={15} />
+            {loadError || 'Unable to load overview statistics.'}
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => void loadDashboard()}>
+            <IconRefresh size={13} />
+            <span>Retry</span>
+          </Button>
+        </div>
       ) : (
         <>
           {/* 4-Card KPI Bento Row */}

@@ -1,4 +1,9 @@
 import { query } from '../db/pool.js';
+import {
+  fetchConfluenceSpaces,
+  fetchJsmServiceDesks,
+} from '../clients/atlassian.client.js';
+import { saveSystemToken } from './tenant.service.js';
 import { createAudienceFilter } from './audienceFilter.service.js';
 import { analyzeAudienceLabels } from './labelParser.service.js';
 import { stripTrailingChar } from '../utils/stringSafety.js';
@@ -166,8 +171,113 @@ function buildLast7DaysSkeleton(now = new Date()) {
 export function createAdminService({
   queryFn = query,
   audienceFilter = createAudienceFilter({ queryFn }),
+  fetchConfluenceSpacesFn = fetchConfluenceSpaces,
+  fetchJsmServiceDesksFn = fetchJsmServiceDesks,
+  saveSystemTokenFn = saveSystemToken,
   nowFn = () => new Date(),
 } = {}) {
+  async function getAdminOverview({
+    tenant,
+    cloudId = null,
+    apiBaseUrl = null,
+    systemToken = null,
+    getSyncHistoryFn = null,
+  } = {}) {
+    const resolvedCloudId = cloudId || tenant?.cloud_id || null;
+    const config = {
+      kbSpaceId: tenant?.kb_space_id ?? '',
+      jsmProjectKey: tenant?.jsm_project_key ?? '',
+      jsmServiceDeskId: tenant?.jsm_service_desk_id ?? '',
+      portalTitle: tenant?.portal_title ?? '',
+      slug: tenant?.slug ?? '',
+      defaultLanguage: tenant?.default_language === 'id' ? 'id' : 'en',
+      setupCompleted: Boolean(tenant?.setup_completed),
+    };
+
+    let spaces = [];
+    let jsmProjects = [];
+
+    if (systemToken && tenant?.id) {
+      const resolvedApiBaseUrl =
+        apiBaseUrl ||
+        (resolvedCloudId
+          ? `https://api.atlassian.com/ex/confluence/${encodeURIComponent(resolvedCloudId)}`
+          : null);
+
+      if (resolvedApiBaseUrl) {
+        try {
+          await saveSystemTokenFn({
+            tenantId: tenant.id,
+            apiBaseUrl: resolvedApiBaseUrl,
+            systemToken,
+          });
+        } catch {
+          // Best-effort token refresh; never fail /overview if encryption key or storage fails
+        }
+      }
+
+      const [spacesResult, desksResult] = await Promise.allSettled([
+        fetchConfluenceSpacesFn({ apiBaseUrl, cloudId: resolvedCloudId, systemToken }),
+        fetchJsmServiceDesksFn({ apiBaseUrl, cloudId: resolvedCloudId, systemToken }),
+      ]);
+
+      if (spacesResult.status === 'fulfilled' && Array.isArray(spacesResult.value)) {
+        spaces = spacesResult.value.map((s) => ({
+          id: String(s.id),
+          key: String(s.key || s.id),
+          name: String(s.name || s.key || s.id),
+          pageCount: 0,
+        }));
+      }
+
+      if (desksResult.status === 'fulfilled' && Array.isArray(desksResult.value)) {
+        jsmProjects = desksResult.value.map((sd) => ({
+          id: String(sd.projectId || sd.id),
+          key: String(sd.projectKey || sd.id),
+          name: String(sd.projectName || sd.projectKey || sd.id),
+          serviceDeskId: String(sd.id),
+          orgCount: 0,
+        }));
+      }
+    }
+
+    let lastSyncSummary = null;
+    if (typeof getSyncHistoryFn === 'function' && tenant?.id) {
+      try {
+        const history = await getSyncHistoryFn({ tenantId: tenant.id, limit: 1 });
+        const latestRun = history?.runs?.[0];
+        if (latestRun) {
+          const articlesFound = Number(latestRun.articlesSeen) || 0;
+          const articlesVisible = Number(latestRun.articlesVisible) || 0;
+          lastSyncSummary = {
+            runId: Number(latestRun.id),
+            syncedAt: toIsoStringOrNull(latestRun.finishedAt || latestRun.startedAt) || new Date().toISOString(),
+            articlesFound,
+            articlesVisible,
+            unlabeledCount: Math.max(0, articlesFound - articlesVisible),
+            orgsFound: Number(latestRun.orgsSeen) || 0,
+          };
+        }
+      } catch {
+        lastSyncSummary = null;
+      }
+    }
+
+    return {
+      status: 'ok',
+      message: 'Axentra backend connected via Forge Remote.',
+      cloudId: resolvedCloudId,
+      tenantId: tenant?.id ?? null,
+      slug: tenant?.slug ?? null,
+      setupCompleted: Boolean(tenant?.setup_completed),
+      demoMode: Boolean(tenant?.demo_mode),
+      lastSyncAt: toIsoStringOrNull(tenant?.last_sync_at),
+      config,
+      spaces,
+      jsmProjects,
+      lastSyncSummary,
+    };
+  }
   async function getAdminSettings({ tenantId }) {
     const res = await queryFn(
       `SELECT id, slug, portal_title, default_language, assistant_enabled, daily_ai_limit,
@@ -265,7 +375,7 @@ export function createAdminService({
   }
 
   async function getAdminOrgs({ tenantId }) {
-    const [orgsRes, labelsRes] = await Promise.all([
+    const [orgsRes, labelsRes, usersRes] = await Promise.all([
       queryFn(
         `SELECT
            co.id,
@@ -300,6 +410,24 @@ export function createAdminService({
          WHERE tenant_id = $1`,
         [tenantId]
       ),
+      queryFn(
+        `SELECT
+           cu.id,
+           cu.name,
+           cu.email,
+           COALESCE(
+             ARRAY_AGG(DISTINCT co.code ORDER BY co.code) FILTER (WHERE co.code IS NOT NULL),
+             '{}'
+           ) AS org_codes
+         FROM client_users cu
+         LEFT JOIN client_user_orgs cuo ON cuo.client_user_id = cu.id
+         LEFT JOIN client_orgs co ON co.id = cuo.client_org_id AND co.tenant_id = cu.tenant_id
+         WHERE cu.tenant_id = $1
+         GROUP BY cu.id, cu.name, cu.email
+         ORDER BY cu.name ASC NULLS LAST, cu.email ASC
+         LIMIT 50`,
+        [tenantId]
+      ),
     ]);
 
     const orgs = (orgsRes?.rows ?? []).map((row) => ({
@@ -323,9 +451,17 @@ export function createAdminService({
       }
     }
 
+    const previewUsers = (usersRes?.rows ?? []).map((row) => ({
+      id: Number(row.id),
+      name: String(row.name || row.email || ''),
+      email: String(row.email || ''),
+      orgCodes: Array.isArray(row.org_codes) ? row.org_codes : [],
+    }));
+
     return {
       orgs,
       orphanOrgLabels: [...orphanSet].sort((a, b) => a.localeCompare(b)),
+      previewUsers,
     };
   }
 
@@ -714,6 +850,7 @@ export function createAdminService({
   }
 
   return {
+    getAdminOverview,
     getAdminSettings,
     updateAdminSettings,
     getAdminOrgs,
@@ -728,6 +865,7 @@ export function createAdminService({
 const defaultAdminService = createAdminService();
 
 export const {
+  getAdminOverview,
   getAdminSettings,
   updateAdminSettings,
   getAdminOrgs,
