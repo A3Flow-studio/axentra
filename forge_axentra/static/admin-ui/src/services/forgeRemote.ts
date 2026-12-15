@@ -28,12 +28,14 @@ import {
 } from './mockAdminApi';
 
 interface ForgeRemoteResponse<T> {
-  ok: boolean;
-  status: number;
-  body: T;
+  ok?: boolean;
+  status?: number;
+  body?: T | string;
 }
 
 const FORCE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+const TRANSIENT_STATUSES = new Set([502, 503, 504]);
+const COLD_START_RETRY_DELAY_MS = 2000;
 
 function isRunningInsideIframe(): boolean {
   try {
@@ -41,6 +43,44 @@ function isRunningInsideIframe(): boolean {
   } catch {
     return true;
   }
+}
+
+function parseRemoteBody<T>(rawBody: T | string | undefined): T {
+  if (typeof rawBody !== 'string') {
+    return rawBody as T;
+  }
+  const trimmed = rawBody.trim();
+  if (!trimmed) {
+    return {} as T;
+  }
+  try {
+    return JSON.parse(trimmed) as T;
+  } catch {
+    return rawBody as unknown as T;
+  }
+}
+
+function extractErrorMessage(parsedBody: unknown, status: number | undefined): string {
+  if (parsedBody && typeof parsedBody === 'object' && 'error' in parsedBody) {
+    const msg = (parsedBody as { error?: unknown }).error;
+    if (typeof msg === 'string' && msg.trim()) {
+      return msg.trim();
+    }
+  }
+  if (typeof parsedBody === 'string' && parsedBody.trim()) {
+    return parsedBody.trim().slice(0, 180);
+  }
+  if (status === 401) {
+    return 'Unauthorized Forge invocation token (verify FORGE_APP_ID on backend).';
+  }
+  if (status && TRANSIENT_STATUSES.has(status)) {
+    return 'Backend service temporarily unavailable (cold start or gateway timeout).';
+  }
+  return 'Request rejected by remote backend.';
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export async function callAdminRemote<T>(
@@ -51,18 +91,44 @@ export async function callAdminRemote<T>(
   // Dynamically import @forge/bridge so standalone local preview (localhost:5173)
   // never crashes when the Atlassian Forge parent iframe is absent.
   const { invokeRemote } = await import('@forge/bridge');
-  const response = (await invokeRemote({
-    path,
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-  })) as ForgeRemoteResponse<T>;
 
-  if (!response?.ok) {
-    throw new Error(`Forge remote call failed (${response?.status ?? 'unknown'})`);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = (await invokeRemote({
+        path,
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      })) as ForgeRemoteResponse<T>;
+
+      const status = typeof response?.status === 'number' ? response.status : undefined;
+      const isOk =
+        typeof response?.ok === 'boolean'
+          ? response.ok
+          : status !== undefined && status >= 200 && status < 300;
+      const parsedBody = parseRemoteBody<T>(response?.body);
+
+      if (isOk) {
+        return parsedBody;
+      }
+
+      if (attempt === 0 && (status === undefined || TRANSIENT_STATUSES.has(status))) {
+        await sleep(COLD_START_RETRY_DELAY_MS);
+        continue;
+      }
+
+      const serverMessage = extractErrorMessage(parsedBody, status);
+      throw new Error(`Forge remote ${method} ${path} failed (${status ?? 'unknown'}): ${serverMessage}`);
+    } catch (err) {
+      if (attempt === 0 && !(err instanceof Error && err.message.startsWith('Forge remote '))) {
+        await sleep(COLD_START_RETRY_DELAY_MS);
+        continue;
+      }
+      throw err;
+    }
   }
 
-  return response.body;
+  throw new Error(`Forge remote ${method} ${path} failed after retry.`);
 }
 
 async function withMockFallback<T>(
@@ -76,16 +142,41 @@ async function withMockFallback<T>(
   try {
     const data = await remoteCall();
     return { data, source: 'remote' };
-  } catch {
-    return { data: await mockCall(), source: 'mock' };
+  } catch (err) {
+    console.error('[Axentra Forge Remote]', err);
+    throw err;
   }
 }
 
-export function fetchAdminOverview(): Promise<RemoteResult<AdminOverview>> {
-  return withMockFallback(
-    () => callAdminRemote<AdminOverview>('/forge/admin/overview', 'GET'),
+function normalizeOverview(raw: Partial<AdminOverview> & { slug?: string | null }): AdminOverview {
+  const defaultConfig: WizardConfig = {
+    kbSpaceId: raw.config?.kbSpaceId ?? '',
+    jsmProjectKey: raw.config?.jsmProjectKey ?? '',
+    jsmServiceDeskId: raw.config?.jsmServiceDeskId ?? '',
+    portalTitle: raw.config?.portalTitle ?? '',
+    slug: raw.config?.slug ?? raw.slug ?? '',
+    defaultLanguage: raw.config?.defaultLanguage === 'id' ? 'id' : 'en',
+    setupCompleted: Boolean(raw.config?.setupCompleted ?? raw.setupCompleted),
+  };
+
+  return {
+    status: raw.status || 'ok',
+    message: raw.message || 'Axentra backend connected via Forge Remote.',
+    setupCompleted: defaultConfig.setupCompleted,
+    lastSyncAt: raw.lastSyncAt ?? null,
+    spaces: Array.isArray(raw.spaces) ? raw.spaces : [],
+    jsmProjects: Array.isArray(raw.jsmProjects) ? raw.jsmProjects : [],
+    config: defaultConfig,
+    lastSyncSummary: raw.lastSyncSummary ?? null,
+  };
+}
+
+export async function fetchAdminOverview(): Promise<RemoteResult<AdminOverview>> {
+  const result = await withMockFallback(
+    async () => normalizeOverview(await callAdminRemote<AdminOverview>('/forge/admin/overview', 'GET')),
     () => mockGetOverview()
   );
+  return result;
 }
 
 export function saveWizardSettings(

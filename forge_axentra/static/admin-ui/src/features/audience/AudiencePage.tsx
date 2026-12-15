@@ -23,12 +23,12 @@ import {
   fetchPreviewSearch,
   updateAdminOrgCode,
 } from '../../services/forgeRemote';
-import { MOCK_PREVIEW_USERS } from '../../services/mockAdminApi';
 import type {
   AdminArticle,
   AdminTab,
   ClientOrg,
   PreviewArticleItem,
+  PreviewUserOption,
 } from '../../types/admin';
 
 type AudienceSubTab = 'rules' | 'preview';
@@ -36,6 +36,7 @@ type PreviewScopeMode = 'org' | 'user';
 type PreviewTestType = 'search' | 'url';
 
 interface AudiencePageProps {
+  portalSlug?: string;
   syncing: boolean;
   onSyncNow: () => void;
   onNavigate: (tab: AdminTab) => void;
@@ -43,15 +44,6 @@ interface AudiencePageProps {
 
 const ORG_CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const QUICK_QUERIES = ['VPN', 'maintenance', 'SLA', 'reset password', 'gudang'];
-const SAMPLE_URLS = [
-  { path: '/articles/alfa-vpn', label: '/articles/alfa-vpn (Alfa only)', requiredOrg: 'alfa' },
-  { path: '/articles/beta-maintenance', label: '/articles/beta-maintenance (Beta only)', requiredOrg: 'beta' },
-  {
-    path: '/articles/internal-escalation',
-    label: '/articles/internal-escalation (Internal)',
-    requiredOrg: '__internal__',
-  },
-];
 
 function isArticleVisibleToOrg(article: AdminArticle, orgCode: string): boolean {
   const labels = article.rawLabels.map((l) => l.toLowerCase());
@@ -70,9 +62,11 @@ function getBlockedReason(article: AdminArticle): { label: string; tone: 'neutra
   return { label: 'Unlabeled', tone: 'warning' };
 }
 
-export function AudiencePage({ syncing, onSyncNow, onNavigate }: AudiencePageProps) {
+export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: AudiencePageProps) {
+  const effectiveSlug = (portalSlug || 'portal').trim() || 'portal';
   const [subTab, setSubTab] = useState<AudienceSubTab>('rules');
   const [orgs, setOrgs] = useState<ClientOrg[]>([]);
+  const [previewUsers, setPreviewUsers] = useState<PreviewUserOption[]>([]);
   const [articles, setArticles] = useState<AdminArticle[]>([]);
   const [orphanLabels, setOrphanLabels] = useState<string[]>([]);
   const [loadingOrgs, setLoadingOrgs] = useState(true);
@@ -90,10 +84,10 @@ export function AudiencePage({ syncing, onSyncNow, onNavigate }: AudiencePagePro
   // Preview state (K05)
   const [scopeMode, setScopeMode] = useState<PreviewScopeMode>('org');
   const [previewTestType, setPreviewTestType] = useState<PreviewTestType>('search');
-  const [selectedOrgCode, setSelectedOrgCode] = useState('alfa');
-  const [selectedUserId, setSelectedUserId] = useState(MOCK_PREVIEW_USERS[0].id);
+  const [selectedOrgCode, setSelectedOrgCode] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
-  const [testUrl, setTestUrl] = useState('/articles/beta-maintenance');
+  const [testUrl, setTestUrl] = useState('');
   const [previewArticles, setPreviewArticles] = useState<PreviewArticleItem[]>([]);
   const [activeArticle, setActiveArticle] = useState<PreviewArticleItem | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -103,16 +97,30 @@ export function AudiencePage({ syncing, onSyncNow, onNavigate }: AudiencePagePro
     Promise.all([fetchAdminOrgs(), fetchAdminArticles()])
       .then(([orgsRes, articlesRes]) => {
         if (!active) return;
-        setOrgs(orgsRes.data.orgs);
+        const loadedOrgs = orgsRes.data.orgs;
+        const loadedUsers = orgsRes.data.previewUsers ?? [];
+        const loadedArticles = articlesRes.data;
+
+        setOrgs(loadedOrgs);
+        setPreviewUsers(loadedUsers);
         setOrphanLabels(orgsRes.data.orphanOrgLabels);
-        setArticles(articlesRes.data);
-        if (orgsRes.data.orgs.length > 0) {
+        setArticles(loadedArticles);
+
+        if (loadedOrgs.length > 0) {
           setSelectedOrgId((prev) =>
-            prev && orgsRes.data.orgs.some((o) => o.id === prev) ? prev : orgsRes.data.orgs[0].id
+            prev && loadedOrgs.some((o) => o.id === prev) ? prev : loadedOrgs[0].id
           );
-          if (!orgsRes.data.orgs.some((o) => o.code === selectedOrgCode)) {
-            setSelectedOrgCode(orgsRes.data.orgs[0].code);
-          }
+          setSelectedOrgCode((prev) =>
+            prev && loadedOrgs.some((o) => o.code === prev) ? prev : loadedOrgs[0].code
+          );
+        }
+        if (loadedUsers.length > 0) {
+          setSelectedUserId((prev) =>
+            prev && loadedUsers.some((u) => u.id === prev) ? prev : loadedUsers[0].id
+          );
+        }
+        if (loadedArticles.length > 0) {
+          setTestUrl((prev) => prev || `/portal/${effectiveSlug}/articles/${loadedArticles[0].id}`);
         }
       })
       .finally(() => {
@@ -121,18 +129,24 @@ export function AudiencePage({ syncing, onSyncNow, onNavigate }: AudiencePagePro
     return () => {
       active = false;
     };
-  }, []);
+  }, [effectiveSlug]);
 
-  const selectedUser =
-    MOCK_PREVIEW_USERS.find((u) => u.id === selectedUserId) || MOCK_PREVIEW_USERS[0];
-  const selectedOrg = orgs.find((o) => o.code === selectedOrgCode);
-  const activeOrgCodes = scopeMode === 'org' ? [selectedOrgCode] : selectedUser.orgCodes;
+  const selectedUser = previewUsers.find((u) => u.id === selectedUserId) || previewUsers[0] || null;
+  const selectedOrg = orgs.find((o) => o.code === selectedOrgCode) || orgs[0] || null;
+  const activeOrgCodes =
+    scopeMode === 'org'
+      ? selectedOrg?.code
+        ? [selectedOrg.code]
+        : []
+      : selectedUser?.orgCodes ?? [];
   const activeLabel =
     scopeMode === 'org'
       ? selectedOrg
         ? `${selectedOrg.name} (${selectedOrg.code})`
-        : selectedOrgCode
-      : `${selectedUser.name} (${selectedUser.email})`;
+        : 'Selected organization'
+      : selectedUser
+        ? `${selectedUser.name} (${selectedUser.email})`
+        : 'No synced client user';
 
   useEffect(() => {
     if (subTab !== 'preview') return;
@@ -152,7 +166,7 @@ export function AudiencePage({ syncing, onSyncNow, onNavigate }: AudiencePagePro
     return () => {
       active = false;
     };
-  }, [subTab, scopeMode, selectedOrgCode, selectedUserId, query]);
+  }, [subTab, scopeMode, selectedOrgCode, selectedUserId, query, orgs.length, previewUsers.length]);
 
   async function handleSaveCode(e: FormEvent, org: ClientOrg) {
     e.preventDefault();
@@ -211,11 +225,46 @@ export function AudiencePage({ syncing, onSyncNow, onNavigate }: AudiencePagePro
     [articles]
   );
 
-  const matchedSample = SAMPLE_URLS.find((u) => u.path === testUrl.trim());
-  const urlAllowed =
-    matchedSample &&
-    matchedSample.requiredOrg !== '__internal__' &&
-    activeOrgCodes.includes(matchedSample.requiredOrg);
+  const sampleUrls = useMemo(() => {
+    const picked: AdminArticle[] = [];
+    const seenIds = new Set<number>();
+    const pickFirst = (predicate: (a: AdminArticle) => boolean) => {
+      const match = articles.find((a) => !seenIds.has(a.id) && predicate(a));
+      if (match) {
+        seenIds.add(match.id);
+        picked.push(match);
+      }
+    };
+    pickFirst((a) => a.rawLabels.some((l) => l.toLowerCase().startsWith('aud-org-')));
+    pickFirst((a) => a.visibility === 'hidden_internal');
+    pickFirst((a) => a.visibility === 'hidden_unlabeled');
+    pickFirst((a) => a.rawLabels.some((l) => l.toLowerCase() === 'aud-all'));
+
+    return picked.map((article) => ({
+      path: `/portal/${effectiveSlug}/articles/${article.id}`,
+      label: `${article.title} (${article.audiences[0] || 'unlabeled'})`,
+    }));
+  }, [articles, effectiveSlug]);
+
+  const matchedArticleForUrl = useMemo(() => {
+    const cleanInput = testUrl.trim();
+    if (!cleanInput) return null;
+    const match = cleanInput.match(/\/articles\/([^/?#]+)$/);
+    const segment = match ? match[1] : cleanInput;
+    return (
+      articles.find(
+        (a) => String(a.id) === segment || String(a.confluencePageId) === segment
+      ) || null
+    );
+  }, [articles, testUrl]);
+
+  const urlAllowed = useMemo(() => {
+    if (!matchedArticleForUrl) return false;
+    return activeOrgCodes.length > 0
+      ? activeOrgCodes.some((code) => isArticleVisibleToOrg(matchedArticleForUrl, code))
+      : matchedArticleForUrl.rawLabels.map((l) => l.toLowerCase()).includes('aud-all') &&
+          !matchedArticleForUrl.rawLabels.map((l) => l.toLowerCase()).includes('aud-internal');
+  }, [matchedArticleForUrl, activeOrgCodes]);
 
   const subTabSwitcher = (
     <div
@@ -596,7 +645,7 @@ export function AudiencePage({ syncing, onSyncNow, onNavigate }: AudiencePagePro
                     <p className="mt-0.5 text-[#44546F]">
                       If a user from <strong>{inspectedOrg.name}</strong> opens{' '}
                       <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[#172B4D]">
-                        /portal/nusa/articles/{blockedForInspected[0].confluencePageId}
+                        /portal/{effectiveSlug}/articles/{blockedForInspected[0].id}
                       </code>{' '}
                       (&ldquo;{blockedForInspected[0].title}&rdquo;), Axentra returns the exact
                       same <code className="font-mono font-semibold">404 Article not found</code>{' '}
@@ -744,43 +793,48 @@ export function AudiencePage({ syncing, onSyncNow, onNavigate }: AudiencePagePro
                   <label htmlFor="aud-org-select" className="block text-xs font-medium text-[#44546F]">
                     Organization
                   </label>
-                  <select
-                    id="aud-org-select"
-                    value={selectedOrgCode}
-                    onChange={(e) => setSelectedOrgCode(e.target.value)}
-                    className="mt-1 h-8 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs text-[#172B4D]"
-                  >
-                    {(orgs.length > 0
-                      ? orgs
-                      : [
-                          { id: 1, name: 'PT Alfa', code: 'alfa' },
-                          { id: 2, name: 'PT Beta', code: 'beta' },
-                          { id: 3, name: 'PT Gamma', code: 'gamma' },
-                        ]
-                    ).map((org) => (
-                      <option key={org.id} value={org.code}>
-                        {org.name} ({org.code})
-                      </option>
-                    ))}
-                  </select>
+                  {orgs.length > 0 ? (
+                    <select
+                      id="aud-org-select"
+                      value={selectedOrg?.code || ''}
+                      onChange={(e) => setSelectedOrgCode(e.target.value)}
+                      className="mt-1 h-8 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs text-[#172B4D]"
+                    >
+                      {orgs.map((org) => (
+                        <option key={org.id} value={org.code}>
+                          {org.name} ({org.code})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="mt-1.5 text-xs text-[#626F86]">
+                      No organizations synced yet.
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div>
                   <label htmlFor="aud-user-select" className="block text-xs font-medium text-[#44546F]">
                     Client user (multi-org)
                   </label>
-                  <select
-                    id="aud-user-select"
-                    value={selectedUserId}
-                    onChange={(e) => setSelectedUserId(Number(e.target.value))}
-                    className="mt-1 h-8 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs text-[#172B4D]"
-                  >
-                    {MOCK_PREVIEW_USERS.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
-                  </select>
+                  {previewUsers.length > 0 ? (
+                    <select
+                      id="aud-user-select"
+                      value={selectedUser?.id ?? ''}
+                      onChange={(e) => setSelectedUserId(Number(e.target.value))}
+                      className="mt-1 h-8 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs text-[#172B4D]"
+                    >
+                      {previewUsers.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.orgCodes.join(', ') || 'public only'})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="mt-1.5 text-xs text-[#626F86]">
+                      No client users synced yet. Run Sync now to import JSM organization members.
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -824,7 +878,7 @@ export function AudiencePage({ syncing, onSyncNow, onNavigate }: AudiencePagePro
                   className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] px-2.5 font-mono text-xs text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {SAMPLE_URLS.map((s) => (
+                  {sampleUrls.map((s) => (
                     <button
                       key={s.path}
                       type="button"

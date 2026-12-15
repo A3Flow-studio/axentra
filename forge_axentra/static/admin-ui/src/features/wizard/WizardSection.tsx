@@ -144,40 +144,59 @@ export function WizardSection({
       {/* Step 1: Compact Confluence Space list */}
       {step === 1 && (
         <div className="space-y-4">
-          <fieldset>
-            <legend className="sr-only">Confluence space</legend>
-            <div className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6] bg-white">
-              {overview.spaces.map((space) => {
-                const selected = config.kbSpaceId === space.id;
-                return (
-                  <label
-                    key={space.id}
-                    className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${
-                      selected ? 'bg-[#E9F2FF]/60' : 'hover:bg-[#F7F8F9]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-3 min-w-0">
-                      <input
-                        type="radio"
-                        name="kbSpaceId"
-                        value={space.id}
-                        checked={selected}
-                        onChange={() => setConfig({ ...config, kbSpaceId: space.id })}
-                        className="h-4 w-4 accent-[#0C66E4]"
-                      />
-                      <span className="truncate font-medium text-[#172B4D]">{space.name}</span>
-                    </span>
-                    <span className="shrink-0 text-xs text-[#44546F] tabular-nums">
-                      {space.key} · {space.pageCount} pages
-                    </span>
-                  </label>
-                );
-              })}
+          {overview.spaces.length > 0 ? (
+            <fieldset>
+              <legend className="sr-only">Confluence space</legend>
+              <div className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6] bg-white">
+                {overview.spaces.map((space) => {
+                  const selected = config.kbSpaceId === space.id;
+                  return (
+                    <label
+                      key={space.id}
+                      className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${
+                        selected ? 'bg-[#E9F2FF]/60' : 'hover:bg-[#F7F8F9]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="radio"
+                          name="kbSpaceId"
+                          value={space.id}
+                          checked={selected}
+                          onChange={() => setConfig({ ...config, kbSpaceId: space.id })}
+                          className="h-4 w-4 accent-[#0C66E4]"
+                        />
+                        <span className="truncate font-medium text-[#172B4D]">{space.name}</span>
+                      </span>
+                      <span className="shrink-0 text-xs text-[#44546F] tabular-nums">
+                        {space.key} · {space.pageCount} pages
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : (
+            <div className="space-y-2 rounded-[3px] border border-[#DFE1E6] bg-white p-4">
+              <p className="text-xs text-[#44546F]">
+                No Confluence spaces were returned automatically. Enter the numeric Confluence space ID manually.
+              </p>
+              <label htmlFor="manual-space-id" className="block text-xs font-semibold text-[#172B4D]">
+                Confluence Space ID
+              </label>
+              <input
+                id="manual-space-id"
+                type="text"
+                value={config.kbSpaceId}
+                onChange={(e) => setConfig({ ...config, kbSpaceId: e.target.value })}
+                placeholder="e.g. 65538"
+                className="h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+              />
             </div>
-          </fieldset>
+          )}
 
           <div className="flex items-center justify-end gap-2 border-t border-[#DFE1E6] pt-4">
-            <Button disabled={!config.kbSpaceId || saving} onClick={() => void persistAndGo(2)}>
+            <Button disabled={!config.kbSpaceId.trim() || saving} onClick={() => void persistAndGo(2)}>
               {saving ? 'Saving…' : 'Continue'}
             </Button>
           </div>
@@ -187,45 +206,87 @@ export function WizardSection({
       {/* Step 2: Compact JSM Project list */}
       {step === 2 && (
         <div className="space-y-4">
-          <fieldset>
-            <legend className="sr-only">Jira Service Management project</legend>
-            <div className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6] bg-white">
-              {overview.jsmProjects.map((project) => {
-                const selected = config.jsmProjectKey === project.key;
-                return (
-                  <label
-                    key={project.id}
-                    className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${
-                      selected ? 'bg-[#E9F2FF]/60' : 'hover:bg-[#F7F8F9]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-3 min-w-0">
-                      <input
-                        type="radio"
-                        name="jsmProjectKey"
-                        value={project.key}
-                        checked={selected}
-                        onChange={() => setConfig({ ...config, jsmProjectKey: project.key })}
-                        className="h-4 w-4 accent-[#0C66E4]"
-                      />
-                      <span className="truncate font-medium text-[#172B4D]">{project.name}</span>
-                    </span>
-                    <span className="shrink-0 text-xs text-[#44546F] tabular-nums">
-                      {project.key} · {project.orgCount} organizations
-                    </span>
-                  </label>
-                );
-              })}
+          {overview.jsmProjects.length > 0 ? (
+            <fieldset>
+              <legend className="sr-only">Jira Service Management project</legend>
+              <div className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6] bg-white">
+                {overview.jsmProjects.map((project) => {
+                  const selected = config.jsmProjectKey === project.key;
+                  return (
+                    <label
+                      key={project.id}
+                      className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${
+                        selected ? 'bg-[#E9F2FF]/60' : 'hover:bg-[#F7F8F9]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="radio"
+                          name="jsmProjectKey"
+                          value={project.key}
+                          checked={selected}
+                          onChange={() =>
+                            setConfig({
+                              ...config,
+                              jsmProjectKey: project.key,
+                              jsmServiceDeskId: project.serviceDeskId,
+                            })
+                          }
+                          className="h-4 w-4 accent-[#0C66E4]"
+                        />
+                        <span className="truncate font-medium text-[#172B4D]">{project.name}</span>
+                      </span>
+                      <span className="shrink-0 text-xs text-[#44546F] tabular-nums">
+                        {project.key} · {project.orgCount} organizations
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : (
+            <div className="space-y-3 rounded-[3px] border border-[#DFE1E6] bg-white p-4">
+              <p className="text-xs text-[#44546F]">
+                No Jira Service Management service desks were detected on this site. Enter a JSM project key manually or skip JSM setup for now.
+              </p>
+              <div>
+                <label htmlFor="manual-jsm-key" className="block text-xs font-semibold text-[#172B4D]">
+                  JSM Project Key (optional)
+                </label>
+                <input
+                  id="manual-jsm-key"
+                  type="text"
+                  value={config.jsmProjectKey}
+                  onChange={(e) => setConfig({ ...config, jsmProjectKey: e.target.value })}
+                  placeholder="e.g. SUP"
+                  className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                />
+              </div>
             </div>
-          </fieldset>
+          )}
 
           <div className="flex items-center justify-between border-t border-[#DFE1E6] pt-4">
             <Button variant="subtle" onClick={() => setStep(1)}>
               Back
             </Button>
-            <Button disabled={!config.jsmProjectKey || saving} onClick={() => void persistAndGo(3)}>
-              {saving ? 'Saving…' : 'Continue'}
-            </Button>
+            <div className="flex items-center gap-2">
+              {overview.jsmProjects.length === 0 && (
+                <Button
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => {
+                    const skipped = { ...config, jsmProjectKey: '', jsmServiceDeskId: '' };
+                    setConfig(skipped);
+                    void persistAndGo(3, skipped);
+                  }}
+                >
+                  Skip JSM for now
+                </Button>
+              )}
+              <Button disabled={!config.jsmProjectKey.trim() || saving} onClick={() => void persistAndGo(3)}>
+                {saving ? 'Saving…' : 'Continue'}
+              </Button>
+            </div>
           </div>
         </div>
       )}

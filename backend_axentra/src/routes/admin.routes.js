@@ -10,6 +10,7 @@ import { getSyncHistory } from '../services/sync.service.js';
 import {
   getAdminArticles,
   getAdminOrgs,
+  getAdminOverview,
   getAdminSettings,
   getDashboardStats,
   getUnansweredQuestions,
@@ -42,6 +43,7 @@ const updateOrgSchema = z.object({
 export function createAdminRouter({
   verifyFitMiddleware = verifyFit,
   ensureTenantMiddleware = ensureTenant,
+  getAdminOverviewFn = getAdminOverview,
   getAdminSettingsFn = getAdminSettings,
   updateAdminSettingsFn = updateAdminSettings,
   getAdminOrgsFn = getAdminOrgs,
@@ -60,18 +62,22 @@ export function createAdminRouter({
   router.use(verifyFitMiddleware);
   router.use(ensureTenantMiddleware);
 
-  router.get('/overview', (req, res) => {
-    const tenant = req.tenant;
-    res.json({
-      status: 'ok',
-      message: 'Axentra backend connected via Forge Remote.',
-      cloudId: req.forgeContext?.cloudId || null,
-      tenantId: tenant?.id ?? null,
-      slug: tenant?.slug ?? null,
-      setupCompleted: Boolean(tenant?.setup_completed),
-      demoMode: Boolean(tenant?.demo_mode),
-      lastSyncAt: tenant?.last_sync_at || null,
-    });
+  router.get('/overview', async (req, res, next) => {
+    try {
+      const rawSystemToken = req.headers['x-forge-oauth-system'];
+      const systemToken =
+        typeof rawSystemToken === 'string' && rawSystemToken.trim() ? rawSystemToken.trim() : null;
+      const overview = await getAdminOverviewFn({
+        tenant: req.tenant,
+        cloudId: req.forgeContext?.cloudId || null,
+        apiBaseUrl: req.forgeContext?.apiBaseUrl || null,
+        systemToken,
+        getSyncHistoryFn,
+      });
+      return res.json(overview);
+    } catch (err) {
+      return next(err);
+    }
   });
 
   router.get('/settings', async (req, res, next) => {

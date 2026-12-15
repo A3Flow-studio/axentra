@@ -49,10 +49,14 @@ function createInMemoryAdminDb() {
       { id: 10, tenant_id: 1, jsm_org_id: 'jsm-1', name: 'PT Alfa', code: 'alfa' },
       { id: 20, tenant_id: 1, jsm_org_id: 'jsm-2', name: 'PT Beta', code: 'beta' },
     ],
+    client_users: [
+      { id: 1, tenant_id: 1, name: 'Bima Pratama', email: 'bima@alfa.example' },
+      { id: 2, tenant_id: 1, name: 'Rina Kusuma', email: 'rina@partner.example' },
+    ],
     client_user_orgs: [
       { client_user_id: 1, client_org_id: 10 },
       { client_user_id: 2, client_org_id: 10 },
-      { client_user_id: 3, client_org_id: 20 },
+      { client_user_id: 2, client_org_id: 20 },
     ],
     articles: [
       {
@@ -199,6 +203,27 @@ function createInMemoryAdminDb() {
           .filter((a) => a.tenant_id === tenantId)
           .map((a) => ({ raw_labels: a.raw_labels })),
       };
+    }
+
+    if (normalized.includes('FROM client_users cu')) {
+      const [tenantId] = params;
+      const rows = state.client_users
+        .filter((u) => u.tenant_id === tenantId)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((u) => {
+          const orgCodes = state.client_user_orgs
+            .filter((l) => l.client_user_id === u.id)
+            .map((l) => state.client_orgs.find((o) => o.id === l.client_org_id)?.code)
+            .filter(Boolean)
+            .sort((a, b) => a.localeCompare(b));
+          return {
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            org_codes: [...new Set(orgCodes)],
+          };
+        });
+      return { rows };
     }
 
     if (normalized.startsWith('SELECT id, code, name FROM client_orgs WHERE id = $1 AND tenant_id = $2')) {
@@ -356,15 +381,22 @@ function createInMemoryAdminDb() {
   return { state, queryFn, nowIso };
 }
 
-async function startAdminTestServer(db) {
+async function startAdminTestServer(db, overviewOverrides = {}) {
   const adminService = createAdminService({
     queryFn: db.queryFn,
+    fetchConfluenceSpacesFn:
+      overviewOverrides.fetchConfluenceSpacesFn ||
+      (async () => [{ id: 'space-kb-01', key: 'KB', name: 'Panduan Klien' }]),
+    fetchJsmServiceDesksFn:
+      overviewOverrides.fetchJsmServiceDesksFn ||
+      (async () => [{ id: '1', projectId: 'jsm-101', projectKey: 'SUP', projectName: 'Support' }]),
+    saveSystemTokenFn: overviewOverrides.saveSystemTokenFn || (async () => ({})),
     nowFn: () => new Date(db.nowIso),
   });
 
   const router = createAdminRouter({
     verifyFitMiddleware: (req, _res, next) => {
-      req.forgeContext = { cloudId: 'cloud-1' };
+      req.forgeContext = { cloudId: 'cloud-1', apiBaseUrl: 'https://api.atlassian.com/ex/confluence/cloud-1' };
       next();
     },
     ensureTenantMiddleware: (req, _res, next) => {
@@ -372,6 +404,7 @@ async function startAdminTestServer(db) {
       req.tenantId = 1;
       next();
     },
+    getAdminOverviewFn: adminService.getAdminOverview,
     getAdminSettingsFn: adminService.getAdminSettings,
     updateAdminSettingsFn: adminService.updateAdminSettings,
     getAdminOrgsFn: adminService.getAdminOrgs,
@@ -380,6 +413,22 @@ async function startAdminTestServer(db) {
     previewAdminSearchFn: adminService.previewAdminSearch,
     getUnansweredQuestionsFn: adminService.getUnansweredQuestions,
     getDashboardStatsFn: adminService.getDashboardStats,
+    getSyncHistoryFn:
+      overviewOverrides.getSyncHistoryFn ||
+      (async () => ({
+        lastSyncAt: '2026-12-14T10:00:00.000Z',
+        runs: [
+          {
+            id: 7,
+            startedAt: '2026-12-14T09:59:00.000Z',
+            finishedAt: '2026-12-14T10:00:00.000Z',
+            status: 'success',
+            articlesSeen: 5,
+            articlesVisible: 2,
+            orgsSeen: 2,
+          },
+        ],
+      })),
   });
 
   const app = express();
@@ -469,6 +518,8 @@ test('GET and PUT /forge/admin/orgs list orgs with orphan labels and reconcile c
     assert.equal(body.orgs[0].memberCount, 2);
     assert.equal(body.orgs[0].visibleArticleCount, 2); // aud-all + aud-org-alfa
     assert.deepEqual(body.orphanOrgLabels, ['aud-org-legacy']);
+    assert.equal(body.previewUsers.length, 2);
+    assert.deepEqual(body.previewUsers[1].orgCodes, ['alfa', 'beta']);
 
     // Rename PT Beta -> legacy so orphan label gets matched!
     const updateRes = await fetch(`${server.baseUrl}/forge/admin/orgs`, {
@@ -594,6 +645,43 @@ test('GET /forge/admin/stats aggregates 7-day KPIs, top articles, and 7-day dail
     assert.equal(todayBucket.questions, 6);
     assert.equal(todayBucket.answeredByAi, 5);
     assert.equal(todayBucket.jsmRequests, 2);
+  } finally {
+    await server.close();
+  }
+});
+
+test('GET /forge/admin/overview returns config, Atlassian spaces/JSM desks, lastSyncSummary, and handles JSM failure gracefully', async () => {
+  const db = createInMemoryAdminDb();
+  const server = await startAdminTestServer(db, {
+    fetchJsmServiceDesksFn: async () => {
+      throw new Error('JSM unavailable on Confluence-only site');
+    },
+  });
+  try {
+    const res = await fetch(`${server.baseUrl}/forge/admin/overview`, {
+      headers: { 'x-forge-oauth-system': 'test-system-token' },
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+
+    assert.equal(data.status, 'ok');
+    assert.equal(data.cloudId, 'cloud-1');
+    assert.equal(data.tenantId, 1);
+    assert.equal(data.slug, 'nusa');
+    assert.equal(data.setupCompleted, true);
+    assert.equal(data.demoMode, true);
+    assert.equal(data.config.kbSpaceId, 'space-kb-01');
+    assert.equal(data.config.jsmProjectKey, 'SUP');
+    assert.equal(data.config.portalTitle, 'Nusa Support Portal');
+    assert.equal(data.config.slug, 'nusa');
+    assert.equal(data.spaces.length, 1);
+    assert.equal(data.spaces[0].key, 'KB');
+    assert.deepEqual(data.jsmProjects, []);
+    assert.equal(data.lastSyncSummary.runId, 7);
+    assert.equal(data.lastSyncSummary.articlesFound, 5);
+    assert.equal(data.lastSyncSummary.articlesVisible, 2);
+    assert.equal(data.lastSyncSummary.unlabeledCount, 3);
+    assert.equal(data.lastSyncSummary.orgsFound, 2);
   } finally {
     await server.close();
   }
