@@ -24,19 +24,13 @@ function LineSvg({ size = 18, children, className = '', ...props }: IconProps) {
 
 export function AxentraMark({ size = 26 }: { size?: number }) {
   return (
-    <svg
+    <img
+      src="/Axentra.svg"
       width={size}
       height={size}
-      viewBox="0 0 28 28"
-      fill="none"
-      aria-hidden="true"
+      alt="Axentra"
       className="shrink-0"
-    >
-      <rect width="28" height="28" rx="8" fill="#315CEB" />
-      <path d="M10 7.5H7.2V20.5H10" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M18 7.5H20.8V20.5H18" stroke="#37C9D0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="14" cy="14" r="2.1" fill="#FFFFFF" />
-    </svg>
+    />
   );
 }
 
