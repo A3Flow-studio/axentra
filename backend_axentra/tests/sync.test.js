@@ -852,3 +852,24 @@ test('B09: falls back gracefully when JSM returns 403 without failing sync', asy
   assert.equal(res.jsmFallbackManual, true);
   assert.equal(res.orgsFound, 0);
 });
+
+test('B09: falls back gracefully when JSM returns 401 or 404 (e.g. Confluence-only site) without failing sync', async () => {
+  for (const statusCode of [401, 404]) {
+    const db = createInMemorySyncDb();
+    const res = await syncJsmOrganizationsAndUsers({
+      tenantId: 1,
+      systemToken: 'sys-tok',
+      fetchOrgsFn: async () => {
+        const err = new Error(`Atlassian API request failed (${statusCode})`);
+        err.status = statusCode;
+        throw err;
+      },
+      sleepFn: async () => {},
+      queryFn: db.queryFn,
+    });
+
+    assert.equal(res.jsmFallbackManual, true);
+    assert.equal(res.orgsFound, 0);
+    assert.equal(res.usersSynced, 0);
+  }
+});

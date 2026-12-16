@@ -88,6 +88,13 @@ export function createForgeRouter({
           triggerSource,
         });
       }
+      if (err?.name === 'AtlassianApiError' && (err.status === 401 || err.statusCode === 401)) {
+        return res.status(502).json({
+          error:
+            'Atlassian API authorization failed (401). Please ensure Axentra is installed on the required Atlassian product(s) with up-to-date permissions.',
+          triggerSource,
+        });
+      }
       return next(err);
     }
   });
