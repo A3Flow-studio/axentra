@@ -31,13 +31,34 @@ export function createAiQuotaMiddleware({
     now,
   });
 
+  // Questions per tenant that passed the check but have not been recorded yet.
+  const inFlight = new Map();
+  const release = (tenantId) => {
+    const left = (inFlight.get(tenantId) ?? 1) - 1;
+    if (left <= 0) inFlight.delete(tenantId);
+    else inFlight.set(tenantId, left);
+  };
+
   return async (req, res, next) => {
     try {
       const tenantId = req.tenant?.id ?? req.session?.tenantId;
       const clientUserId =
         req.clientUser?.id ?? req.session?.clientUserId ?? req.session?.userId ?? 'anonymous';
 
+      // Reserve first, then check: concurrent requests see each other and cannot overshoot the limit.
+      const ahead = inFlight.get(tenantId) ?? 0;
+      inFlight.set(tenantId, ahead + 1);
+      let released = false;
+      const releaseOnce = () => {
+        if (released) return;
+        released = true;
+        release(tenantId);
+      };
+      res.once('close', releaseOnce);
+      res.once('finish', releaseOnce);
+
       const result = await enforceAiQuota({
+        tenantReserved: ahead,
         tenantId,
         clientUserId,
         queryFn,

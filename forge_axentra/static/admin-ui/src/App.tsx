@@ -23,6 +23,7 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const loadOverview = useCallback(() => {
     setLoading(true);
@@ -51,6 +52,7 @@ export function App() {
 
   async function handleSyncNow() {
     setSyncing(true);
+    setSyncError(null);
     try {
       const { data } = await triggerInitialSync();
       setOverview((prev) =>
@@ -62,6 +64,13 @@ export function App() {
               setupCompleted: true,
             }
           : prev
+      );
+    } catch (err) {
+      // Without this, a failed sync (timeout, expired token, sync already running) just stops the spinner.
+      setSyncError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Synchronization failed. Try again in a moment.'
       );
     } finally {
       setSyncing(false);
@@ -162,6 +171,23 @@ export function App() {
           </div>
         ) : (
           <>
+            {syncError && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start justify-between gap-3 rounded-[8px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+              >
+                <span>
+                  <strong className="font-semibold">Sync failed.</strong> {syncError}
+                </span>
+                <button
+                  type="button"
+                  className="shrink-0 font-semibold underline"
+                  onClick={() => setSyncError(null)}
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
             {tab === 'overview' && (
               <OverviewPage
                 overview={overview}

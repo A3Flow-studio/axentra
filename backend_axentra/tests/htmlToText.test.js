@@ -39,7 +39,7 @@ test('B06 (Page 1 - Lists & Headings): converts headings, bullet/numbered/task l
   assert.ok(output.includes('<wajib>'));
 });
 
-test('B06 (Page 2 - Tables & Macros): formats tables into rows, keeps known text macros, and drops unknown macros', () => {
+test('B06 (Page 2 - Tables & Macros): formats tables into rows, keeps macro bodies (layout macros wrap real content) and drops macro parameters', () => {
   const samplePageWithTable = `
     <h1>Jadwal Layanan Support</h1>
     <ac:structured-macro ac:name="info">
@@ -69,7 +69,8 @@ test('B06 (Page 2 - Tables & Macros): formats tables into rows, keeps known text
 
   assert.equal(output.includes('<table'), false);
   assert.equal(output.includes('secret-999-widget'), false);
-  assert.equal(output.includes('INTERNAL WIDGET PAYLOAD'), false);
+  // Body text of an unknown macro is page content and is kept; only its parameters are internal.
+  assert.equal(output.includes('INTERNAL WIDGET PAYLOAD'), true);
   assert.match(output, /Respon prioritas untuk klien aktif\./);
   assert.match(output, /Paket \| Waktu Respon \| Kanal/);
   assert.match(output, /Alfa \| 1 jam \| Portal & JSM/);
@@ -112,4 +113,24 @@ test('B06 (Page 3 - Images & Truncation): handles Confluence/HTML images cleanly
   );
   assert.ok(truncatedCustom.length <= 45);
   assert.ok(truncatedCustom.endsWith('...'));
+});
+
+test('BKS-01/02: layout macros keep content, generated macros are dropped, lists keep numbers/nesting, code keeps indentation, links keep URLs', () => {
+  const html = `
+    <ac:structured-macro ac:name="section"><ac:rich-text-body>
+      <ac:structured-macro ac:name="column"><ac:rich-text-body><p>Main content</p></ac:rich-text-body></ac:structured-macro>
+    </ac:rich-text-body></ac:structured-macro>
+    <ac:structured-macro ac:name="toc"><ac:parameter ac:name="maxLevel">3</ac:parameter></ac:structured-macro>
+    <ol><li><p>Open settings</p></li><li>Click <a href="https://example.com/save">Save</a><ul><li>child a</li><li>child b</li></ul></li><li>Done</li></ol>
+    <ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[server:
+  port: 80
+    deep: 1]]></ac:plain-text-body></ac:structured-macro>`;
+  const out = htmlToPlainText(html);
+  assert.match(out, /Main content/);
+  assert.equal(out.includes('maxLevel'), false);
+  assert.match(out, /^1\. Open settings$/m);
+  assert.match(out, /^2\. Click Save \(https:\/\/example\.com\/save\)$/m);
+  assert.match(out, /^ {2}- child a$/m);
+  assert.match(out, /^3\. Done$/m);
+  assert.match(out, /^server:\n {2}port: 80\n {4}deep: 1$/m);
 });

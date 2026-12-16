@@ -228,13 +228,24 @@ export function ArticlePage() {
               {article.excerpt}
             </p>
 
-            <div className="border-t border-[#E2E8F0] pt-5 space-y-4 max-w-[68ch] text-[15px] leading-7 text-[#172B4D]">
+            <div className="border-t border-[#E2E8F0] pt-5 space-y-2 max-w-[68ch] text-[15px] leading-7 text-[#172B4D]">
               {article.bodyText
-                .split(/\n+/)
-                .filter(Boolean)
-                .map((paragraph, idx) => (
-                  <p key={idx}>{paragraph}</p>
-                ))}
+                .split('\n')
+                .filter((line) => line.trim())
+                .map((line, idx) => {
+                  // Keep list nesting and code indentation that the sync preserved as leading spaces.
+                  const indent = line.length - line.trimStart().length;
+                  const isListItem = /^\s*(?:-|\d+\.)\s/.test(line);
+                  return (
+                    <p
+                      key={idx}
+                      className={`whitespace-pre-wrap ${isListItem ? 'pl-4 -indent-4' : ''}`}
+                      style={indent > 0 ? { marginLeft: `${indent * 0.5}ch` } : undefined}
+                    >
+                      {line.trimStart()}
+                    </p>
+                  );
+                })}
             </div>
 
             <div className="rounded-xl border border-[#99F6E4] bg-[#CCFBF1]/50 px-4 py-3 flex items-center gap-2.5 text-xs font-medium text-[#0F766E]">

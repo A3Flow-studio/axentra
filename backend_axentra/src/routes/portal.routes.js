@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireSession } from '../middleware/requireSession.js';
-import { createLoginRateLimiter, createRequestRateLimiter } from '../middleware/rateLimit.js';
+import { createLoginRateLimiter, createRequestRateLimiter, rateLimit } from '../middleware/rateLimit.js';
 import { createAiQuotaMiddleware } from '../middleware/aiQuota.js';
 import {
+  createDemoSession,
+  listDemoPersonas,
   parseCookies,
   requestMagicLink,
   revokeSession,
@@ -21,23 +23,42 @@ const feedbackBodySchema = z.object({
 
 const chatBodySchema = z.object({
   question: z.string().trim().min(2).max(1000),
-  conversationId: z.coerce.number().int().positive().optional(),
+  conversationId: z.coerce.number().int().positive().max(2_147_483_647).optional(),
 });
 
 const createRequestBodySchema = z.object({
   summary: z.string().trim().min(3).max(200),
   details: z.string().trim().max(4000).optional(),
   description: z.string().trim().max(4000).optional(),
-  conversationId: z.coerce.number().int().positive().optional(),
+  conversationId: z.coerce.number().int().positive().max(2_147_483_647).optional(),
   orgName: z.string().trim().max(200).optional(),
   priority: z.enum(['High', 'Normal', 'Low']).optional(),
 });
 
+const REQUEST_FIELD_MESSAGES = {
+  summary: 'summary must be between 3 and 200 characters',
+  details: 'details must be at most 4000 characters',
+  description: 'description must be at most 4000 characters',
+  conversationId: 'conversationId must be a valid conversation id',
+  orgName: 'orgName must be at most 200 characters',
+  priority: 'priority must be one of High, Normal, Low',
+};
+
+// Reports the first invalid field instead of always blaming `summary`.
+function describeRequestValidationError(zodError) {
+  const field = zodError?.issues?.[0]?.path?.[0];
+  return REQUEST_FIELD_MESSAGES[field] ?? 'Invalid request body';
+}
+
 function validateChatBody(req, res, next) {
   const parsed = chatBodySchema.safeParse(req.body);
   if (!parsed.success) {
+    const field = parsed.error?.issues?.[0]?.path?.[0];
     return res.status(400).json({
-      error: 'question must be between 2 and 1000 characters',
+      error:
+        field === 'conversationId'
+          ? 'conversationId must be a valid conversation id'
+          : 'question must be between 2 and 1000 characters',
     });
   }
   req.validatedChatBody = parsed.data;
@@ -65,6 +86,9 @@ export function createPortalRouter({
   requestMagicLinkFn = requestMagicLink,
   verifyMagicLinkFn = verifyMagicLink,
   revokeSessionFn = revokeSession,
+  listDemoPersonasFn = listDemoPersonas,
+  createDemoSessionFn = createDemoSession,
+  demoRateLimitMiddleware = rateLimit({ windowMs: 60_000, max: 30 }),
   requireSessionMiddleware = requireSession,
   loginRateLimitMiddleware = createLoginRateLimiter(),
   requestRateLimitMiddleware = createRequestRateLimiter(),
@@ -112,6 +136,34 @@ export function createPortalRouter({
         email: result.email,
         tenantSlug: result.tenantSlug,
       });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Demo tenants only: sign in as a seeded sample person without an email round trip (Task J07).
+  router.get('/auth/demo-personas', demoRateLimitMiddleware, async (req, res, next) => {
+    try {
+      const personas = await listDemoPersonasFn({ tenantSlug: req.params.slug });
+      return res.status(200).json({ personas });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/auth/demo-login', demoRateLimitMiddleware, async (req, res, next) => {
+    try {
+      const email = typeof req.body?.email === 'string' ? req.body.email : '';
+      const result = await createDemoSessionFn({ tenantSlug: req.params.slug, email });
+      if (!result.ok) {
+        return res.status(404).json({ error: 'Demo sign-in is not available for this portal.' });
+      }
+
+      res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
+        ...getSessionCookieBaseOptions({ req, nodeEnv, portalBaseUrl }),
+        maxAge: SESSION_TTL_MS,
+      });
+      return res.status(200).json({ ok: true, email: result.email, tenantSlug: result.tenantSlug });
     } catch (err) {
       return next(err);
     }
@@ -252,7 +304,7 @@ export function createPortalRouter({
     const parsed = createRequestBodySchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
-        error: 'summary must be between 3 and 200 characters',
+        error: describeRequestValidationError(parsed.error),
       });
     }
 

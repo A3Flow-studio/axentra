@@ -45,3 +45,25 @@ export async function logoutSession(slug: string): Promise<void> {
     method: 'POST',
   }).catch(() => undefined);
 }
+
+export interface DemoPersona {
+  email: string;
+  name: string;
+  orgNames: string[];
+}
+
+/** Sample clients a visitor may sign in as. Empty unless the portal runs in demo mode (J07). */
+export async function getDemoPersonas(slug: string): Promise<DemoPersona[]> {
+  if (USE_MOCK) return [];
+  const res = await apiFetch<{ personas: DemoPersona[] }>(
+    `/portal/${encodeURIComponent(slug)}/auth/demo-personas`
+  );
+  return Array.isArray(res.personas) ? res.personas : [];
+}
+
+export async function demoLogin(slug: string, email: string): Promise<VerifyLinkResult> {
+  return apiFetch<VerifyLinkResult>(`/portal/${encodeURIComponent(slug)}/auth/demo-login`, {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}

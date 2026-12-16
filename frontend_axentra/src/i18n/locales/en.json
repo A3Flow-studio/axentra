@@ -214,6 +214,11 @@
     "errors": {
       "loadHome": "Unable to load your knowledge hub right now.",
       "loadArticle": "Unable to load this guide right now."
-    }
+    },
+    "demoAccessTitle": "Demo access",
+    "demoAccessBody": "This portal runs on sample data. Pick a sample client to sign in instantly, no email needed.",
+    "demoAccessOrgs": "Organization: {{orgs}}",
+    "demoAccessError": "Could not sign in as this sample client. Please try again.",
+    "demoAccessSigningIn": "Signing in…"
   }
 }

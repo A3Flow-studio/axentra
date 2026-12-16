@@ -28,6 +28,8 @@ interface PortalSessionContextValue {
   user: PortalUser;
   authenticated: boolean;
   booting: boolean;
+  /** False when the workspace admin turned the AI assistant off: the portal then works as search only. */
+  assistantEnabled: boolean;
   availableUsers: PortalUser[];
   portalTitle: string;
   getPortalTitle: (slug?: string) => string;
@@ -112,6 +114,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState<boolean>(initial.authenticated);
   const [booting, setBooting] = useState<boolean>(!USE_MOCK);
   const [tenantSlug, setTenantSlug] = useState<string | undefined>(initial.tenantSlug);
+  const [assistantEnabled, setAssistantEnabled] = useState(true);
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
 
   // Latest user for session hydration without re-creating the callback.
@@ -134,6 +137,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
         orgs: me.user.orgs ?? [],
       });
       setTenantSlug(me.tenant.slug);
+      setAssistantEnabled(me.tenant.assistantEnabled !== false);
       setAuthenticated(true);
 
       // Apply the tenant/user language only when the user has not picked
@@ -233,6 +237,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       user,
       authenticated,
       booting,
+      assistantEnabled,
       availableUsers: MOCK_PORTAL_USERS,
       portalTitle,
       getPortalTitle,
@@ -246,6 +251,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       user,
       authenticated,
       booting,
+      assistantEnabled,
       portalTitle,
       getPortalTitle,
       scopeFilter,

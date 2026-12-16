@@ -5,9 +5,12 @@ const DEFAULT_LIST_LIMIT = 20;
 const DEFAULT_ASSISTANT_CONTEXT_LIMIT = 5;
 const MAX_LIMIT = 50;
 
+// PostgreSQL `integer` ceiling: larger ids can never exist and would raise a 500 in the driver.
+const MAX_INT4 = 2_147_483_647;
+
 function normalizePositiveInt(value) {
   const num = Number(value);
-  return Number.isInteger(num) && num > 0 ? num : null;
+  return Number.isInteger(num) && num > 0 && num <= MAX_INT4 ? num : null;
 }
 
 function normalizeOrgIds(orgIds) {

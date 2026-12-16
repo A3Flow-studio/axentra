@@ -3,7 +3,9 @@ import { env } from '../config/env.js';
 import { pruneExpiredMap, startMapPruner } from '../utils/expiringMap.js';
 
 export const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-export const LOGIN_RATE_LIMIT_MAX = 5;
+export const LOGIN_RATE_LIMIT_MAX = 5; // per email
+// Per IP the ceiling is much higher: a whole client office (or a shared proxy) sits behind one address.
+export const LOGIN_RATE_LIMIT_IP_MAX = 60;
 export const REQUEST_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 export const REQUEST_RATE_LIMIT_MAX = env.PORTAL_REQUEST_HOURLY_LIMIT;
 export const NEUTRAL_RATE_LIMIT_MESSAGE =
@@ -84,12 +86,13 @@ export function rateLimit({
 
 /**
  * Task I03: Login magic-link rate limiter.
- * Enforces max 5 requests per 15 minutes per client IP AND per normalized email.
+ * Enforces max 5 requests per 15 minutes per normalized email and a looser ceiling per client IP.
  * Always returns an identical neutral 429 response without leaking whether an email exists.
  */
 export function createLoginRateLimiter({
   windowMs = LOGIN_RATE_LIMIT_WINDOW_MS,
   max = LOGIN_RATE_LIMIT_MAX,
+  ipMax = LOGIN_RATE_LIMIT_IP_MAX,
   now = () => Date.now(),
   log = defaultLogger,
   pruneIntervalMs = windowMs,
@@ -107,12 +110,12 @@ export function createLoginRateLimiter({
     const ipEntry = recordHit(ipHits, ip, windowMs, currentTime);
     const emailEntry = email ? recordHit(emailHits, email, windowMs, currentTime) : null;
 
-    const ipExceeded = ipEntry.count > max;
+    const ipExceeded = ipEntry.count > ipMax;
     const emailExceeded = Boolean(emailEntry && emailEntry.count > max);
 
     const effectiveRemaining = Math.max(
       0,
-      Math.min(max - ipEntry.count, emailEntry ? max - emailEntry.count : max)
+      Math.min(ipMax - ipEntry.count, emailEntry ? max - emailEntry.count : max)
     );
     const effectiveResetAt = Math.max(ipEntry.resetAt, emailEntry ? emailEntry.resetAt : 0);
     const retryAfterSec = Math.max(1, Math.ceil((effectiveResetAt - currentTime) / 1000));

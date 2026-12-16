@@ -76,6 +76,7 @@ test('Q01: request-link returns identical neutral response for registered vs unk
   const router = createPortalRouter({
     loginRateLimitMiddleware: createLoginRateLimiter({
       max: 2,
+      ipMax: 2,
       windowMs: 60_000,
     }),
     requestMagicLinkFn: async ({ email }) => {

@@ -64,10 +64,13 @@ function createInMemoryAuthDb() {
       return { rows: found ? [{ ...found }] : [] };
     }
 
-    if (sql.includes('FROM client_users WHERE tenant_id = $1 AND LOWER(email) = $2')) {
+    if (sql.includes('FROM client_users cu') && sql.includes('LOWER(cu.email) = $2')) {
       const [tenantId, email] = params;
       const found = state.client_users.find(
-        (u) => u.tenant_id === tenantId && u.email.toLowerCase() === email
+        (u) =>
+          u.tenant_id === tenantId &&
+          u.email.toLowerCase() === email &&
+          (u.is_demo || state.client_user_orgs.some((l) => l.client_user_id === u.id))
       );
       return {
         rows: found ? [{ id: found.id, email: found.email, name: found.name }] : [],
@@ -139,6 +142,7 @@ function createInMemoryAuthDb() {
             email: user.email,
             name: user.name,
             preferred_language: user.preferred_language,
+            is_demo: Boolean(user.is_demo),
             tenant_id: tenant.id,
             tenant_slug: tenant.slug,
             portal_title: tenant.portal_title,
@@ -427,4 +431,30 @@ test('Auth (Task I01): HTTP verify -> requireSession (cross-tenant isolated) -> 
   } finally {
     await close();
   }
+});
+
+test('AUD-02: users without any organization cannot request a link, and lose live sessions', async () => {
+  const { state, queryFn } = createInMemoryAuthDb();
+  const sent = [];
+  const deps = { queryFn, sendEmailFn: async (m) => sent.push(m), nodeEnv: 'production' };
+
+  // Signed in while still a member.
+  await requestMagicLink({ tenantSlug: 'nusa', email: 'bima@alfa.example' }, deps);
+  assert.equal(sent.length, 1);
+  const token = new URL(sent[0].magicLinkUrl).searchParams.get('token');
+  const verified = await verifyMagicLink({ tenantSlug: 'nusa', token }, deps);
+  assert.equal(verified.ok, true);
+  assert.ok(await getSessionContext({ tenantSlug: 'nusa', sessionToken: verified.sessionToken }, deps));
+
+  // The sync removes every membership (offboarding).
+  state.client_user_orgs.length = 0;
+
+  assert.equal(
+    await getSessionContext({ tenantSlug: 'nusa', sessionToken: verified.sessionToken }, deps),
+    null,
+    'an existing session must stop working'
+  );
+  const res = await requestMagicLink({ tenantSlug: 'nusa', email: 'bima@alfa.example' }, deps);
+  assert.equal(res.ok, true, 'response stays neutral');
+  assert.equal(sent.length, 1, 'no second email is sent');
 });

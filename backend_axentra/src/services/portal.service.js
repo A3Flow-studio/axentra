@@ -47,8 +47,17 @@ function extractOrgCodes(rawLabels) {
   return codes;
 }
 
-export function formatPortalArticle(row, orgNameByCode = new Map(), scopeHint = null) {
-  const orgCodes = extractOrgCodes(row.raw_labels);
+/**
+ * Shapes an article for the portal.
+ * `orgNameByCode` must contain ONLY the viewer's own organizations (see fetchOrgNameMap with orgIds):
+ * org codes and names that are not in it are dropped, so a page shared by several organizations
+ * never reveals the other organizations to the reader. Pass null for an unrestricted shape
+ * (internal use only, callers must filter before responding).
+ */
+export function formatPortalArticle(row, orgNameByCode = null, scopeHint = null) {
+  const allCodes = extractOrgCodes(row.raw_labels);
+  const orgCodes =
+    orgNameByCode instanceof Map ? allCodes.filter((code) => orgNameByCode.has(code)) : allCodes;
   const isPublicLabel =
     Array.isArray(row.raw_labels) &&
     row.raw_labels.some((l) => String(l || '').trim().toLowerCase() === 'aud-all');
@@ -61,9 +70,9 @@ export function formatPortalArticle(row, orgNameByCode = new Map(), scopeHint = 
           ? 'org'
           : 'public';
 
-  const orgNames = orgCodes
-    .map((code) => orgNameByCode.get(code))
-    .filter(Boolean);
+  const orgNames = orgNameByCode instanceof Map
+    ? orgCodes.map((code) => orgNameByCode.get(code)).filter(Boolean)
+    : [];
 
   const bodyText = row.body_text ?? '';
   const updatedAt = row.source_updated_at || row.synced_at || new Date().toISOString();
@@ -82,10 +91,17 @@ export function formatPortalArticle(row, orgNameByCode = new Map(), scopeHint = 
   };
 }
 
-export async function fetchOrgNameMap(queryFn, tenantId) {
+export async function fetchOrgNameMap(queryFn, tenantId, orgIds = []) {
+  // Only the viewer's own organizations: this map decides which org names/codes may be shown.
+  const safeOrgIds = (Array.isArray(orgIds) ? orgIds : [])
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0);
+  if (safeOrgIds.length === 0) {
+    return new Map();
+  }
   const res = await queryFn(
-    'SELECT code, name FROM client_orgs WHERE tenant_id = $1',
-    [tenantId]
+    'SELECT code, name FROM client_orgs WHERE tenant_id = $1 AND id = ANY($2::int[])',
+    [tenantId, safeOrgIds]
   );
   const map = new Map();
   for (const row of res?.rows ?? []) {
@@ -104,7 +120,7 @@ export function createPortalService({
   queryFn = query,
   audienceFilter = createAudienceFilter({ queryFn }),
 } = {}) {
-  const loadOrgNameMap = (tenantId) => fetchOrgNameMap(queryFn, tenantId);
+  const loadOrgNameMap = (tenantId, orgIds) => fetchOrgNameMap(queryFn, tenantId, orgIds);
 
   async function getUserOrganizations({ tenantId, clientUserId }) {
     if (!tenantId || !clientUserId) return [];
@@ -153,7 +169,7 @@ export function createPortalService({
     const [orgRows, publicRows, orgNameByCode, reqRes] = await Promise.all([
       audienceFilter.listVisibleArticles({ tenantId, orgIds, scope: 'org', limit: 20 }),
       audienceFilter.listVisibleArticles({ tenantId, orgIds, scope: 'public', limit: 20 }),
-      loadOrgNameMap(tenantId),
+      loadOrgNameMap(tenantId, orgIds),
       queryFn(
         `SELECT id, summary, details, jsm_request_key, status, created_at
          FROM requests
@@ -188,7 +204,7 @@ export function createPortalService({
       trimmed
         ? audienceFilter.searchVisibleArticles({ tenantId, orgIds, searchQuery: trimmed, limit })
         : audienceFilter.listVisibleArticles({ tenantId, orgIds, scope: 'all', limit }),
-      loadOrgNameMap(tenantId),
+      loadOrgNameMap(tenantId, orgIds),
     ]);
 
     return {
@@ -204,7 +220,7 @@ export function createPortalService({
     }
 
     const [orgNameByCode, fbRes] = await Promise.all([
-      loadOrgNameMap(tenantId),
+      loadOrgNameMap(tenantId, orgIds),
       queryFn(
         `SELECT helpful, created_at
          FROM article_feedback

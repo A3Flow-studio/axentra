@@ -40,12 +40,42 @@ export function WizardSection({
   const [slugError, setSlugError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
+  const [confirmedRisk, setConfirmedRisk] = useState<string | null>(null);
 
   const currentMeta = STEP_META[step - 1];
   const progressPct = (step / STEP_META.length) * 100;
 
   async function persistAndGo(nextStep: number, overrideConfig?: WizardConfig) {
     const payload = overrideConfig ?? config;
+
+    // After setup, changing the space or the slug has consequences: a new space removes every
+    // article of the old one on the next sync, and a new slug breaks every existing portal link.
+    // (Inline two-step confirmation: modal dialogs are blocked inside the Forge iframe.)
+    if (overview.setupCompleted) {
+      const spaceChanged = payload.kbSpaceId !== overview.config.kbSpaceId;
+      const slugChanged = payload.slug !== overview.config.slug;
+      if (spaceChanged || slugChanged) {
+        const riskKey = `${payload.kbSpaceId}|${payload.slug}`;
+        if (confirmedRisk !== riskKey) {
+          setConfirmedRisk(riskKey);
+          setErrorMessage(
+            [
+              spaceChanged
+                ? 'You are changing the Confluence space: on the next sync, articles from the previous space are removed from the portal.'
+                : null,
+              slugChanged
+                ? 'You are changing the portal slug: existing portal links and sign-in links stop working.'
+                : null,
+              'Press Continue again to confirm.',
+            ]
+              .filter(Boolean)
+              .join(' ')
+          );
+          return;
+        }
+      }
+    }
+
     setSaving(true);
     setErrorMessage(null);
     try {
@@ -169,7 +199,7 @@ export function WizardSection({
                         <span className="truncate font-medium text-[#172B4D]">{space.name}</span>
                       </span>
                       <span className="shrink-0 text-xs text-[#44546F] tabular-nums">
-                        {space.key} · {space.pageCount} pages
+                        {space.key}{typeof space.pageCount === 'number' ? ` · ${space.pageCount} pages` : ''}
                       </span>
                     </label>
                   );
@@ -237,7 +267,7 @@ export function WizardSection({
                         <span className="truncate font-medium text-[#172B4D]">{project.name}</span>
                       </span>
                       <span className="shrink-0 text-xs text-[#44546F] tabular-nums">
-                        {project.key} · {project.orgCount} organizations
+                        {project.key}{typeof project.orgCount === 'number' ? ` · ${project.orgCount} organizations` : ''}
                       </span>
                     </label>
                   );

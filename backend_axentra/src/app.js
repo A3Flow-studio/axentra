@@ -12,7 +12,7 @@ export function createApp() {
   const app = express();
 
   // Trust Render / reverse-proxy X-Forwarded-For so req.ip reflects the real client IP
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
   app.use(helmet());
   app.use(

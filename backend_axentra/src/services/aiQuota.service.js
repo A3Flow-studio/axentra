@@ -172,6 +172,7 @@ export async function checkTenantDailyAiQuota({
   tenantId,
   queryFn,
   now = () => Date.now(),
+  reserved = 0,
 }) {
   if (!tenantId) {
     return {
@@ -223,7 +224,9 @@ export async function checkTenantDailyAiQuota({
 
   const used = Number(usageRes?.rows?.[0]?.question_count || 0);
 
-  if (used >= limit) {
+  // `reserved` = questions of this tenant that are in flight but not recorded yet (usage is written
+  // after the LLM answers), so parallel requests cannot all slip under the limit.
+  if (used + Math.max(0, reserved) >= limit) {
     return {
       allowed: false,
       status: 429,
@@ -362,8 +365,9 @@ export async function enforceAiQuota({
   userLimiter,
   globalBudgetConfig,
   now = () => Date.now(),
+  tenantReserved = 0,
 }) {
-  const tenantQuota = await checkTenantDailyAiQuota({ tenantId, queryFn, now });
+  const tenantQuota = await checkTenantDailyAiQuota({ tenantId, queryFn, now, reserved: tenantReserved });
   if (!tenantQuota.allowed) {
     return {
       ...tenantQuota,

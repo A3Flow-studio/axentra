@@ -511,6 +511,24 @@ function formatCreatedJsmRequest(created, { usedFallback = false, fallbackReason
 }
 
 /**
+ * Reads the current status name of one JSM request (e.g. "Open", "In Progress", "Resolved").
+ */
+export async function fetchJsmRequestStatus({ apiBaseUrl, cloudId, systemToken, issueKey }) {
+  if (!issueKey) {
+    throw new AtlassianApiError('issueKey is required', { status: 400 });
+  }
+  const baseUrl = resolveProductBaseUrl({ apiBaseUrl, cloudId, product: 'jira' });
+  const data = await atlassianFetchJson({
+    url: `${baseUrl}/rest/servicedeskapi/request/${encodeURIComponent(issueKey)}`,
+    systemToken,
+    maxRetries: 0,
+    timeoutMs: 5000,
+  });
+  const status = data?.currentStatus?.status;
+  return typeof status === 'string' && status.trim() ? status.trim() : null;
+}
+
+/**
  * Creates a JSM customer request, optionally on behalf of a customer (`raiseOnBehalfOf`).
  * Falls back to app-reported ticket with customer details in description if `raiseOnBehalfOf`
  * is rejected (400/403) for portal-only customers or permission limits (Tasks S5, A05).

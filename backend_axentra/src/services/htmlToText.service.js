@@ -2,18 +2,33 @@ export const DEFAULT_MAX_TEXT_LENGTH = 20_000;
 
 const CELL_SEPARATOR = '\uE000';
 
-const KNOWN_CONTENT_MACROS = new Set([
-  'info',
-  'note',
-  'warning',
-  'tip',
-  'panel',
-  'expand',
-  'excerpt',
-  'code',
-  'noformat',
-  'quote',
+
+// Macros that render generated content (no authored text inside): dropped entirely.
+// Every other macro keeps its body, because layout macros (section, column, tabs, details...)
+// usually wrap the real content of the page.
+const EMPTY_CONTENT_MACROS = new Set([
+  'toc',
+  'toc-zone',
+  'children',
+  'pagetree',
+  'recently-updated',
+  'contentbylabel',
+  'jira',
+  'jiraissues',
+  'include',
+  'excerpt-include',
+  'livesearch',
+  'gallery',
+  'attachments',
+  'anchor',
+  'profile',
+  'create-from-template',
+  'blog-posts',
+  'popular-labels',
+  'space-details',
 ]);
+
+const INDENT = '\uE001';
 
 const NAMED_ENTITIES = {
   nbsp: ' ',
@@ -57,6 +72,15 @@ function escapePlainCode(raw) {
     .replace(/>/g, '&gt;');
 }
 
+// Leading whitespace is the structure of code, YAML and nested lists: protect it from the
+// whitespace collapsing below and restore it at the very end.
+function preserveIndent(text) {
+  return String(text)
+    .split('\n')
+    .map((line) => line.replace(/^[ \t]+/, (ws) => INDENT.repeat(ws.replace(/\t/g, '    ').length)))
+    .join('\n');
+}
+
 function extractAttr(attrs, attrName) {
   const escaped = attrName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = attrs.match(new RegExp(`${escaped}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'));
@@ -66,7 +90,7 @@ function extractAttr(attrs, attrName) {
 function processConfluenceMacros(input) {
   let result = input
     .replace(/<ac:plain-text-body[^>]*>\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*<\/ac:plain-text-body>/gi, (_m, code) =>
-      `\n${escapePlainCode(code)}\n`
+      `\n${preserveIndent(escapePlainCode(code))}\n`
     )
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_m, cdata) => escapePlainCode(cdata));
 
@@ -79,7 +103,7 @@ function processConfluenceMacros(input) {
     result = result.replace(macroPattern, (_match, _structured, attrs, inner) => {
       changed = true;
       const macroName = extractAttr(attrs, 'ac:name').toLowerCase();
-      if (!KNOWN_CONTENT_MACROS.has(macroName)) {
+      if (EMPTY_CONTENT_MACROS.has(macroName)) {
         return '\n';
       }
       const cleanedInner = inner.replace(/<ac:parameter\b[^>]*>[\s\S]*?<\/ac:parameter>/gi, '');
@@ -96,6 +120,13 @@ function processConfluenceMacros(input) {
 
 function processImagesAndLinks(input) {
   return input
+    .replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_m, attrs, inner) => {
+      const href = extractAttr(attrs, 'href');
+      const label = inner.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+      if (!/^https?:\/\//i.test(href)) return inner;
+      if (!label || label === href) return ` ${href} `;
+      return `${inner} (${href})`;
+    })
     .replace(/<ac:image\b([^>]*)>[\s\S]*?<\/ac:image>/gi, (_m, attrs) => {
       const alt = extractAttr(attrs, 'ac:alt') || extractAttr(attrs, 'ac:title');
       return alt ? `\n[Image: ${alt}]\n` : ' ';
@@ -183,15 +214,47 @@ function convertConfluenceTasks(input) {
   return converted.replace(/<\/?ac:task-list\b[^>]*>/gi, '\n');
 }
 
+// Walks <ul>/<ol>/<li> with a stack so numbering and nesting survive: "1." for ordered lists,
+// "-" for bullets, two spaces of indentation per nesting level.
 function convertListItems(input) {
-  return replaceTagBlocks(input, 'li', (inner) => {
-    const flatItem = inner
-      .replace(/<(?:br|hr)\s*\/?>/gi, ' ')
-      .replace(/<\/?(?:p|div)\b[^>]*>/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return flatItem ? `\n- ${flatItem}\n` : '\n';
-  });
+  const tagPattern = /<(\/?)(ol|ul|li)\b[^>]*>/gi;
+  const stack = []; // { ordered, count }
+  let liDepth = 0;
+  let out = '';
+  let cursor = 0;
+  let match;
+
+  const flattenInsideItem = (segment) =>
+    liDepth > 0
+      ? segment.replace(/<(?:br|hr)\s*\/?>/gi, ' ').replace(/<\/?(?:p|div)\b[^>]*>/gi, ' ')
+      : segment;
+
+  while ((match = tagPattern.exec(input)) !== null) {
+    out += flattenInsideItem(input.slice(cursor, match.index));
+    cursor = match.index + match[0].length;
+    const closing = match[1] === '/';
+    const tag = match[2].toLowerCase();
+
+    if (tag === 'ol' || tag === 'ul') {
+      if (closing) stack.pop();
+      else stack.push({ ordered: tag === 'ol', count: 0 });
+      if (closing || stack.length === 1) out += '\n';
+    } else if (!closing) {
+      const list = stack[stack.length - 1];
+      let marker = '-';
+      if (list) {
+        list.count += 1;
+        marker = list.ordered ? `${list.count}.` : '-';
+      }
+      const indent = INDENT.repeat(Math.max(0, stack.length - 1) * 2);
+      out += `\n${indent}${marker} `;
+      liDepth += 1;
+    } else {
+      liDepth = Math.max(0, liDepth - 1);
+    }
+  }
+  out += flattenInsideItem(input.slice(cursor));
+  return out;
 }
 
 function convertTableRows(input) {
@@ -214,7 +277,9 @@ function formatTableLines(text) {
     .split('\n')
     .map((line) => {
       if (!line.includes(CELL_SEPARATOR)) {
-        return line.replace(/[ \t]+/g, ' ').trim();
+        const m = line.match(new RegExp(`^[ \\t]*(${INDENT}*)([\\s\\S]*)$`));
+        const rest = (m?.[2] ?? '').replace(/[ \t]+/g, ' ').trim();
+        return rest ? (m?.[1] ?? '') + rest : '';
       }
       const cells = line
         .split(CELL_SEPARATOR)
@@ -274,7 +339,8 @@ export function htmlToPlainText(html = '', { maxLength = DEFAULT_MAX_TEXT_LENGTH
   text = decodeHtmlEntities(text);
   text = formatTableLines(text)
     .replace(/\n{3,}/g, '\n\n')
-    .trim();
+    .trim()
+    .replace(new RegExp(INDENT, 'g'), ' ');
 
   return truncateAtBoundary(text, maxLength);
 }
