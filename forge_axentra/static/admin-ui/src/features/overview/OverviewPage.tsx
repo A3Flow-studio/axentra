@@ -189,6 +189,12 @@ export function OverviewPage({
       ) : (
         <>
           {/* 4-Card KPI Bento Row */}
+          {source !== 'remote' && (
+            <p className="mb-2 text-[11px] text-[#626F86]">
+              Sample figures — real stats appear after connecting Confluence/JSM and running a
+              sync.
+            </p>
+          )}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
             {/* 1. AI Deflection Rate */}
             <div className="ax-enter rounded-[8px] border border-[#DFE1E6] bg-white p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
