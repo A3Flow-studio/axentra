@@ -101,6 +101,19 @@ export function createPortalRouter({
 } = {}) {
   const router = Router({ mergeParams: true });
 
+  // Public portal metadata lookup used to validate tenant existence before sign-in
+  router.get('/public-info', demoRateLimitMiddleware, async (req, res, next) => {
+    try {
+      const info = await portalService.getPublicPortalInfo({ tenantSlug: req.params.slug });
+      if (!info) {
+        return res.status(404).json({ error: 'Portal not found' });
+      }
+      return res.status(200).json(info);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   // Public portal auth endpoints
   router.post('/auth/request-link', loginRateLimitMiddleware, async (req, res, next) => {
     try {
