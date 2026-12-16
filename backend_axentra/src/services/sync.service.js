@@ -464,10 +464,11 @@ export async function syncJsmOrganizationsAndUsers({
     }
   } catch (err) {
     const status = err?.status ?? err?.statusCode;
-    if (status === 403) {
+    const jsmFallbackStatuses = new Set([401, 403, 404]);
+    if (jsmFallbackStatuses.has(status)) {
       log.warn(
-        { tenantId, cloudId: tenant.cloud_id, status: 403 },
-        'JSM API returned 403; falling back to manual org/member mapping in Admin Console'
+        { tenantId, cloudId: tenant.cloud_id, status },
+        'JSM API unavailable or unauthorized on this installation; falling back to manual org/member mapping'
       );
       return {
         orgsFound: 0,

@@ -98,7 +98,7 @@ export async function callAdminRemote<T>(
         path,
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        ...(body !== undefined ? { body } : {}),
       })) as ForgeRemoteResponse<T>;
 
       const status = typeof response?.status === 'number' ? response.status : undefined;
