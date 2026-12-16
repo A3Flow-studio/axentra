@@ -11,9 +11,19 @@ interface PortalActivityChartProps {
 const FALLBACK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const FALLBACK_WEIGHTS = [0.13, 0.17, 0.15, 0.19, 0.16, 0.1, 0.1];
 
+/** Derive the weekday label from an ISO date so day/date pairs can never drift. */
+function weekdayFromDate(date: string): string {
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+}
+
 function deriveDailySeries(stats: DashboardStats): DailyActivityPoint[] {
   if (stats.dailyActivity && stats.dailyActivity.length > 0) {
-    return stats.dailyActivity;
+    return stats.dailyActivity.map((point) => ({
+      ...point,
+      day: weekdayFromDate(point.date) || point.day,
+    }));
   }
 
   const totalQuestions = Math.max(0, stats.questionsLast7Days);

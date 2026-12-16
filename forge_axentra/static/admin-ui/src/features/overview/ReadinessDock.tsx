@@ -194,6 +194,9 @@ export function ReadinessDock({
           </h3>
           <AudienceBadge label="Default deny" tone="info" />
         </div>
+        <p className="mt-1.5 text-[11px] text-[#626F86]">
+          Pages visible to each org, including shared public pages.
+        </p>
 
         <div className="mt-3 space-y-3">
           {orgs.length === 0 ? (

@@ -80,14 +80,6 @@ export function App() {
               <span className="rounded-[4px] bg-[#E9F2FF] px-2 py-0.5 text-[11px] font-medium text-[#0C66E4]">
                 Admin Console
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-[#626F86]">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    source === 'remote' ? 'bg-[#1F845A]' : 'bg-[#CF9F02]'
-                  }`}
-                />
-                {source === 'remote' ? 'Forge Remote' : 'Mock preview'}
-              </span>
             </div>
 
             <div className="flex items-center gap-2.5">
