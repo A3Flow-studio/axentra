@@ -17,20 +17,29 @@
    - Select the JSM project for customer escalations.
    - Enter a portal title and short slug (e.g., `nusa`).
    - Run the initial **Sync**.
-3. Click **Load demo data** in Settings (or Wizard) to create sample organizations (`Alpha`, `Beta`, `Gamma`) and labeled articles (`aud-all`, `aud-org-alfa`, `aud-org-beta`, `aud-org-gamma`, `aud-internal`, and unlabeled drafts).
+3. Click **Load demo data** in Settings (or Wizard) to create sample organizations (`PT Alfa`, `PT Beta`, `PT Gamma`), four sample people, and labeled articles (`aud-all`, `aud-org-alfa`, `aud-org-beta`, `aud-org-gamma`, `aud-internal`, and unlabeled drafts).
+
+## 2b. Open the client portal
+1. Open `https://axentra-rose.vercel.app/portal/<your-slug>/login` (for example `/portal/nusa/login`).
+2. While demo data is loaded, the sign-in page shows a **Demo access** card. Click a sample person to sign in instantly, with no email needed:
+   - **Bima Pratama** — PT Alfa
+   - **Cici Wulandari** — PT Beta
+   - **Dodi Santoso** — PT Gamma
+   - **Rina Kusuma** — PT Alfa and PT Beta (multi-organization)
+3. Real clients sign in with the email magic link instead. Clearing the demo data removes the Demo access card.
 
 ## 3. Recommended Test Scenarios
 1. **Audience Isolation (Zero Leakage):**
-   - Sign in as **Alpha** and search for `VPN` → sees Alpha's private VPN guide + public articles.
-   - Sign in as **Beta** and search for `VPN` → does **not** see Alpha's guide.
-   - Attempt to open Alpha's article URL directly while signed in as Beta → receives the exact same `404 Not Found` screen as a non-existent article.
+   - Sign in as **Bima (PT Alfa)** and search for `VPN` → sees PT Alfa's private VPN guide + public articles.
+   - Sign in as **Cici (PT Beta)** and search for `VPN` → does **not** see PT Alfa's guide.
+   - Attempt to open PT Alfa's article URL directly while signed in as Cici → receives the exact same `404 Not Found` screen as a non-existent article.
 2. **Scoped AI Assistant:**
    - Ask the assistant a question in English or Indonesian → answers using only articles visible to the signed-in client, with clickable source chips.
-   - Ask Beta's assistant about Alpha's VPN → responds that no relevant information was found.
+   - Ask PT Beta's assistant about PT Alfa's VPN → responds that no relevant information was found.
 3. **One-Click JSM Escalation:**
    - From an unanswered question, click **Create request** → verify the ticket appears in the JSM agent queue.
 4. **Admin Preview:**
-   - In the Confluence Admin Console, open **View as client** and verify what Alpha vs. Beta can see.
+   - In the Confluence Admin Console, open **View as client** and verify what PT Alfa vs. PT Beta can see.
 
 ## Links & Support
 - Demo Video: `<INSERT_YOUTUBE_URL>`

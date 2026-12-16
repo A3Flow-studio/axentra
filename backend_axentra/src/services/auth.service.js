@@ -129,7 +129,17 @@ export async function requestMagicLink(
 
     if (tenant) {
       const userRes = await queryFn(
-        `SELECT id, email, name FROM client_users WHERE tenant_id = $1 AND LOWER(email) = $2 LIMIT 1`,
+        // Only people who still belong to at least one organization may sign in (demo personas excepted).
+        // Offboarded customers are pruned from their organizations by the sync and must lose access.
+        `SELECT cu.id, cu.email, cu.name
+         FROM client_users cu
+         WHERE cu.tenant_id = $1
+           AND LOWER(cu.email) = $2
+           AND (cu.is_demo = true OR EXISTS (
+             SELECT 1 FROM client_user_orgs cuo WHERE cuo.client_user_id = cu.id
+           ))
+         ORDER BY cu.id
+         LIMIT 1`,
         [tenant.id, normalizedEmail],
       );
       clientUser = userRes.rows?.[0] ?? null;
@@ -321,6 +331,7 @@ export async function getSessionContext({ tenantSlug, sessionToken } = {}, deps 
             cu.email,
             cu.name,
             cu.preferred_language,
+            cu.is_demo,
             t.id AS tenant_id,
             t.slug AS tenant_slug,
             t.portal_title,
@@ -350,6 +361,12 @@ export async function getSessionContext({ tenantSlug, sessionToken } = {}, deps 
      ORDER BY client_org_id`,
     [row.client_user_id],
   );
+
+  // A session outlives the membership it was created with: once the sync removes a person from
+  // every organization, the session must stop working immediately (demo personas excepted).
+  if (!row.is_demo && (orgRes.rows ?? []).length === 0) {
+    return null;
+  }
 
   return {
     sessionId: row.session_id,
@@ -395,4 +412,73 @@ export async function revokeSession({ sessionToken } = {}, deps = {}) {
   );
 
   return { ok: true, revoked: Boolean(res?.rows?.length) };
+}
+
+/**
+ * Lists the demo personas a visitor may sign in as. Only tenants in demo mode expose any,
+ * and only users flagged `is_demo` (seeded sample people with unreachable example emails).
+ */
+export async function listDemoPersonas({ tenantSlug } = {}, deps = {}) {
+  const normalizedSlug = String(tenantSlug ?? '').trim().toLowerCase();
+  if (!normalizedSlug) return [];
+
+  const queryFn = deps.queryFn ?? defaultQuery;
+  const res = await queryFn(
+    `SELECT cu.email,
+            cu.name,
+            COALESCE(array_agg(co.name ORDER BY co.name) FILTER (WHERE co.name IS NOT NULL), '{}') AS org_names
+     FROM tenants t
+     JOIN client_users cu ON cu.tenant_id = t.id AND cu.is_demo = true
+     LEFT JOIN client_user_orgs cuo ON cuo.client_user_id = cu.id
+     LEFT JOIN client_orgs co ON co.id = cuo.client_org_id
+     WHERE t.slug = $1 AND t.demo_mode = true
+     GROUP BY cu.id
+     ORDER BY cu.id`,
+    [normalizedSlug],
+  );
+
+  return (res.rows ?? []).map((row) => ({
+    email: row.email,
+    name: row.name ?? row.email,
+    orgNames: Array.isArray(row.org_names) ? row.org_names : [],
+  }));
+}
+
+/**
+ * Creates a session for a demo persona without an email round trip.
+ * Refuses anything that is not a demo user of a tenant currently in demo mode.
+ */
+export async function createDemoSession({ tenantSlug, email } = {}, deps = {}) {
+  const normalizedSlug = String(tenantSlug ?? '').trim().toLowerCase();
+  const normalizedEmail = String(email ?? '').trim().toLowerCase();
+  if (!normalizedSlug || !normalizedEmail) {
+    return { ok: false, reason: 'not_available' };
+  }
+
+  const queryFn = deps.queryFn ?? defaultQuery;
+  const nowMs = deps.nowMs ?? Date.now();
+
+  const userRes = await queryFn(
+    `SELECT cu.id, cu.email
+     FROM client_users cu
+     JOIN tenants t ON t.id = cu.tenant_id
+     WHERE t.slug = $1
+       AND t.demo_mode = true
+       AND cu.is_demo = true
+       AND LOWER(cu.email) = $2
+     LIMIT 1`,
+    [normalizedSlug, normalizedEmail],
+  );
+  const user = userRes.rows?.[0];
+  if (!user) {
+    return { ok: false, reason: 'not_available' };
+  }
+
+  const sessionToken = crypto.randomBytes(32).toString('hex');
+  await queryFn(
+    `INSERT INTO sessions (client_user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
+    [user.id, hashToken(sessionToken), new Date(nowMs + SESSION_TTL_MS).toISOString()],
+  );
+
+  return { ok: true, email: user.email, tenantSlug: normalizedSlug, sessionToken, mode: 'demo' };
 }

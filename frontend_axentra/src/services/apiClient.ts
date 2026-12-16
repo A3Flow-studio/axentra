@@ -1,5 +1,9 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
+// An explicit empty value or a relative path such as "/api" is valid (same-origin through a proxy/rewrite,
+// which keeps the session cookie first-party). Only a missing variable falls back to local dev.
+const configuredApiBase = import.meta.env.VITE_API_BASE_URL;
+const API_BASE_URL = (configuredApiBase ?? 'http://localhost:3000').replace(/\/+$/, '');
+// Mock mode must be opted into explicitly. A build without the variable talks to the real backend.
+export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 export const USE_REAL_AUTH_EMAIL =
   !USE_MOCK || import.meta.env.VITE_USE_REAL_AUTH_EMAIL === 'true';
 

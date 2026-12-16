@@ -6,7 +6,7 @@ export interface ConfluenceSpace {
   id: string;
   key: string;
   name: string;
-  pageCount: number;
+  pageCount?: number | null;
 }
 
 export interface JsmProject {
@@ -14,7 +14,7 @@ export interface JsmProject {
   key: string;
   name: string;
   serviceDeskId: string;
-  orgCount: number;
+  orgCount?: number | null;
 }
 
 export interface WizardConfig {

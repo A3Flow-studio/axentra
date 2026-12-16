@@ -26,15 +26,18 @@ function clampConversationLimit(limit) {
   return Math.min(MAX_CONVERSATION_LIMIT, Math.floor(parsed));
 }
 
+// Keeps only the viewer's own organizations on a source: other orgs sharing the page stay hidden.
 function enrichSourcesOrgName(sources = [], orgNameByCode = new Map()) {
   return sources.map((art) => {
-    if (art.orgName || !Array.isArray(art.orgCodes) || art.orgCodes.length === 0) {
+    if (!Array.isArray(art.orgCodes) || art.orgCodes.length === 0) {
       return art;
     }
-    const orgNames = art.orgCodes
-      .map((code) => orgNameByCode.get(String(code).toLowerCase()))
-      .filter(Boolean);
-    return orgNames.length > 0 ? { ...art, orgName: orgNames.join(', ') } : art;
+    const ownCodes = art.orgCodes
+      .map((code) => String(code).toLowerCase())
+      .filter((code) => orgNameByCode.has(code));
+    const orgNames = ownCodes.map((code) => orgNameByCode.get(code)).filter(Boolean);
+    const { orgName: _ignored, ...rest } = art;
+    return { ...rest, orgCodes: ownCodes, ...(orgNames.length > 0 ? { orgName: orgNames.join(', ') } : {}) };
   });
 }
 
@@ -146,7 +149,7 @@ export function createChatService({
         orgIds,
         question: cleanQuestion,
       }),
-      fetchOrgNameMap(queryFn, tenantId),
+      fetchOrgNameMap(queryFn, tenantId, orgIds),
     ]);
 
     if (aiResult.usedLlm) {
@@ -245,7 +248,7 @@ export function createChatService({
          ORDER BY created_at DESC, id DESC`,
         [tenantId, clientUserId, conversationIds]
       ),
-      fetchOrgNameMap(queryFn, tenantId),
+      fetchOrgNameMap(queryFn, tenantId, orgIds),
     ]);
 
     const messageRows = msgRes?.rows ?? [];

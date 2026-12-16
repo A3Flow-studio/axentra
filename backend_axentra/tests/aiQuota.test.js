@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { EventEmitter } from 'node:events';
 import assert from 'node:assert/strict';
 import {
   ASSISTANT_DISABLED_MESSAGE,
@@ -11,7 +12,7 @@ import { createAiQuotaMiddleware } from '../src/middleware/aiQuota.js';
 
 function createMockRes() {
   const headers = {};
-  return {
+  return Object.assign(new EventEmitter(), {
     statusCode: 200,
     body: null,
     headers,
@@ -24,9 +25,10 @@ function createMockRes() {
     },
     json(payload) {
       this.body = payload;
+      this.emit('finish');
       return this;
     },
-  };
+  });
 }
 
 function createFakeDb({ assistantEnabled = true, dailyLimit = 200, usedToday = 0 } = {}) {

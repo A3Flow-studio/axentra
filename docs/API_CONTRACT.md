@@ -29,6 +29,8 @@ Endpoint selain `/auth/request-link` dan `/auth/verify` wajib melewati middlewar
 |---|---|---|
 | `POST` | `/portal/:slug/auth/request-link` | Kirim magic link (respons selalu netral untuk email dikenal/tidak dikenal) |
 | `GET` | `/portal/:slug/auth/verify` | Verifikasi token sekali pakai & set cookie sesi |
+| `GET` | `/portal/:slug/auth/demo-personas` | Daftar persona demo (kosong bila bukan tenant `demo_mode`) |
+| `POST` | `/portal/:slug/auth/demo-login` | Masuk sebagai persona demo `{email}`; hanya user `is_demo` pada tenant `demo_mode`, selain itu 404 |
 | `POST` | `/portal/:slug/auth/logout` | Hapus sesi & cookie |
 | `GET` | `/portal/:slug/me` | Data pengguna, daftar organisasi, & bahasa |
 | `GET` | `/portal/:slug/home` | Konten beranda (artikel organisasi, umum, permintaan terakhir) |

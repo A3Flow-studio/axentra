@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { IconAlert, IconRefresh, IconShield } from '../../components/ui/Icons';
+import { ActivityPanel } from './ActivityPanel';
 import { SkeletonList } from '../../components/ui/Skeleton';
 import {
   clearDemoDataRemote,
@@ -290,6 +291,8 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
       </div>
 
       {/* Native-style confirmation dialog */}
+      <ActivityPanel />
+
       {confirmClearOpen && (
         <div
           role="dialog"

@@ -35,10 +35,11 @@ function runMiddleware(middleware, req) {
   return { res, nextCalled };
 }
 
-test('I03: allows up to 5 magic-link requests per 15 minutes and blocks the 6th from the same IP', () => {
+test('I03: with a per-IP ceiling of 5, the 6th request from the same IP is blocked', () => {
   let currentTime = 1_000_000;
   const warnings = [];
   const limiter = createLoginRateLimiter({
+    ipMax: 5,
     now: () => currentTime,
     log: { warn: (meta, msg) => warnings.push({ meta, msg }) },
   });
@@ -132,4 +133,29 @@ test('I03: resets rate-limit counter after 15 minutes', () => {
 
   assert.equal(afterReset.nextCalled, true);
   assert.equal(afterReset.res.statusCode, 200);
+});
+
+test('VER-02: one shared IP (e.g. a client office) can serve many different people', () => {
+  const limiter = createLoginRateLimiter({
+    now: () => 5_000_000,
+    log: { warn() {} },
+  });
+  for (let i = 1; i <= 30; i += 1) {
+    const { nextCalled } = runMiddleware(limiter, {
+      ip: '198.51.100.7',
+      params: { slug: 'nusa' },
+      body: { email: `person${i}@alfa.com` },
+    });
+    assert.equal(nextCalled, true, `person #${i} from the shared IP must be allowed`);
+  }
+  // ...but a single address is still capped per email.
+  for (let i = 1; i <= 5; i += 1) {
+    runMiddleware(limiter, { ip: '198.51.100.7', params: { slug: 'nusa' }, body: { email: 'victim@alfa.com' } });
+  }
+  const blocked = runMiddleware(limiter, {
+    ip: '198.51.100.9',
+    params: { slug: 'nusa' },
+    body: { email: 'victim@alfa.com' },
+  });
+  assert.equal(blocked.res.statusCode, 429);
 });

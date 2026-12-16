@@ -33,7 +33,14 @@ function escapeHtml(text) {
 
 export function buildDemoPageStorageHtml(article) {
   const safeBody = escapeHtml(article.bodyText);
-  return `<p>${safeBody}</p><p><em>Axentra demo content (is_demo = true)</em></p>`;
+  return `<p>${safeBody}</p><p><em>${DEMO_PAGE_MARKER}</em></p>`;
+}
+
+export const DEMO_PAGE_MARKER = 'Axentra demo content (is_demo = true)';
+const DEMO_TITLE_SUFFIX = ' (Axentra demo)';
+
+function isDemoPage(page) {
+  return String(page?.bodyStorage || '').includes(DEMO_PAGE_MARKER);
 }
 
 const defaultAtlassianClient = {
@@ -77,8 +84,24 @@ export async function provisionAtlassianDemoData({
   const labelsAdded = [];
 
   for (const seed of DEMO_SEED_ARTICLES) {
-    const key = seed.title.trim().toLowerCase();
-    let page = pageByTitle.get(key);
+    // Only pages that carry the demo marker are ours. A real page that happens to share a title is
+    // never reused or relabeled: the demo copy gets a distinct title instead.
+    const baseKey = seed.title.trim().toLowerCase();
+    const altTitle = `${seed.title}${DEMO_TITLE_SUFFIX}`;
+    const altKey = altTitle.trim().toLowerCase();
+    const sameTitle = pageByTitle.get(baseKey);
+    let page = null;
+    let key = baseKey;
+    let title = seed.title;
+
+    if (sameTitle && isDemoPage(sameTitle)) {
+      page = sameTitle;
+    } else if (sameTitle) {
+      key = altKey;
+      title = altTitle;
+      const alt = pageByTitle.get(altKey);
+      if (alt && isDemoPage(alt)) page = alt;
+    }
 
     if (page) {
       reusedPages.push({ id: page.id, title: page.title });
@@ -86,10 +109,10 @@ export async function provisionAtlassianDemoData({
       page = await client.createConfluencePage({
         ...auth,
         spaceId,
-        title: seed.title,
+        title,
         bodyStorage: buildDemoPageStorageHtml(seed),
       });
-      pageByTitle.set(key, page);
+      pageByTitle.set(key, { ...page, bodyStorage: buildDemoPageStorageHtml(seed) });
       createdPages.push({ id: page.id, title: page.title });
     }
 

@@ -1,3 +1,5 @@
+import { invokeRemote } from '@forge/api';
+
 /**
  * Forge function handlers.
  * Primary sync (hourly) and Admin Console calls go directly via Forge Remote endpoints.
@@ -5,9 +7,6 @@
  */
 export async function syncNow() {
   try {
-    // Dynamic specifier keeps `forge deploy` bundling intact until @forge/api is installed locally
-    const forgeApiPkg = '@forge/' + 'api';
-    const { invokeRemote } = await import(/* webpackIgnore: true */ forgeApiPkg);
     const response = await invokeRemote('kb-backend', {
       path: '/forge/sync',
       method: 'POST',

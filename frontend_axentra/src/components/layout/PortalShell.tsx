@@ -43,7 +43,7 @@ function PortalShellInner() {
   const slug = usePortalSlug();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, authenticated, booting, availableUsers, getPortalTitle, switchUser, logout } =
+  const { user, authenticated, booting, assistantEnabled, availableUsers, getPortalTitle, switchUser, logout } =
     usePortalSession();
   const { assistantOpen, toggleAssistant } = usePortalUi();
 
@@ -246,6 +246,7 @@ function PortalShellInner() {
             <div className="flex items-center gap-2">
               <HeaderInlineSearch />
 
+              {assistantEnabled && (
               <button
                 type="button"
                 onClick={toggleAssistant}
@@ -261,6 +262,7 @@ function PortalShellInner() {
                 <IconSparkles size={15} />
                 <span className="hidden lg:inline">{t('portal.askAssistant')}</span>
               </button>
+              )}
 
               <button
                 type="button"
@@ -387,7 +389,7 @@ function PortalShellInner() {
             <Outlet />
           </main>
 
-          <AssistantSidePanel />
+          {assistantEnabled && <AssistantSidePanel />}
         </div>
       </div>
 
@@ -396,7 +398,7 @@ function PortalShellInner() {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-sm"
       >
-        <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
+        <div className={`grid ${assistantEnabled ? 'grid-cols-4' : 'grid-cols-3'} gap-1 px-2 py-1.5`}>
           {navItems.map((item) => {
             const active = activeNavKey === item.key;
             return (
@@ -416,6 +418,7 @@ function PortalShellInner() {
             );
           })}
 
+          {assistantEnabled && (
           <button
             type="button"
             onClick={toggleAssistant}
@@ -429,6 +432,7 @@ function PortalShellInner() {
             <IconSparkles size={15} />
             <span className="truncate max-w-full">{t('portal.nav.assistant')}</span>
           </button>
+          )}
         </div>
       </nav>
     </div>

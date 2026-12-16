@@ -214,6 +214,11 @@
     "errors": {
       "loadHome": "Gagal memuat pusat pengetahuan saat ini.",
       "loadArticle": "Gagal memuat panduan ini saat ini."
-    }
+    },
+    "demoAccessTitle": "Akses demo",
+    "demoAccessBody": "Portal ini memakai data contoh. Pilih klien contoh untuk langsung masuk tanpa email.",
+    "demoAccessOrgs": "Organisasi: {{orgs}}",
+    "demoAccessError": "Tidak bisa masuk sebagai klien contoh ini. Silakan coba lagi.",
+    "demoAccessSigningIn": "Sedang masuk…"
   }
 }

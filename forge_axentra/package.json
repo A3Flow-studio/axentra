@@ -8,5 +8,8 @@
     "lint": "forge lint",
     "deploy": "forge deploy",
     "build:ui": "npm --prefix static/admin-ui run build"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0"
   }
 }

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { EventEmitter } from 'node:events';
 import assert from 'node:assert/strict';
 import express from 'express';
 import http from 'node:http';
@@ -57,7 +58,7 @@ function createBudgetFakeDb({
 
 function createMockRes() {
   const headers = {};
-  return {
+  return Object.assign(new EventEmitter(), {
     statusCode: 200,
     body: null,
     headers,
@@ -70,9 +71,10 @@ function createMockRes() {
     },
     json(payload) {
       this.body = payload;
+      this.emit('finish');
       return this;
     },
-  };
+  });
 }
 
 async function runMiddleware(middleware, req) {
@@ -396,6 +398,9 @@ test('J05: syncConfluenceArticles enforces per-tenant article count cap, raw HTM
     tenantId: 7,
     syncExecutor: async () => result,
     queryFn: async (sql) => {
+      if (sql.includes('UPDATE sync_runs') && sql.includes('Interrupted')) {
+        return { rows: [], rowCount: 0 };
+      }
       if (sql.includes('INSERT INTO sync_runs')) {
         return { rows: [{ id: 91, tenant_id: 7, started_at: '2026-12-11T00:00:00Z', status: 'running' }] };
       }

@@ -14,7 +14,9 @@ import { DEFAULT_MAX_TEXT_LENGTH, htmlToPlainText } from './htmlToText.service.j
 import { analyzeAudienceLabels } from './labelParser.service.js';
 import { getSystemToken } from './tenant.service.js';
 
-const DEFAULT_LABEL_FETCH_DELAY_MS = 25;
+const DEFAULT_LABEL_FETCH_DELAY_MS = 25; // kept for API compatibility; labels now use bounded concurrency
+const LABEL_FETCH_CONCURRENCY = 6;
+const STALE_SYNC_RUN_MINUTES = 10;
 
 function defaultSleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -62,13 +64,34 @@ export async function startSyncRun({ tenantId, queryFn }) {
     throw new Error('tenantId is required to start a sync run');
   }
   const runQuery = await resolveQueryFn(queryFn);
-  const res = await runQuery(
-    `INSERT INTO sync_runs (tenant_id, status)
-     VALUES ($1, 'running')
-     RETURNING id, tenant_id, started_at, status`,
-    [tenantId]
+
+  // A run that has been 'running' for far longer than any real sync was killed mid-way (deploy, crash).
+  // Close it so it neither blocks the tenant forever nor shows as running in the admin console.
+  await runQuery(
+    `UPDATE sync_runs
+     SET status = 'failed', finished_at = now(), error_message = 'Interrupted (no result recorded)'
+     WHERE tenant_id = $1 AND status = 'running'
+       AND started_at < now() - ($2::int * interval '1 minute')`,
+    [tenantId, STALE_SYNC_RUN_MINUTES]
   );
-  return res.rows[0];
+
+  try {
+    const res = await runQuery(
+      `INSERT INTO sync_runs (tenant_id, status)
+       VALUES ($1, 'running')
+       RETURNING id, tenant_id, started_at, status`,
+      [tenantId]
+    );
+    return res.rows[0];
+  } catch (err) {
+    // Unique index sync_runs_one_running_per_tenant: another sync of this tenant is in progress.
+    if (err?.code === '23505') {
+      const busy = new Error('A sync is already running for this tenant');
+      busy.code = 'SYNC_IN_PROGRESS';
+      throw busy;
+    }
+    throw err;
+  }
 }
 
 /**
@@ -518,6 +541,47 @@ export async function syncJsmOrganizationsAndUsers({
     let membershipsAdded = 0;
     let membershipsRemoved = 0;
 
+    // Organizations deleted in JSM must lose their portal access too (cascades to memberships and
+    // audience rules). Never prune on an empty org list: that is indistinguishable from a failed read.
+    let orgsRemoved = 0;
+    if (syncedOrgs.length > 0) {
+      const keptJsmOrgIds = syncedOrgs.map((o) => o.jsmOrgId);
+      const removedOrgsRes = await txQuery(
+        `DELETE FROM client_orgs
+         WHERE tenant_id = $1
+           AND is_demo = false
+           AND jsm_org_id IS NOT NULL
+           AND NOT (jsm_org_id = ANY($2::text[]))
+         RETURNING id`,
+        [tenantId, keptJsmOrgIds]
+      );
+      orgsRemoved = removedOrgsRes?.rows?.length ?? 0;
+      if (orgsRemoved > 0) {
+        log.info({ tenantId, orgsRemoved }, 'Removed organizations that no longer exist in JSM');
+      }
+    }
+
+    // If every organization came back with zero members while memberships exist, treat it as a
+    // partial/failed read instead of mass-revoking everybody's access.
+    let skipMembershipPrune = false;
+    if (syncedOrgs.length > 0 && syncedOrgs.every((o) => (o.members ?? []).length === 0)) {
+      const existingMembers = await txQuery(
+        `SELECT 1
+         FROM client_user_orgs cuo
+         JOIN client_users cu ON cu.id = cuo.client_user_id
+         WHERE cu.tenant_id = $1 AND cu.is_demo = false
+         LIMIT 1`,
+        [tenantId]
+      );
+      skipMembershipPrune = (existingMembers?.rows?.length ?? 0) > 0;
+      if (skipMembershipPrune) {
+        log.warn(
+          { tenantId, orgs: syncedOrgs.length },
+          'JSM returned no members for any organization; keeping existing memberships'
+        );
+      }
+    }
+
     for (const { clientOrgId, jsmOrgId, members } of syncedOrgs) {
       const activeUserIds = [];
       const seenInOrg = new Set();
@@ -564,6 +628,8 @@ export async function syncJsmOrganizationsAndUsers({
         }
       }
 
+      if (skipMembershipPrune) continue;
+
       const pruneRes =
         activeUserIds.length === 0
           ? await txQuery(
@@ -590,6 +656,7 @@ export async function syncJsmOrganizationsAndUsers({
 
     return {
       orgsFound: syncedOrgs.length,
+      orgsRemoved,
       usersSynced: syncedEmails.size,
       membershipsAdded,
       membershipsRemoved,
@@ -609,6 +676,17 @@ export async function syncJsmOrganizationsAndUsers({
   );
 
   return txResult;
+}
+
+async function lastSyncSawArticles(tenantId, runQuery) {
+  const res = await runQuery(
+    `SELECT articles_seen FROM sync_runs
+     WHERE tenant_id = $1 AND status = 'success'
+     ORDER BY id DESC
+     LIMIT 1`,
+    [tenantId]
+  );
+  return Number(res?.rows?.[0]?.articles_seen ?? 0) > 0;
 }
 
 /**
@@ -696,30 +774,54 @@ export async function syncConfluenceArticles({
     cloudId: tenant.cloud_id,
     systemToken: effectiveToken,
     spaceId: tenant.kb_space_id,
-    maxPages: effectiveMaxPages,
+    // Ask for one extra page so exceeding the cap is detectable (exactly `max` pages is complete).
+    maxPages: effectiveMaxPages + 1,
   });
 
   const boundedPages = Array.isArray(pages) ? pages.slice(0, effectiveMaxPages) : [];
-  const articlesCapped =
-    (Array.isArray(pages) && pages.length > boundedPages.length) ||
-    boundedPages.length >= effectiveMaxPages;
+  // Capped only when the source really had more pages than we keep. Exactly `max` pages is complete.
+  const articlesCapped = Array.isArray(pages) && pages.length > effectiveMaxPages;
 
-  const preparedPages = [];
-  for (let i = 0; i < boundedPages.length; i += 1) {
+  // Labels are fetched with bounded concurrency (a sequential loop over ~200 pages exceeds the
+  // Forge remote timeout). One failing page must not abort the whole sync: it is kept as-is
+  // (not updated, not pruned) and reported as a warning.
+  const preparedPages = new Array(boundedPages.length);
+  let nextIndex = 0;
+  const fetchOne = async (i) => {
     const page = boundedPages[i];
-    if (i > 0 && labelDelayMs > 0) {
-      await sleepFn(labelDelayMs);
+    try {
+      const rawLabels = await fetchLabelsFn({
+        apiBaseUrl: effectiveApiBaseUrl,
+        cloudId: tenant.cloud_id,
+        systemToken: effectiveToken,
+        pageId: page.id,
+      });
+      const cleanLabels = Array.isArray(rawLabels)
+        ? rawLabels.map((l) => String(l).trim()).filter(Boolean)
+        : [];
+      preparedPages[i] = { page, cleanLabels, labelsFailed: false };
+    } catch (err) {
+      log.warn(
+        { tenantId, pageId: String(page.id), message: err?.message },
+        'Could not read labels for a page; leaving its current copy untouched'
+      );
+      preparedPages[i] = { page, cleanLabels: [], labelsFailed: true };
     }
-    const rawLabels = await fetchLabelsFn({
-      apiBaseUrl: effectiveApiBaseUrl,
-      cloudId: tenant.cloud_id,
-      systemToken: effectiveToken,
-      pageId: page.id,
-    });
-    const cleanLabels = Array.isArray(rawLabels)
-      ? rawLabels.map((l) => String(l).trim()).filter(Boolean)
-      : [];
-    preparedPages.push({ page, cleanLabels });
+  };
+  const worker = async () => {
+    while (nextIndex < boundedPages.length) {
+      const i = nextIndex;
+      nextIndex += 1;
+      await fetchOne(i);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(LABEL_FETCH_CONCURRENCY, boundedPages.length) }, worker)
+  );
+  const labelFailures = preparedPages.filter((p) => p.labelsFailed).length;
+  // A source with labels failing everywhere is a failed read, not a result: stop before touching data.
+  if (boundedPages.length > 0 && labelFailures === boundedPages.length) {
+    throw new Error('Could not read labels for any Confluence page; sync aborted without changes');
   }
 
   const txResult = await runInTransaction({ queryFn, withTransactionFn }, async (txQuery) => {
@@ -743,7 +845,8 @@ export async function syncConfluenceArticles({
     let articlesTruncated = 0;
     const audienceWarnings = [];
 
-    for (const { page, cleanLabels } of preparedPages) {
+    for (const { page, cleanLabels, labelsFailed } of preparedPages) {
+      if (labelsFailed) continue;
       const pageId = String(page.id);
       const existing = existingByPageId.get(pageId);
       const versionUnchanged =
@@ -774,7 +877,8 @@ export async function syncConfluenceArticles({
         const plainTextTruncated =
           rawHtmlTruncated ||
           bodyText.length > effectiveMaxArticleChars ||
-          bodyText.endsWith('...');
+          // the converter marks its own cut with '...' at the very end of a text that filled the limit
+          (bodyText.endsWith('...') && bodyText.length >= effectiveMaxArticleChars - 3);
         if (bodyText.length > effectiveMaxArticleChars) {
           bodyText = bodyText.slice(0, effectiveMaxArticleChars);
         }
@@ -836,6 +940,7 @@ export async function syncConfluenceArticles({
     }
 
     let articlesDeleted = 0;
+    let pruneSkippedEmpty = false;
     const isTruncated = articlesCapped;
 
     if (isTruncated) {
@@ -843,6 +948,15 @@ export async function syncConfluenceArticles({
         { tenantId, maxPages: effectiveMaxPages },
         'Skipping deleted-article prune because Confluence sync reached maxPages cap'
       );
+    } else if (preparedPages.length === 0 && (await lastSyncSawArticles(tenantId, txQuery))) {
+      // An empty page list right after a run that saw articles is more likely a failed read
+      // (permissions, wrong space, API hiccup) than a deleted knowledge base. Keep the data once;
+      // a second consecutive empty result is then accepted as real.
+      log.warn(
+        { tenantId, spaceId: tenant.kb_space_id },
+        'Confluence returned no pages after a run that had pages; skipping prune this time'
+      );
+      pruneSkippedEmpty = true;
     } else {
       const activePageIds = preparedPages.map(({ page }) => String(page.id));
       const deleteRes =
@@ -870,6 +984,7 @@ export async function syncConfluenceArticles({
       orgsFound: orgIdByCode.size,
       articlesCapped,
       articlesTruncated,
+      pruneSkippedEmpty,
       maxArticlesPerTenant: effectiveMaxPages,
       maxArticleChars: effectiveMaxArticleChars,
       kbSpaceConfigured: true,

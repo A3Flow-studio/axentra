@@ -277,3 +277,34 @@ export function clearDemoDataRemote(): Promise<RemoteResult<DemoActionResult>> {
     () => mockClearDemoData()
   );
 }
+
+export interface SyncRunRecord {
+  id: number;
+  startedAt: string;
+  finishedAt: string | null;
+  status: string;
+  articlesSeen: number;
+  articlesVisible: number;
+  orgsSeen: number;
+  errorMessage: string | null;
+}
+
+export interface AiUsageSummary {
+  globalMonthly?: { questionsUsed: number; questionLimit: number; percentUsed: number; status: string };
+  tenantDaily?: { questionsUsed: number; dailyLimit: number; percentUsed: number; status: string } | null;
+}
+
+/** Sync history and AI usage have no mock data: outside Forge they simply come back empty. */
+export async function fetchSyncRuns(limit = 5): Promise<SyncRunRecord[]> {
+  if (FORCE_MOCK || !isRunningInsideIframe()) return [];
+  const res = await callAdminRemote<{ runs?: SyncRunRecord[] }>(
+    `/forge/admin/sync-runs?limit=${limit}`,
+    'GET'
+  );
+  return Array.isArray(res?.runs) ? res.runs : [];
+}
+
+export async function fetchAiUsage(): Promise<AiUsageSummary | null> {
+  if (FORCE_MOCK || !isRunningInsideIframe()) return null;
+  return callAdminRemote<AiUsageSummary>('/forge/admin/budget', 'GET');
+}

@@ -1,11 +1,14 @@
 import { query } from '../db/pool.js';
 import { logger } from '../config/logger.js';
-import { createJsmRequest } from '../clients/atlassian.client.js';
+import { createJsmRequest, fetchJsmRequestStatus } from '../clients/atlassian.client.js';
 import { getSystemToken } from './tenant.service.js';
 
 const DEFAULT_REQUEST_LIMIT = 50;
 const MAX_REQUEST_LIMIT = 100;
 const MAX_TRANSCRIPT_CHARS = 3000;
+const TERMINAL_STATUS_PATTERN = /^(resolved|closed|done|canceled|cancelled|declined|completed|selesai|ditutup)$/i;
+const STATUS_REFRESH_MIN_INTERVAL_MS = 60_000;
+const MAX_STATUS_REFRESH_PER_LIST = 10;
 
 export class JsmRequestError extends Error {
   constructor(message, statusCode = 400, code = 'JSM_REQUEST_ERROR') {
@@ -84,7 +87,11 @@ export function createJsmRequestService({
   queryFn = query,
   getSystemTokenFn = getSystemToken,
   createJsmRequestFn = createJsmRequest,
+  fetchRequestStatusFn = fetchJsmRequestStatus,
+  now = () => Date.now(),
 } = {}) {
+  // issueKey -> last time JSM was asked, so opening the list repeatedly does not hammer Atlassian.
+  const lastStatusCheck = new Map();
   async function createEscalationRequest({
     tenantId,
     clientUserId,
@@ -273,9 +280,57 @@ export function createJsmRequestService({
       [tenantId, clientUserId, cappedLimit]
     );
 
+    const rows = res?.rows ?? [];
+    await refreshOpenRequestStatuses({ tenantId, rows });
     return {
-      requests: (res?.rows ?? []).map((row) => formatClientRequest(row)),
+      requests: rows.map((row) => formatClientRequest(row)),
     };
+  }
+
+  // Best effort: the portal list shows the live JSM status instead of the status at creation time.
+  // Any failure (no token, JSM down, deleted ticket) just leaves the stored status in place.
+  async function refreshOpenRequestStatuses({ tenantId, rows }) {
+    const candidates = rows
+      .filter(
+        (row) =>
+          row.jsm_request_key &&
+          !/^(DEMO-|PENDING)/i.test(row.jsm_request_key) &&
+          !TERMINAL_STATUS_PATTERN.test(String(row.status || '')) &&
+          now() - (lastStatusCheck.get(row.jsm_request_key) ?? 0) > STATUS_REFRESH_MIN_INTERVAL_MS
+      )
+      .slice(0, MAX_STATUS_REFRESH_PER_LIST);
+    if (candidates.length === 0) return;
+
+    try {
+      const tenantRes = await queryFn('SELECT cloud_id FROM tenants WHERE id = $1 LIMIT 1', [tenantId]);
+      const cloudId = tenantRes?.rows?.[0]?.cloud_id;
+      const tokenCtx = await getSystemTokenFn(tenantId);
+      await Promise.all(
+        candidates.map(async (row) => {
+          lastStatusCheck.set(row.jsm_request_key, now());
+          try {
+            const status = await fetchRequestStatusFn({
+              apiBaseUrl: tokenCtx.apiBaseUrl,
+              cloudId,
+              systemToken: tokenCtx.systemToken,
+              issueKey: row.jsm_request_key,
+            });
+            if (status && status !== row.status) {
+              await queryFn('UPDATE requests SET status = $2 WHERE id = $1 AND tenant_id = $3', [
+                row.id,
+                status,
+                tenantId,
+              ]);
+              row.status = status;
+            }
+          } catch {
+            // keep the stored status
+          }
+        })
+      );
+    } catch {
+      // no usable system token: keep stored statuses
+    }
   }
 
   return {

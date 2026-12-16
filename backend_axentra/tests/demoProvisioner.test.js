@@ -169,3 +169,19 @@ test('J01 CSV fixtures: all 4 CSV files exist and match demo seed counts', () =>
   assert.match(articlesCsv.header, /^confluence_page_id,title,raw_labels,expected_alfa,expected_beta,expected_gamma,expected_rina,is_demo,body_text$/);
   assert.match(matrixCsv.header, /^user_email,org_codes,visible_count,visible_page_ids,forbidden_page_ids$/);
 });
+
+test('BKS-04: a real page with the same title is never relabeled; the demo copy gets its own title', async () => {
+  const { state, client } = createFakeAtlassianClient();
+  const realTitle = 'Cara reset password';
+  state.pages.push({ id: '9001', title: realTitle, bodyStorage: '<p>Internal HR procedure</p>', status: 'current' });
+  state.labelsByPageId.set('9001', []);
+
+  const params = { cloudId: 'c', systemToken: 't', spaceId: 's', serviceDeskId: '1', client };
+  await provisionAtlassianDemoData(params);
+  assert.deepEqual(state.labelsByPageId.get('9001'), [], 'real page keeps no labels');
+  assert.ok(state.pages.some((p) => p.title === `${realTitle} (Axentra demo)`), 'demo copy created');
+  const pagesAfterFirst = state.pages.length;
+
+  await provisionAtlassianDemoData(params);
+  assert.equal(state.pages.length, pagesAfterFirst, 'second run creates nothing new');
+});

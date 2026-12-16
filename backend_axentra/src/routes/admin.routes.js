@@ -27,8 +27,10 @@ const updateSettingsSchema = z.object({
   jsmProjectKey: z.string().trim().max(64).nullable().optional(),
   jsmServiceDeskId: z.string().trim().max(64).nullable().optional(),
   jsmRequestTypeId: z.string().trim().max(64).nullable().optional(),
-  portalTitle: z.string().trim().min(1).max(120).optional(),
-  slug: z.string().trim().min(1).max(64).optional(),
+  // The setup wizard sends the whole config on every step, so a brand-new tenant posts
+  // empty strings for fields it has not filled in yet. Treat "" as "not provided".
+  portalTitle: z.string().trim().max(120).optional().transform((v) => (v ? v : undefined)),
+  slug: z.string().trim().max(64).optional().transform((v) => (v ? v : undefined)),
   setupCompleted: z.boolean().optional(),
 });
 

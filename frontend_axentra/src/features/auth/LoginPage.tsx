@@ -15,7 +15,7 @@ import { Input } from '../../components/ui/Input';
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { requestMagicLink } from '../../api/authApi';
+import { demoLogin, getDemoPersonas, requestMagicLink, type DemoPersona } from '../../api/authApi';
 import { ApiError, USE_MOCK } from '../../services/apiClient';
 import type { MagicLinkResult } from '../../types/portal';
 
@@ -27,12 +27,43 @@ export function LoginPage() {
   const { t, i18n } = useTranslation();
   const slug = usePortalSlug();
   const navigate = useNavigate();
-  const { user, getPortalTitle } = usePortalSession();
+  const { user, getPortalTitle, setVerifiedSession } = usePortalSession();
 
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<AuthStep>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [countdown, setCountdown] = useState(0);
+  const [personas, setPersonas] = useState<DemoPersona[]>([]);
+  const [demoSigningInAs, setDemoSigningInAs] = useState<string | null>(null);
+  const [demoError, setDemoError] = useState('');
+
+  // Demo portals list sample clients so reviewers can sign in without a reachable mailbox.
+  useEffect(() => {
+    let cancelled = false;
+    getDemoPersonas(slug)
+      .then((list) => {
+        if (!cancelled) setPersonas(list);
+      })
+      .catch(() => {
+        if (!cancelled) setPersonas([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  async function signInAsPersona(persona: DemoPersona) {
+    setDemoSigningInAs(persona.email);
+    setDemoError('');
+    try {
+      const res = await demoLogin(slug, persona.email);
+      setVerifiedSession({ email: res.email, tenantSlug: res.tenantSlug || slug });
+      navigate(`/portal/${slug}`, { replace: true });
+    } catch {
+      setDemoError(t('portal.demoAccessError'));
+      setDemoSigningInAs(null);
+    }
+  }
 
   const isCounting = step === 'sent' && countdown > 0;
   useEffect(() => {
@@ -230,6 +261,48 @@ export function LoginPage() {
                     >
                       <IconAlertCircle size={16} className="mt-0.5 shrink-0" />
                       <span>{errorMessage}</span>
+                    </div>
+                  )}
+
+                  {personas.length > 0 && (
+                    <div className="space-y-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-4">
+                      <div className="space-y-0.5">
+                        <h3 className="text-sm font-semibold text-[#101C36]">
+                          {t('portal.demoAccessTitle')}
+                        </h3>
+                        <p className="text-xs text-[#44546F]">{t('portal.demoAccessBody')}</p>
+                      </div>
+                      {demoError && (
+                        <p role="alert" className="text-xs text-[#991B1B]">
+                          {demoError}
+                        </p>
+                      )}
+                      <ul className="space-y-2">
+                        {personas.map((persona) => (
+                          <li key={persona.email}>
+                            <button
+                              type="button"
+                              onClick={() => void signInAsPersona(persona)}
+                              disabled={demoSigningInAs !== null}
+                              className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#BFDBFE] bg-white px-3 py-2 text-left transition-colors hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-medium text-[#101C36]">
+                                  {persona.name}
+                                </span>
+                                {persona.orgNames.length > 0 && (
+                                  <span className="block truncate text-xs text-[#5B6784]">
+                                    {t('portal.demoAccessOrgs', { orgs: persona.orgNames.join(', ') })}
+                                  </span>
+                                )}
+                              </span>
+                              {demoSigningInAs === persona.email && (
+                                <Spinner size={16} label={t('portal.demoAccessSigningIn')} />
+                              )}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
 

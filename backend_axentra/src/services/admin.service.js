@@ -226,7 +226,6 @@ export function createAdminService({
           id: String(s.id),
           key: String(s.key || s.id),
           name: String(s.name || s.key || s.id),
-          pageCount: 0,
         }));
       }
 
@@ -236,7 +235,6 @@ export function createAdminService({
           key: String(sd.projectKey || sd.id),
           name: String(sd.projectName || sd.projectKey || sd.id),
           serviceDeskId: String(sd.id),
-          orgCount: 0,
         }));
       }
     }
@@ -320,7 +318,15 @@ export function createAdminService({
       addField('jsm_project_key', patch.jsmProjectKey ? String(patch.jsmProjectKey).trim() : null);
     }
     if (patch.jsmServiceDeskId !== undefined) {
-      addField('jsm_service_desk_id', patch.jsmServiceDeskId ? String(patch.jsmServiceDeskId).trim() : null);
+      const nextDeskId = patch.jsmServiceDeskId ? String(patch.jsmServiceDeskId).trim() : null;
+      addField('jsm_service_desk_id', nextDeskId);
+      if (patch.jsmRequestTypeId === undefined) {
+        // A request type belongs to one service desk; switching desks invalidates the old choice.
+        // SET expressions read the pre-update row, so IS DISTINCT FROM compares old vs new desk.
+        setClauses.push(
+          `jsm_request_type_id = CASE WHEN jsm_service_desk_id IS DISTINCT FROM $${params.length} THEN NULL ELSE jsm_request_type_id END`
+        );
+      }
     }
     if (patch.jsmRequestTypeId !== undefined) {
       addField('jsm_request_type_id', patch.jsmRequestTypeId ? String(patch.jsmRequestTypeId).trim() : null);
@@ -502,6 +508,7 @@ export function createAdminService({
       throw err;
     }
 
+    let articlesStillUsingOldCode = 0;
     if (oldCode !== cleanCode) {
       // Reconcile article_audiences for this org so label matching immediately reflects the new code.
       await queryFn(
@@ -527,10 +534,28 @@ export function createAdminService({
             [art.id, orgId]
           );
         }
+        if (
+          oldCode &&
+          rules.some((r) => r.audienceType === 'org' && r.orgCode === oldCode)
+        ) {
+          articlesStillUsingOldCode += 1;
+        }
       }
     }
 
-    return getAdminOrgs({ tenantId });
+    const result = await getAdminOrgs({ tenantId });
+    if (articlesStillUsingOldCode > 0 && result && typeof result === 'object') {
+      // Pages are labeled in Confluence, which we never edit: those pages lose access for this org
+      // until their label is changed to the new code.
+      return {
+        ...result,
+        warnings: [
+          `${articlesStillUsingOldCode} article(s) still carry the label "aud-org-${oldCode}". ` +
+            `They no longer reach this organization until relabeled "aud-org-${cleanCode}" in Confluence.`,
+        ],
+      };
+    }
+    return result;
   }
 
   async function getAdminArticles({ tenantId, siteUrl = null }) {

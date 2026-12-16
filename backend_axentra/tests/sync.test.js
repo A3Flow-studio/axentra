@@ -265,6 +265,9 @@ function createInMemorySyncDb() {
       state.articles.push(created);
       return { rows: [{ id: created.id }] };
     }
+    if (sql.includes('UPDATE sync_runs') && sql.includes('Interrupted')) {
+      return { rows: [], rowCount: 0 };
+    }
     if (sql.includes('INSERT INTO sync_runs')) {
       const [tenantId] = params;
       const run = {
@@ -608,22 +611,42 @@ test('B08: prunes deleted Confluence pages cleanly while preserving is_demo rows
   assert.equal(run1.articlesFound, 2);
   assert.equal(run1.articlesDeleted, 0);
 
-  // If sync hit maxPages cap (2 >= 2), must NOT prune to avoid accidental deletion
+  // Source has MORE pages than the cap (3 > 2): the fetch is truncated, so must NOT prune.
+  // The sync asks for cap+1 pages, which is how exceeding the cap is detected.
   activePages = [
     { id: '3001', title: 'Stay', version: 1, bodyStorage: '<p>Stay</p>' },
     { id: '3003', title: 'Another', version: 1, bodyStorage: '<p>Another</p>' },
+    { id: '3004', title: 'Third', version: 1, bodyStorage: '<p>Third</p>' },
   ];
   const cappedRun = await syncConfluenceArticles({
     tenantId: 1,
     systemToken: 'sys-tok',
     maxPages: 2,
-    fetchPagesFn: async () => activePages,
+    fetchPagesFn: async ({ maxPages }) => activePages.slice(0, maxPages),
     fetchLabelsFn: async () => ['aud-all'],
     sleepFn: async () => {},
     queryFn: db.queryFn,
   });
+  assert.equal(cappedRun.articlesCapped, true);
   assert.equal(cappedRun.articlesDeleted, 0);
   assert.ok(db.state.articles.some((a) => a.confluence_page_id === '3002'));
+
+  // Exactly `max` pages is a complete listing (not capped), so pruning is allowed.
+  activePages = [
+    { id: '3001', title: 'Stay', version: 1, bodyStorage: '<p>Stay</p>' },
+    { id: '3003', title: 'Another', version: 1, bodyStorage: '<p>Another</p>' },
+  ];
+  const exactRun = await syncConfluenceArticles({
+    tenantId: 1,
+    systemToken: 'sys-tok',
+    maxPages: 2,
+    fetchPagesFn: async ({ maxPages }) => activePages.slice(0, maxPages),
+    fetchLabelsFn: async () => ['aud-all'],
+    sleepFn: async () => {},
+    queryFn: db.queryFn,
+  });
+  assert.equal(exactRun.articlesCapped, false);
+  assert.ok(!db.state.articles.some((a) => a.confluence_page_id === '3002'));
 
   // Remove 3002 & 3003 with normal maxPages -> both pruned; Stay & demo row remain
   activePages = [{ id: '3001', title: 'Stay', version: 1, bodyStorage: '<p>Stay</p>' }];
@@ -636,7 +659,7 @@ test('B08: prunes deleted Confluence pages cleanly while preserving is_demo rows
     sleepFn: async () => {},
     queryFn: db.queryFn,
   });
-  assert.equal(pruneRun.articlesDeleted, 2);
+  assert.equal(pruneRun.articlesDeleted, 1); // 3003 (3002 went in the exact-cap run)
   assert.deepEqual(
     db.state.articles.map((a) => a.confluence_page_id).sort(),
     ['3001', 'demo-page-1']
