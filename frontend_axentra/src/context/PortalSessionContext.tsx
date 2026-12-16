@@ -24,6 +24,11 @@ interface VerifiedSessionPayload {
   tenantSlug?: string;
 }
 
+interface ResolvedPortalInfoPayload {
+  slug: string;
+  portalTitle: string | null;
+}
+
 interface PortalSessionContextValue {
   user: PortalUser;
   authenticated: boolean;
@@ -33,6 +38,7 @@ interface PortalSessionContextValue {
   availableUsers: PortalUser[];
   portalTitle: string;
   getPortalTitle: (slug?: string) => string;
+  setResolvedPortalInfo: (info: ResolvedPortalInfoPayload) => void;
   scopeFilter: ScopeFilter;
   setScopeFilter: (filter: ScopeFilter) => void;
   switchUser: (userId: number) => void;
@@ -114,6 +120,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState<boolean>(initial.authenticated);
   const [booting, setBooting] = useState<boolean>(!USE_MOCK);
   const [tenantSlug, setTenantSlug] = useState<string | undefined>(initial.tenantSlug);
+  const [resolvedTitlesBySlug, setResolvedTitlesBySlug] = useState<Record<string, string>>({});
   const [assistantEnabled, setAssistantEnabled] = useState(true);
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
 
@@ -123,8 +130,18 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
 
   const slug = useMemo(() => {
     const match = location.pathname.match(/^\/portal\/([^/]+)/);
-    return match ? decodeURIComponent(match[1]) : 'nusa';
+    return match ? decodeURIComponent(match[1]) : null;
   }, [location.pathname]);
+
+  const setResolvedPortalInfo = useCallback((info: ResolvedPortalInfoPayload) => {
+    const key = info.slug.trim().toLowerCase();
+    const title = typeof info.portalTitle === 'string' ? info.portalTitle.trim() : '';
+    if (!key) return;
+    setTenantSlug(info.slug);
+    if (title) {
+      setResolvedTitlesBySlug((prev) => (prev[key] === title ? prev : { ...prev, [key]: title }));
+    }
+  }, []);
 
   const hydrateFromMe = useCallback(async (targetSlug: string) => {
     try {
@@ -136,7 +153,10 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
         initials: me.user.initials,
         orgs: me.user.orgs ?? [],
       });
-      setTenantSlug(me.tenant.slug);
+      setResolvedPortalInfo({
+        slug: me.tenant.slug,
+        portalTitle: me.tenant.portalTitle ?? null,
+      });
       setAssistantEnabled(me.tenant.assistantEnabled !== false);
       setAuthenticated(true);
 
@@ -153,10 +173,10 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
         setAuthenticated(false);
       }
     }
-  }, []);
+  }, [setResolvedPortalInfo]);
 
   useEffect(() => {
-    if (USE_MOCK) {
+    if (USE_MOCK || !slug) {
       setBooting(false);
       return;
     }
@@ -202,7 +222,10 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
         // Ignore storage write errors
       }
       if (!USE_MOCK) {
-        void hydrateFromMe(verifiedSlug || slug);
+        const targetSlug = verifiedSlug || slug;
+        if (targetSlug) {
+          void hydrateFromMe(targetSlug);
+        }
       }
     },
     [hydrateFromMe, slug]
@@ -226,8 +249,13 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getPortalTitle = useCallback(
-    (slug?: string) => formatPortalTitleFromSlug(slug || tenantSlug || 'nusa'),
-    [tenantSlug]
+    (targetSlug?: string) => {
+      const resolvedSlug = (targetSlug || tenantSlug || '').trim();
+      if (!resolvedSlug) return 'Client Portal';
+      const custom = resolvedTitlesBySlug[resolvedSlug.toLowerCase()];
+      return custom || formatPortalTitleFromSlug(resolvedSlug);
+    },
+    [tenantSlug, resolvedTitlesBySlug]
   );
 
   const portalTitle = useMemo(() => getPortalTitle(tenantSlug), [getPortalTitle, tenantSlug]);
@@ -241,6 +269,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       availableUsers: MOCK_PORTAL_USERS,
       portalTitle,
       getPortalTitle,
+      setResolvedPortalInfo,
       scopeFilter,
       setScopeFilter,
       switchUser,
@@ -254,6 +283,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       assistantEnabled,
       portalTitle,
       getPortalTitle,
+      setResolvedPortalInfo,
       scopeFilter,
       switchUser,
       setVerifiedSession,

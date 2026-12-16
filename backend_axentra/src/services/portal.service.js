@@ -282,7 +282,31 @@ export function createPortalService({
     };
   }
 
+  async function getPublicPortalInfo({ tenantSlug }) {
+    const cleanSlug = typeof tenantSlug === 'string' ? tenantSlug.trim().toLowerCase() : '';
+    if (!cleanSlug) return null;
+
+    const res = await queryFn(
+      `SELECT slug, portal_title, default_language, demo_mode
+       FROM tenants
+       WHERE LOWER(slug) = $1
+       LIMIT 1`,
+      [cleanSlug]
+    );
+
+    const row = res?.rows?.[0];
+    if (!row) return null;
+
+    return {
+      slug: row.slug,
+      portalTitle: row.portal_title || null,
+      defaultLanguage: row.default_language === 'id' ? 'id' : 'en',
+      demoMode: Boolean(row.demo_mode),
+    };
+  }
+
   return {
+    getPublicPortalInfo,
     getUserOrganizations,
     getPortalMe,
     getPortalHome,
@@ -295,6 +319,7 @@ export function createPortalService({
 const defaultPortalService = createPortalService();
 
 export const {
+  getPublicPortalInfo,
   getUserOrganizations,
   getPortalMe,
   getPortalHome,

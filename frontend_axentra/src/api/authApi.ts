@@ -1,6 +1,32 @@
 import { mockRequestMagicLink } from '../mocks/handlers';
-import { apiFetch, USE_MOCK, USE_REAL_AUTH_EMAIL } from '../services/apiClient';
+import { ApiError, apiFetch, USE_MOCK, USE_REAL_AUTH_EMAIL } from '../services/apiClient';
 import type { MagicLinkResult } from '../types/portal';
+
+export interface PublicPortalInfo {
+  slug: string;
+  portalTitle: string | null;
+  defaultLanguage: 'en' | 'id';
+  demoMode: boolean;
+}
+
+export async function getPublicPortalInfo(slug: string): Promise<PublicPortalInfo> {
+  const cleanSlug = slug.trim().toLowerCase();
+  if (!cleanSlug) {
+    throw new ApiError('Portal not found', { status: 404 });
+  }
+  if (USE_MOCK) {
+    if (cleanSlug === 'nusa') {
+      return {
+        slug: 'nusa',
+        portalTitle: 'Nusa Support Portal',
+        defaultLanguage: 'en',
+        demoMode: true,
+      };
+    }
+    throw new ApiError('Portal not found', { status: 404 });
+  }
+  return apiFetch<PublicPortalInfo>(`/portal/${encodeURIComponent(cleanSlug)}/public-info`);
+}
 
 /**
  * I05 auth data access behind stable functions.

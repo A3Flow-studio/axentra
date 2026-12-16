@@ -219,6 +219,40 @@
     "demoAccessBody": "Portal ini memakai data contoh. Pilih klien contoh untuk langsung masuk tanpa email.",
     "demoAccessOrgs": "Organisasi: {{orgs}}",
     "demoAccessError": "Tidak bisa masuk sebagai klien contoh ini. Silakan coba lagi.",
-    "demoAccessSigningIn": "Sedang masuk…"
+    "demoAccessSigningIn": "Sedang masuk…",
+    "landing": {
+      "badge": "Portal Klien Atlassian Forge",
+      "heroTitle": "Ubah space Confluence menjadi portal klien privat dengan asisten AI",
+      "heroSubtitle": "Setiap pelanggan hanya melihat panduan dan tiket Jira Service Management milik organisasinya—dijaga ketat oleh aturan default-deny di level database.",
+      "cardLauncherTitle": "Buka portal workspace Anda",
+      "cardLauncherBody": "Masukkan slug portal yang diatur pada Axentra Admin Console di Confluence.",
+      "slugLabel": "Slug portal workspace",
+      "slugPlaceholder": "mis. nusa atau site-e34dce86d6",
+      "slugHint": "Anda bisa melihat URL portal di Confluence → Apps → Axentra Admin.",
+      "openPortal": "Lanjut ke portal",
+      "checking": "Memeriksa workspace…",
+      "slugRequired": "Masukkan slug portal workspace untuk melanjutkan.",
+      "slugInvalid": "Gunakan huruf kecil, angka, dan tanda hubung (-) saja.",
+      "slugNotFound": "Portal '/portal/{{slug}}' tidak ditemukan. Periksa kembali slug di Axentra Admin Console Confluence.",
+      "connectionError": "Tidak dapat memverifikasi workspace saat ini. Silakan coba lagi beberapa saat.",
+      "feature1Title": "Sinkronisasi Confluence default-deny",
+      "feature1Body": "Halaman disembunyikan kecuali berlabel aud-all atau aud-org-<KODE>. Halaman internal tidak pernah diekspos.",
+      "feature2Title": "Akses tanpa kata sandi",
+      "feature2Body": "Pelanggan masuk lewat tautan email sekali pakai 15 menit yang terikat pada organisasi JSM.",
+      "feature3Title": "AI terisolasi + eskalasi JSM",
+      "feature3Body": "Jawaban AI hanya memakai panduan yang diizinkan lengkap dengan sumber dan tiket JSM satu klik."
+    },
+    "notFound": {
+      "badge": "404 Tidak Ditemukan",
+      "portalNotFoundTitle": "Portal workspace tidak ditemukan",
+      "portalNotFoundBody": "Tidak ada portal Axentra yang terdaftar untuk '/portal/{{slug}}'. Periksa slug URL di Axentra Admin Console Confluence Anda.",
+      "pageNotFoundTitle": "Halaman tidak ditemukan",
+      "pageNotFoundBody": "Halaman yang Anda buka tidak tersedia atau sudah dipindahkan.",
+      "backToLanding": "Kembali ke beranda Axentra",
+      "checkingPortal": "Memverifikasi portal workspace…",
+      "unavailableTitle": "Layanan portal belum dapat dijangkau",
+      "unavailableBody": "Kami belum bisa memverifikasi workspace ini sekarang. Silakan coba beberapa saat lagi.",
+      "retry": "Coba lagi"
+    }
   }
 }

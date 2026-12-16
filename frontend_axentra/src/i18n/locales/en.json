@@ -219,6 +219,40 @@
     "demoAccessBody": "This portal runs on sample data. Pick a sample client to sign in instantly, no email needed.",
     "demoAccessOrgs": "Organization: {{orgs}}",
     "demoAccessError": "Could not sign in as this sample client. Please try again.",
-    "demoAccessSigningIn": "Signing in…"
+    "demoAccessSigningIn": "Signing in…",
+    "landing": {
+      "badge": "Atlassian Forge Client Portal",
+      "heroTitle": "Turn Confluence spaces into private, AI-assisted client portals",
+      "heroSubtitle": "Every customer sees only the guides and Jira Service Management requests belonging to their organization—enforced by database-level default-deny rules.",
+      "cardLauncherTitle": "Open your workspace portal",
+      "cardLauncherBody": "Enter the portal slug configured in your Axentra Admin Console inside Confluence.",
+      "slugLabel": "Workspace portal slug",
+      "slugPlaceholder": "e.g. nusa or site-e34dce86d6",
+      "slugHint": "You can find your portal URL in Confluence → Apps → Axentra Admin.",
+      "openPortal": "Continue to portal",
+      "checking": "Checking workspace…",
+      "slugRequired": "Enter a workspace portal slug to continue.",
+      "slugInvalid": "Use lowercase letters, numbers, and hyphens only.",
+      "slugNotFound": "Portal '/portal/{{slug}}' was not found. Check the slug in your Confluence Axentra Admin Console.",
+      "connectionError": "Unable to verify workspace right now. Please try again in a moment.",
+      "feature1Title": "Default-deny Confluence sync",
+      "feature1Body": "Pages stay hidden unless labeled aud-all or aud-org-<CODE>. Internal pages are never exposed.",
+      "feature2Title": "Passwordless magic-link access",
+      "feature2Body": "Customers sign in via single-use 15-minute email links scoped to their JSM organizations.",
+      "feature3Title": "Scoped AI + JSM escalation",
+      "feature3Body": "Answers are grounded strictly in permitted guides with cited sources and one-click JSM tickets."
+    },
+    "notFound": {
+      "badge": "404 Not Found",
+      "portalNotFoundTitle": "Workspace portal not found",
+      "portalNotFoundBody": "No Axentra portal is registered for '/portal/{{slug}}'. Verify the URL slug in your Confluence Axentra Admin Console.",
+      "pageNotFoundTitle": "Page not found",
+      "pageNotFoundBody": "The page you are looking for does not exist or has been moved.",
+      "backToLanding": "Go to Axentra home",
+      "checkingPortal": "Verifying workspace portal…",
+      "unavailableTitle": "Unable to reach portal service",
+      "unavailableBody": "We could not verify this workspace right now. Please try again in a moment.",
+      "retry": "Try again"
+    }
   }
 }
