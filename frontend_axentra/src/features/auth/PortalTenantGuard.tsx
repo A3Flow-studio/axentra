@@ -7,7 +7,7 @@ import { Card } from '../../components/ui/Card';
 import { IconAlertCircle } from '../../components/ui/Icons';
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
-import i18n, { hasSavedLanguage } from '../../i18n';
+import { applyLanguageWithoutSaving, hasSavedLanguage } from '../../i18n';
 import { ApiError } from '../../services/apiClient';
 import { PortalNotFoundPage } from './PortalNotFoundPage';
 
@@ -42,9 +42,7 @@ export function PortalTenantGuard() {
         if (controller.signal.aborted) return;
         setResolvedPortalInfo({ slug: info.slug, portalTitle: info.portalTitle });
         if (!hasSavedLanguage() && (info.defaultLanguage === 'en' || info.defaultLanguage === 'id')) {
-          if (i18n.language !== info.defaultLanguage) {
-            void i18n.changeLanguage(info.defaultLanguage);
-          }
+          void applyLanguageWithoutSaving(info.defaultLanguage);
         }
         setVerifiedSlug(cleanSlug);
         setState('valid');

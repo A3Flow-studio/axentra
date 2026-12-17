@@ -102,6 +102,7 @@ export function PortalStageExplorer({
 
   const primaryOrgName = user.orgs[0]?.name || t('portal.orgFallback');
   const showRequestsMode = activeTab === 'requests';
+  const encodedSlug = encodeURIComponent(slug);
 
   return (
     <section
@@ -143,7 +144,7 @@ export function PortalStageExplorer({
               description={t('portal.requests.emptyDescription')}
               action={
                 <Link
-                  to={`/portal/${slug}/requests?new=1`}
+                  to={`/portal/${encodedSlug}/requests?new=1`}
                   className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
                 >
                   <IconPlus size={14} />
@@ -160,7 +161,7 @@ export function PortalStageExplorer({
                     {t('portal.supportRequests')}
                   </h2>
                   <Link
-                    to={`/portal/${slug}/requests`}
+                    to={`/portal/${encodedSlug}/requests`}
                     className="text-xs font-medium text-[#37C9D0] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0] rounded"
                   >
                     {t('portal.viewAll')}
@@ -306,7 +307,7 @@ export function PortalStageExplorer({
                   </div>
 
                   <Link
-                    to={`/portal/${slug}/requests?new=1`}
+                    to={`/portal/${encodedSlug}/requests?new=1`}
                     className="rounded-2xl border border-dashed border-white/40 bg-white/6 p-3.5 flex flex-col items-center justify-center gap-1.5 text-center transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <IconPlus size={16} />
@@ -341,7 +342,7 @@ export function PortalStageExplorer({
                     )}
 
                     <Link
-                      to={`/portal/${slug}/requests?ticket=${selectedRequest.id}`}
+                      to={`/portal/${encodedSlug}/requests?ticket=${selectedRequest.id}`}
                       className="ax-pressable group inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     >
                       <span>{t('portal.requests.viewManage')}</span>
@@ -394,7 +395,7 @@ export function PortalStageExplorer({
                   {activeTab === 'org' ? t('portal.orgArticles') : t('portal.stage.allGuidesTab')}
                 </h2>
                 <Link
-                  to={`/portal/${slug}/search`}
+                  to={`/portal/${encodedSlug}/search`}
                   className="text-xs font-medium text-[#37C9D0] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0] rounded"
                 >
                   {t('portal.viewAll')}
@@ -461,6 +462,15 @@ export function PortalStageExplorer({
                     </button>
                   );
                 })}
+                {visibleGuides.length > 5 && (
+                  <Link
+                    to={`/portal/${encodedSlug}/search`}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#22365C] bg-[#162544]/70 px-3 py-2 text-xs font-medium text-[#37C9D0] transition-colors hover:border-[#315CEB]/60 hover:bg-[#1B2B4B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0] w-full"
+                  >
+                    <span>{t('portal.stage.moreGuides', { count: visibleGuides.length - 5 })}</span>
+                    <IconArrowUpRight size={13} />
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -557,7 +567,7 @@ export function PortalStageExplorer({
 
                 <div className="flex items-center gap-2">
                   <Link
-                    to={`/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
+                    to={`/portal/${encodedSlug}/requests?new=1&summary=${encodeURIComponent(
                       selectedGuide.title
                     )}`}
                     aria-label={t('portal.createRequest')}
@@ -568,7 +578,7 @@ export function PortalStageExplorer({
                   </Link>
 
                   <Link
-                    to={`/portal/${slug}/articles/${selectedGuide.id}`}
+                    to={`/portal/${encodedSlug}/articles/${selectedGuide.id}`}
                     className="ax-pressable group inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <span>{t('portal.readGuide')}</span>

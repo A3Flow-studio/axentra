@@ -90,6 +90,7 @@ export function SearchPage() {
 
   const activeQuery = (params.get('q') || '').trim();
   const orgDisplay = user.orgs.map((o) => o.name).join(', ') || user.email;
+  const encodedSlug = encodeURIComponent(slug);
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
@@ -203,8 +204,8 @@ export function SearchPage() {
               <Link
                 to={
                   activeQuery
-                    ? `/portal/${slug}/requests?new=1&summary=${encodeURIComponent(activeQuery)}`
-                    : `/portal/${slug}/requests?new=1`
+                    ? `/portal/${encodedSlug}/requests?new=1&summary=${encodeURIComponent(activeQuery)}`
+                    : `/portal/${encodedSlug}/requests?new=1`
                 }
                 className={buttonClassName({
                   variant: assistantEnabled ? 'secondary' : 'primary',
@@ -223,7 +224,7 @@ export function SearchPage() {
           {filteredResults.map((item) => (
             <Link
               key={item.id}
-              to={`/portal/${slug}/articles/${item.id}`}
+              to={`/portal/${encodedSlug}/articles/${item.id}`}
               className="group flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 transition-colors hover:border-[#315CEB]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
             >
               <div className="space-y-2.5">

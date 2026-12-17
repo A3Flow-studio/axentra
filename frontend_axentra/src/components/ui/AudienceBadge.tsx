@@ -1,4 +1,4 @@
-export type AudienceTone = 'general' | 'alfa' | 'beta' | 'gamma' | 'org';
+export type AudienceTone = 'general' | 'teal' | 'navy' | 'blue' | 'indigo' | 'org';
 
 export function AudienceBadge({
   label,
@@ -9,9 +9,10 @@ export function AudienceBadge({
 }) {
   const styles: Record<AudienceTone, string> = {
     general: 'border border-[#E2E8F0] bg-[#F8FAFC] text-[#5B6784]',
-    alfa: 'bg-[#CCFBF1] text-[#0F766E]',
-    beta: 'bg-[#101C36] text-white',
-    gamma: 'bg-[#DCEBFE] text-[#1D4ED8]',
+    teal: 'bg-[#CCFBF1] text-[#0F766E]',
+    navy: 'bg-[#101C36] text-white',
+    blue: 'bg-[#DCEBFE] text-[#1D4ED8]',
+    indigo: 'bg-[#E0E7FF] text-[#3730A3]',
     org: 'border border-[#E2E8F0] bg-white text-[#101C36]',
   };
 

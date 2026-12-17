@@ -2,11 +2,18 @@ import type { TFunction } from 'i18next';
 import type { AudienceTone } from '../components/ui/AudienceBadge';
 import type { PortalArticle, PortalRequest } from '../types/portal';
 
+const ORG_BADGE_PALETTE: readonly AudienceTone[] = ['teal', 'navy', 'blue', 'indigo'];
+
 export function getBadgeTone(article: PortalArticle): AudienceTone {
   if (article.audienceBadge === 'public') return 'general';
-  if (article.orgCodes.includes('alfa') && !article.orgCodes.includes('beta')) return 'alfa';
-  if (article.orgCodes.includes('beta') && !article.orgCodes.includes('alfa')) return 'beta';
-  if (article.orgCodes.includes('gamma')) return 'gamma';
+  if (article.orgCodes.length === 1) {
+    const code = article.orgCodes[0].trim().toLowerCase();
+    let hash = 0;
+    for (let i = 0; i < code.length; i += 1) {
+      hash = (hash * 31 + code.charCodeAt(i)) >>> 0;
+    }
+    return ORG_BADGE_PALETTE[hash % ORG_BADGE_PALETTE.length];
+  }
   return 'org';
 }
 
@@ -17,17 +24,43 @@ export function formatPortalDate(iso: string, language = 'en'): string {
   return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
-export function formatPortalTitleFromSlug(slug: string): string {
+export function formatPortalTitleFromSlug(slug: string, suffix = 'Support Portal'): string {
   const cleaned = slug.trim().toLowerCase();
-  if (!cleaned || cleaned === 'nusa') {
-    return 'Nusa Support Portal';
+  if (!cleaned) {
+    return suffix;
   }
   const readable = cleaned
     .split(/[-_]+/)
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
-  return `${readable} Support Portal`;
+  return `${readable} ${suffix}`;
+}
+
+/** Linear O(n) email validation without backtracking regexes (Sonar S5852-safe). */
+export function isValidWorkEmail(value: string): boolean {
+  const cleaned = value.trim();
+  if (cleaned.length < 3 || cleaned.length > 254) return false;
+  let atIndex = -1;
+  for (let i = 0; i < cleaned.length; i += 1) {
+    const code = cleaned.charCodeAt(i);
+    if (code <= 32 || code === 127) return false;
+    if (code === 64) {
+      if (atIndex !== -1) return false;
+      atIndex = i;
+    }
+  }
+  if (atIndex <= 0 || atIndex > 64) return false;
+  const domain = cleaned.slice(atIndex + 1);
+  if (domain.length < 3 || domain.length > 253) return false;
+  if (domain.startsWith('.') || domain.endsWith('.') || domain.startsWith('-') || domain.endsWith('-')) {
+    return false;
+  }
+  if (domain.includes('..')) return false;
+  const lastDot = domain.lastIndexOf('.');
+  if (lastDot <= 0) return false;
+  const tld = domain.slice(lastDot + 1);
+  return tld.length >= 2;
 }
 
 const TERMINAL_REQUEST_STATUSES = new Set([

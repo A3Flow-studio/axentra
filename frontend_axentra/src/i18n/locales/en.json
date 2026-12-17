@@ -1,16 +1,26 @@
 {
   "portal": {
     "brandLabel": "Client portal",
+    "defaultPortalSuffix": "Support Portal",
+    "loading": "Loading",
     "orgFallback": "Organization",
+    "orgsCount": "{{count}} orgs",
     "skipToContent": "Skip to main content",
     "toggleLanguage": "Switch language",
     "accountMenuLabel": "Account menu for {{name}}",
     "signInTitle": "Sign in to your knowledge portal",
     "signInSubtitle": "Enter your work email and we will send a single-use sign-in link.",
+    "login": {
+      "card1Title": "Single-use 15-minute sign-in links",
+      "card1Body": "No passwords to remember or rotate across client teams.",
+      "card2Title": "Organization-scoped access",
+      "card2Body": "Only guides and support requests belonging to your organization are shown."
+    },
     "emailLabel": "Work email",
     "emailPlaceholder": "name@company.com",
     "emailRequiredError": "Enter your work email address to continue.",
     "emailInvalidError": "Enter a valid work email address.",
+    "sendLinkError": "Unable to send sign-in link right now.",
     "sendMagicLink": "Send magic link",
     "sendingLink": "Sending sign-in link…",
     "sentTitle": "Check your email",
@@ -40,6 +50,7 @@
     },
     "inlineSearch": {
       "openLabel": "Quick search",
+      "closeLabel": "Close search",
       "placeholder": "Search guides or tickets…",
       "matchingGuides": "Matching guides",
       "matchingRequests": "Support requests",
@@ -90,6 +101,7 @@
       "statusLabel": "Status",
       "askAiTile": "Ask AI",
       "newTicketTile": "New ticket",
+      "moreGuides": "+{{count}} more guides",
       "catalogHeading": "Full guide catalog",
       "catalogEmptyTitle": "No guides match your filters",
       "catalogEmptyDescription": "Try clearing the search or filters to see all guides available to your organization."
@@ -141,6 +153,7 @@
       "success": {
         "title": "Request submitted",
         "body": "Your support request {{key}} has been created. Our team will get back to you soon.",
+        "bodyNoKey": "Your support request has been created. Our team will get back to you soon.",
         "viewRequests": "View my requests",
         "newRequest": "Create another request",
         "allRequests": "Back to all requests"
@@ -183,6 +196,7 @@
       "helpfulThanks": "Thanks for your feedback.",
       "helpfulError": "Could not save your feedback. Please try again.",
       "notHelpfulRecorded": "Feedback recorded — sorry this guide didn't fully help.",
+      "questionAbout": "Question about: {{title}}",
       "relatedHeading": "Related guides"
     },
     "assistant": {
@@ -219,6 +233,7 @@
       "historyLabel": "History",
       "escalatedTag": "Ticket {{key}}",
       "openLabel": "Open AI Assistant",
+      "openFullPage": "Open full view",
       "prompts": {
         "vpn": "How do I enable MFA for organization VPN?",
         "api": "What is the API v2 rate limit per minute?",
@@ -248,7 +263,7 @@
       "cardLauncherTitle": "Open your workspace portal",
       "cardLauncherBody": "Enter the portal slug configured in your Axentra Admin Console inside Confluence.",
       "slugLabel": "Workspace portal slug",
-      "slugPlaceholder": "e.g. nusa or site-e34dce86d6",
+      "slugPlaceholder": "e.g. acme or nusa",
       "slugHint": "You can find your portal URL in Confluence → Apps → Axentra Admin.",
       "openPortal": "Continue to portal",
       "checking": "Checking workspace…",

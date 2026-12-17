@@ -331,10 +331,29 @@ export function createPortalService({
     };
   }
 
+  async function updateUserPreferences({ tenantId, clientUserId, preferredLanguage }) {
+    if (!tenantId || !clientUserId) return null;
+    const normalized = preferredLanguage === 'id' ? 'id' : 'en';
+    const res = await queryFn(
+      `UPDATE client_users
+       SET preferred_language = $1
+       WHERE id = $2 AND tenant_id = $3
+       RETURNING id, preferred_language`,
+      [normalized, clientUserId, tenantId]
+    );
+    const updated = res?.rows?.[0];
+    if (!updated) return null;
+    return {
+      ok: true,
+      preferredLanguage: updated.preferred_language === 'id' ? 'id' : 'en',
+    };
+  }
+
   return {
     getPublicPortalInfo,
     getUserOrganizations,
     getPortalMe,
+    updateUserPreferences,
     getPortalHome,
     searchArticles,
     getPortalArticleDetail,
@@ -348,6 +367,7 @@ export const {
   getPublicPortalInfo,
   getUserOrganizations,
   getPortalMe,
+  updateUserPreferences,
   getPortalHome,
   searchArticles,
   getPortalArticleDetail,

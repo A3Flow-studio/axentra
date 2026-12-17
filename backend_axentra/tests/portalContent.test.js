@@ -118,6 +118,14 @@ function createInMemoryPortalDb() {
   }
 
   async function queryFn(sql, params = []) {
+    if (sql.includes('UPDATE client_users')) {
+      const [preferredLanguage, userId, tenantId] = params;
+      const user = state.users.find((u) => u.id === userId && u.tenant_id === tenantId);
+      if (!user) return { rows: [] };
+      user.preferredLanguage = preferredLanguage;
+      return { rows: [{ id: user.id, preferred_language: user.preferredLanguage }] };
+    }
+
     if (sql.includes('SELECT code, name FROM client_orgs')) {
       return {
         rows: state.orgs
@@ -279,6 +287,27 @@ test('I04: /me, /home, /search, /articles/:id, and /articles/:id/feedback respec
     assert.equal(meBody.user.initials, 'BP');
     assert.deepEqual(meBody.user.orgs, [{ id: 10, name: 'PT Alfa', code: 'alfa' }]);
     assert.equal(meBody.tenant.slug, 'nusa');
+
+    // 1b. PATCH /me updates preferredLanguage and validates values
+    const badPatch = await fetch(`${baseUrl}/portal/nusa/me`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-test-user-id': '101' },
+      body: JSON.stringify({ preferredLanguage: 'fr' }),
+    });
+    assert.equal(badPatch.status, 400);
+
+    const okPatch = await fetch(`${baseUrl}/portal/nusa/me`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-test-user-id': '101' },
+      body: JSON.stringify({ preferredLanguage: 'en' }),
+    });
+    assert.equal(okPatch.status, 200);
+    assert.deepEqual(await okPatch.json(), { ok: true, preferredLanguage: 'en' });
+
+    const meAfterPatch = await fetch(`${baseUrl}/portal/nusa/me`, {
+      headers: { 'x-test-user-id': '101' },
+    });
+    assert.equal((await meAfterPatch.json()).user.preferredLanguage, 'en');
 
     // 2. /home separates orgArticles vs generalArticles + includes user's requests
     const homeRes = await fetch(`${baseUrl}/portal/nusa/home`, {

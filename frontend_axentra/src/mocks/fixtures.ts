@@ -128,11 +128,6 @@ export const MOCK_ALL_ARTICLES: (PortalArticle & { internalOnly?: boolean })[] =
   },
 ];
 
-// Backward-compatible named export
-export const mockArticlesAlfa: PortalArticle[] = MOCK_ALL_ARTICLES.filter(
-  (a) => !a.internalOnly && (a.audienceBadge === 'public' || a.orgCodes.includes('alfa'))
-);
-
 export const MOCK_REQUESTS_BY_USER: Record<number, PortalRequest[]> = {
   1: [
     {

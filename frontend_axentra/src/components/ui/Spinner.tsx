@@ -1,10 +1,15 @@
+import { useTranslation } from 'react-i18next';
+
 export function Spinner({
   size = 16,
-  label = 'Loading',
+  label,
 }: {
   size?: number;
   label?: string;
 }) {
+  const { t } = useTranslation();
+  const resolvedLabel = label || t('portal.loading');
+
   return (
     <svg
       width={size}
@@ -12,7 +17,7 @@ export function Spinner({
       viewBox="0 0 24 24"
       fill="none"
       role="status"
-      aria-label={label}
+      aria-label={resolvedLabel}
       className="shrink-0 animate-spin"
     >
       <circle

@@ -4,6 +4,7 @@ import en from './locales/en.json';
 import id from './locales/id.json';
 
 const LANG_STORAGE_KEY = 'axentra_portal_lang';
+let suppressLanguagePersist = false;
 
 export function hasSavedLanguage(): boolean {
   try {
@@ -11,6 +12,16 @@ export function hasSavedLanguage(): boolean {
     return saved === 'id' || saved === 'en';
   } catch {
     return false;
+  }
+}
+
+export async function applyLanguageWithoutSaving(lng: 'en' | 'id'): Promise<void> {
+  if (i18n.language === lng) return;
+  suppressLanguagePersist = true;
+  try {
+    await i18n.changeLanguage(lng);
+  } finally {
+    suppressLanguagePersist = false;
   }
 }
 
@@ -47,6 +58,7 @@ i18n.use(initReactI18next).init({
 
 i18n.on('languageChanged', (lng) => {
   syncDocumentLang(lng);
+  if (suppressLanguagePersist) return;
   try {
     window.localStorage.setItem(LANG_STORAGE_KEY, lng);
   } catch {

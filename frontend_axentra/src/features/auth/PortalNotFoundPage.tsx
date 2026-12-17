@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Button } from '../../components/ui/Button';
+import { buttonClassName } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { AxentraMark, IconAlertCircle, IconGlobe } from '../../components/ui/Icons';
 
@@ -60,10 +60,11 @@ export function PortalNotFoundPage({ variant = 'portal', slug = '' }: PortalNotF
           </div>
 
           <div className="pt-1">
-            <Link to="/" className="inline-block w-full">
-              <Button rounded="full" className="w-full">
-                {t('portal.notFound.backToLanding')}
-              </Button>
+            <Link
+              to="/"
+              className={buttonClassName({ rounded: 'full', className: 'w-full' })}
+            >
+              {t('portal.notFound.backToLanding')}
             </Link>
           </div>
         </Card>

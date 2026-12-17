@@ -1,16 +1,26 @@
 {
   "portal": {
     "brandLabel": "Portal klien",
+    "defaultPortalSuffix": "Portal Dukungan",
+    "loading": "Memuat",
     "orgFallback": "Organisasi",
+    "orgsCount": "{{count}} organisasi",
     "skipToContent": "Lewati ke konten utama",
     "toggleLanguage": "Ganti bahasa",
     "accountMenuLabel": "Menu akun untuk {{name}}",
     "signInTitle": "Masuk ke portal pengetahuan Anda",
     "signInSubtitle": "Masukkan email kantor Anda untuk menerima tautan masuk sekali pakai.",
+    "login": {
+      "card1Title": "Tautan masuk sekali pakai (15 menit)",
+      "card1Body": "Tanpa kata sandi yang perlu diingat atau diganti oleh tim klien.",
+      "card2Title": "Akses terisolasi per organisasi",
+      "card2Body": "Hanya panduan dan permintaan bantuan milik organisasi Anda yang ditampilkan."
+    },
     "emailLabel": "Email kantor",
     "emailPlaceholder": "nama@perusahaan.com",
     "emailRequiredError": "Masukkan alamat email kantor Anda untuk melanjutkan.",
     "emailInvalidError": "Masukkan alamat email kantor yang valid.",
+    "sendLinkError": "Tidak dapat mengirim tautan masuk saat ini.",
     "sendMagicLink": "Kirim link masuk",
     "sendingLink": "Mengirim link masuk…",
     "sentTitle": "Periksa kotak masuk Anda",
@@ -40,6 +50,7 @@
     },
     "inlineSearch": {
       "openLabel": "Pencarian cepat",
+      "closeLabel": "Tutup pencarian",
       "placeholder": "Cari panduan atau tiket…",
       "matchingGuides": "Panduan cocok",
       "matchingRequests": "Permintaan bantuan",
@@ -90,6 +101,7 @@
       "statusLabel": "Status",
       "askAiTile": "Tanya AI",
       "newTicketTile": "Tiket baru",
+      "moreGuides": "+{{count}} panduan lainnya",
       "catalogHeading": "Katalog lengkap panduan",
       "catalogEmptyTitle": "Tidak ada panduan yang cocok dengan filter",
       "catalogEmptyDescription": "Coba hapus pencarian atau filter untuk melihat semua panduan yang tersedia untuk organisasi Anda."
@@ -141,6 +153,7 @@
       "success": {
         "title": "Permintaan terkirim",
         "body": "Permintaan bantuan {{key}} berhasil dibuat. Tim kami akan segera menghubungi Anda.",
+        "bodyNoKey": "Permintaan bantuan Anda berhasil dibuat. Tim kami akan segera menghubungi Anda.",
         "viewRequests": "Lihat permintaan saya",
         "newRequest": "Buat permintaan lain",
         "allRequests": "Kembali ke semua permintaan"
@@ -183,6 +196,7 @@
       "helpfulThanks": "Terima kasih atas masukan Anda.",
       "helpfulError": "Gagal menyimpan masukan. Silakan coba lagi.",
       "notHelpfulRecorded": "Masukan tersimpan — maaf panduan ini belum sepenuhnya membantu.",
+      "questionAbout": "Pertanyaan tentang: {{title}}",
       "relatedHeading": "Panduan terkait"
     },
     "assistant": {
@@ -219,6 +233,7 @@
       "historyLabel": "Riwayat",
       "escalatedTag": "Tiket {{key}}",
       "openLabel": "Buka Asisten AI",
+      "openFullPage": "Buka tampilan penuh",
       "prompts": {
         "vpn": "Bagaimana cara mengaktifkan MFA untuk VPN organisasi?",
         "api": "Berapa batas laju API v2 per menit?",
@@ -248,7 +263,7 @@
       "cardLauncherTitle": "Buka portal workspace Anda",
       "cardLauncherBody": "Masukkan slug portal yang diatur pada Axentra Admin Console di Confluence.",
       "slugLabel": "Slug portal workspace",
-      "slugPlaceholder": "mis. nusa atau site-e34dce86d6",
+      "slugPlaceholder": "mis. acme atau nusa",
       "slugHint": "Anda bisa melihat URL portal di Confluence → Apps → Axentra Admin.",
       "openPortal": "Lanjut ke portal",
       "checking": "Memeriksa workspace…",

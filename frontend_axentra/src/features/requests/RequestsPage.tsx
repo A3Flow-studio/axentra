@@ -383,7 +383,6 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
           loading={loading}
           initialSelectedId={focusedRequestId}
           primaryOrgName={user.orgs[0]?.name}
-          mode="full"
           onCreateNewClick={() => setShowNewForm(true)}
         />
       )}

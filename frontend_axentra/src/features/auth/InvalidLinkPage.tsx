@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -15,8 +15,8 @@ import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { requestMagicLink } from '../../api/authApi';
-
-const SIMPLE_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { ApiError } from '../../services/apiClient';
+import { isValidWorkEmail } from '../../utils/portalHelpers';
 
 export function InvalidLinkPage() {
   const { t, i18n } = useTranslation();
@@ -27,15 +27,25 @@ export function InvalidLinkPage() {
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [countdown, setCountdown] = useState(0);
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [countdown > 0]);
 
   async function handleResend(e: FormEvent) {
     e.preventDefault();
+    if (submitting || countdown > 0) return;
     const cleaned = email.trim();
     if (!cleaned) {
       setErrorMessage(t('portal.emailRequiredError'));
       return;
     }
-    if (!SIMPLE_EMAIL_REGEX.test(cleaned)) {
+    if (!isValidWorkEmail(cleaned)) {
       setErrorMessage(t('portal.emailInvalidError'));
       return;
     }
@@ -46,15 +56,22 @@ export function InvalidLinkPage() {
       await requestMagicLink(slug, cleaned, i18n.language);
       setSent(true);
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Unable to send sign-in link right now.'
-      );
+      if (err instanceof ApiError && err.status === 429) {
+        setCountdown(err.retryAfterSec ?? 60);
+      } else {
+        setErrorMessage(
+          err instanceof Error && err.message ? err.message : t('portal.sendLinkError')
+        );
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
   const portalTitle = getPortalTitle(slug);
+  const encodedSlug = encodeURIComponent(slug);
+  const displayedError =
+    countdown > 0 ? t('portal.rateLimited', { seconds: countdown }) : errorMessage;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#101C36] flex flex-col">
@@ -93,7 +110,7 @@ export function InvalidLinkPage() {
                 </p>
               </div>
               <Link
-                to={`/portal/${slug}/login`}
+                to={`/portal/${encodedSlug}/login`}
                 className="inline-flex min-h-9 items-center justify-center text-xs font-semibold text-[#315CEB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded px-2"
               >
                 {t('portal.backToSignIn')}
@@ -123,7 +140,7 @@ export function InvalidLinkPage() {
                   type="email"
                   autoComplete="email"
                   label={t('portal.emailLabel')}
-                  error={errorMessage || undefined}
+                  error={displayedError || undefined}
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
@@ -139,7 +156,7 @@ export function InvalidLinkPage() {
                   variant="primary"
                   rounded="full"
                   className="w-full"
-                  disabled={submitting}
+                  disabled={submitting || countdown > 0}
                 >
                   {submitting ? (
                     <>
@@ -154,7 +171,7 @@ export function InvalidLinkPage() {
 
               <div className="text-center pt-1">
                 <Link
-                  to={`/portal/${slug}/login`}
+                  to={`/portal/${encodedSlug}/login`}
                   className="inline-flex min-h-8 items-center text-xs font-medium text-[#5B6784] hover:text-[#101C36] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded px-2"
                 >
                   {t('portal.backToSignIn')}
