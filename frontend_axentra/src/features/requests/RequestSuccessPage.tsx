@@ -13,6 +13,7 @@ export function RequestSuccessPage() {
   const key = params.get('key') || '';
   const id = params.get('id') || '';
 
+  const encodedSlug = encodeURIComponent(slug);
   const ticketQuery = id ? `?ticket=${encodeURIComponent(id)}` : '';
 
   return (
@@ -26,7 +27,9 @@ export function RequestSuccessPage() {
             {t('portal.requests.success.title')}
           </h1>
           <p className="text-sm text-[#5B6784]">
-            {t('portal.requests.success.body', { key })}
+            {key
+              ? t('portal.requests.success.body', { key })
+              : t('portal.requests.success.bodyNoKey')}
           </p>
         </div>
         {key && (
@@ -36,21 +39,21 @@ export function RequestSuccessPage() {
         )}
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
           <Link
-            to={`/portal/${slug}/requests${ticketQuery}`}
+            to={`/portal/${encodedSlug}/requests${ticketQuery}`}
             className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
           >
             <IconInbox size={14} />
             <span>{t('portal.requests.success.viewRequests')}</span>
           </Link>
           <Link
-            to={`/portal/${slug}/requests/new`}
+            to={`/portal/${encodedSlug}/requests/new`}
             className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
           >
             <IconPlus size={14} />
             <span>{t('portal.requests.success.newRequest')}</span>
           </Link>
           <Link
-            to={`/portal/${slug}/requests`}
+            to={`/portal/${encodedSlug}/requests`}
             className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
           >
             <span>{t('portal.requests.success.allRequests')}</span>

@@ -155,6 +155,15 @@ export function AssistantSidePanel() {
               {t('portal.assistant.clearChat')}
             </button>
           )}
+          <Link
+            to={`/portal/${encodeURIComponent(slug)}/assistant`}
+            onClick={closeAssistant}
+            aria-label={t('portal.assistant.openFullPage')}
+            title={t('portal.assistant.openFullPage')}
+            className="ax-pressable flex h-8 w-8 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#5B6784] hover:border-[#8592A6] hover:text-[#101C36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+          >
+            <IconArrowUpRight size={14} />
+          </Link>
           <button
             type="button"
             onClick={closeAssistant}

@@ -163,18 +163,19 @@ export function ArticlePage() {
     setFeedbackStatus('idle');
     navigate(
       `/portal/${encodeURIComponent(slug)}/requests?new=1&summary=${encodeURIComponent(
-        `Question about: ${targetTitle}`
+        t('portal.article.questionAbout', { title: targetTitle })
       )}`
     );
   }
 
   const portalTitle = getPortalTitle(slug);
+  const encodedSlug = encodeURIComponent(slug);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#5B6784]">
         <Link
-          to={`/portal/${slug}`}
+          to={`/portal/${encodedSlug}`}
           className="font-medium text-[#315CEB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded"
         >
           {t('portal.article.breadcrumbHome')}
@@ -214,13 +215,13 @@ export function ArticlePage() {
           action={
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <Link
-                to={`/portal/${slug}`}
+                to={`/portal/${encodedSlug}`}
                 className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
               >
                 {t('portal.article.backHome')}
               </Link>
               <Link
-                to={`/portal/${slug}/search`}
+                to={`/portal/${encodedSlug}/search`}
                 className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
               >
                 <IconSearch size={14} />
@@ -373,7 +374,7 @@ export function ArticlePage() {
                 {related.map((item) => (
                   <Link
                     key={item.id}
-                    to={`/portal/${slug}/articles/${item.id}`}
+                    to={`/portal/${encodedSlug}/articles/${item.id}`}
                     className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 text-xs transition-colors hover:border-[#315CEB] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
                   >
                     <span className="inline-flex min-w-0 items-center gap-2 font-medium text-[#101C36]">
@@ -414,8 +415,8 @@ export function ArticlePage() {
                 </button>
               )}
               <Link
-                to={`/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
-                  `Question about: ${article.title}`
+                to={`/portal/${encodedSlug}/requests?new=1&summary=${encodeURIComponent(
+                  t('portal.article.questionAbout', { title: article.title })
                 )}`}
                 className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
               >

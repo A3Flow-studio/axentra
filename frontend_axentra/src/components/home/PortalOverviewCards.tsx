@@ -72,18 +72,21 @@ export function PortalOverviewCards({
     [orgArticles, generalArticles]
   );
 
-  const categoryCounts = useMemo(() => {
+  const { categoryCounts, totalTopics } = useMemo(() => {
     const map = new Map<string, number>();
     for (const article of allArticles) {
       map.set(article.category, (map.get(article.category) || 0) + 1);
     }
-    return Array.from(map.entries())
-      .map(([name, count]) => ({
-        name,
-        shortLabel: formatCategoryShortLabel(name),
-        count,
-      }))
-      .slice(0, 6);
+    return {
+      totalTopics: map.size,
+      categoryCounts: Array.from(map.entries())
+        .map(([name, count]) => ({
+          name,
+          shortLabel: formatCategoryShortLabel(name),
+          count,
+        }))
+        .slice(0, 6),
+    };
   }, [allArticles]);
 
   const maxCategoryCount = useMemo(
@@ -94,17 +97,35 @@ export function PortalOverviewCards({
   const openRequests = useMemo(() => requests.filter(isRequestOpen), [requests]);
   const resolvedCount = Math.max(0, requests.length - openRequests.length);
   const totalVisible = allArticles.length;
-  const primaryOrgLabel = user.orgs[0]?.name || t('portal.orgFallback');
+  const allOrgsLabel = user.orgs.map((o) => o.name).join(' · ') || t('portal.orgFallback');
 
   const sparkPoints = useMemo(() => {
-    const base = [16, 22, 20, 28, 34, 38 + openRequests.length * 4, 46 + requests.length * 3];
-    const maxVal = Math.max(...base, 50);
-    return base.map((val, idx) => {
+    const dayCounts = new Array<number>(7).fill(0);
+    const todayUtc = new Date();
+    const todayMidnight = Date.UTC(
+      todayUtc.getUTCFullYear(),
+      todayUtc.getUTCMonth(),
+      todayUtc.getUTCDate()
+    );
+    const dayKeys = Array.from({ length: 7 }, (_, idx) =>
+      new Date(todayMidnight - (6 - idx) * 86_400_000).toISOString().slice(0, 10)
+    );
+    const keyToIdx = new Map(dayKeys.map((k, idx) => [k, idx]));
+    for (const req of requests) {
+      const isoDay = String(req.updatedAt || req.createdAt || '').slice(0, 10);
+      const idx = keyToIdx.get(isoDay);
+      if (idx !== undefined) {
+        dayCounts[idx] += 1;
+      }
+    }
+    const maxVal = Math.max(1, ...dayCounts);
+    const hasActivity = dayCounts.some((c) => c > 0);
+    return dayCounts.map((val, idx) => {
       const x = 10 + idx * 32;
-      const y = 52 - Math.round((val / maxVal) * 38);
+      const y = hasActivity ? 52 - Math.round((val / maxVal) * 38) : 52;
       return { x, y };
     });
-  }, [openRequests.length, requests.length]);
+  }, [requests]);
 
   const sparkPath = sparkPoints.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
   const sparkAreaPath = `${sparkPath} L ${sparkPoints[sparkPoints.length - 1].x} 58 L ${
@@ -152,8 +173,11 @@ export function PortalOverviewCards({
         <div className="mt-4 flex items-end justify-between gap-2 pt-1" aria-hidden="true">
           <div className="relative h-14 w-full rounded-xl border border-[#E2E8F0] bg-white p-2.5 shadow-[0_4px_12px_rgba(16,28,54,0.04)]">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#CCFBF1] px-2 py-0.5 text-[10px] font-semibold text-[#0F766E]">
-                {primaryOrgLabel}
+              <span
+                title={allOrgsLabel}
+                className="inline-flex max-w-[140px] items-center gap-1 rounded-full bg-[#CCFBF1] px-2 py-0.5 text-[10px] font-semibold text-[#0F766E]"
+              >
+                <span className="truncate">{allOrgsLabel}</span>
               </span>
               <span className="h-1.5 w-8 rounded-full bg-[#DCEBFE]" />
             </div>
@@ -184,7 +208,7 @@ export function PortalOverviewCards({
 
           <div className="flex items-baseline gap-2">
             <span className="text-[30px] font-semibold leading-none tabular-nums tracking-tight text-[#101C36]">
-              {loading ? '—' : categoryCounts.length}
+              {loading ? '—' : totalTopics}
             </span>
             <span className="text-xs font-medium text-[#5B6784]">
               {t('portal.overview.topicsUnit')}
@@ -325,7 +349,7 @@ export function PortalOverviewCards({
                 <IconShield size={15} />
               </span>
               <Link
-                to={`/portal/${slug}/profile`}
+                to={`/portal/${encodeURIComponent(slug)}/profile`}
                 aria-label={t('portal.nav.profile')}
                 title={t('portal.nav.profile')}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#101C36] transition-colors hover:border-[#315CEB] hover:text-[#315CEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
@@ -356,7 +380,7 @@ export function PortalOverviewCards({
                 },
                 {
                   key: 'org',
-                  title: primaryOrgLabel,
+                  title: allOrgsLabel,
                   count: orgArticles.length,
                 },
                 {

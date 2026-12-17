@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { PortalShell } from '../components/layout/PortalShell';
 import { Spinner } from '../components/ui/Spinner';
+import { PortalNotFoundPage } from '../features/auth/PortalNotFoundPage';
 import { PortalTenantGuard } from '../features/auth/PortalTenantGuard';
 
 const LandingPage = lazy(() =>
@@ -15,9 +16,6 @@ const VerifyLinkPage = lazy(() =>
 );
 const InvalidLinkPage = lazy(() =>
   import('../features/auth/InvalidLinkPage').then((m) => ({ default: m.InvalidLinkPage }))
-);
-const PortalNotFoundPage = lazy(() =>
-  import('../features/auth/PortalNotFoundPage').then((m) => ({ default: m.PortalNotFoundPage }))
 );
 const HomePage = lazy(() =>
   import('../features/home/HomePage').then((m) => ({ default: m.HomePage }))

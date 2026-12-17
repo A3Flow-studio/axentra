@@ -34,6 +34,7 @@ Endpoint publik (`/public-info`, `/auth/request-link`, `/auth/verify`, `/auth/de
 | `POST` | `/portal/:slug/auth/demo-login` | Masuk sebagai persona demo `{email}`; hanya user `is_demo` pada tenant `demo_mode`, selain itu 404 |
 | `POST` | `/portal/:slug/auth/logout` | Hapus sesi & cookie |
 | `GET` | `/portal/:slug/me` | Data pengguna, daftar organisasi, & bahasa |
+| `PATCH` | `/portal/:slug/me` | Perbarui preferensi bahasa pengguna (`en`/`id`) |
 | `GET` | `/portal/:slug/home` | Konten beranda (artikel organisasi, umum, permintaan terakhir) |
 | `GET` | `/portal/:slug/search?q=&limit=` | Pencarian artikel tersaring oleh `audienceFilter` (`limit` opsional) |
 | `GET` | `/portal/:slug/articles/:id` | Detail artikel + status feedback tersimpan (`404` jika tidak berhak atau tidak ada) |

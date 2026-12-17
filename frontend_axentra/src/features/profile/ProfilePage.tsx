@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { updatePreferredLanguage } from '../../api/portalApi';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Chip } from '../../components/ui/Chip';
@@ -16,7 +17,12 @@ export function ProfilePage() {
 
   async function handleSignOut() {
     await logout(slug);
-    navigate(`/portal/${slug}/login`);
+    navigate(`/portal/${encodeURIComponent(slug)}/login`);
+  }
+
+  function handleLanguageChange(nextLang: 'en' | 'id') {
+    void i18n.changeLanguage(nextLang);
+    void updatePreferredLanguage(slug, nextLang).catch(() => undefined);
   }
 
   return (
@@ -56,14 +62,14 @@ export function ProfilePage() {
           <div className="flex flex-wrap gap-2">
             <Chip
               active={!i18n.language.startsWith('id')}
-              onClick={() => void i18n.changeLanguage('en')}
+              onClick={() => handleLanguageChange('en')}
             >
               <IconGlobe size={13} />
               English
             </Chip>
             <Chip
               active={i18n.language.startsWith('id')}
-              onClick={() => void i18n.changeLanguage('id')}
+              onClick={() => handleLanguageChange('id')}
             >
               <IconGlobe size={13} />
               Bahasa Indonesia

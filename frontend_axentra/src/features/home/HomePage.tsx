@@ -130,10 +130,14 @@ export function HomePage() {
     setSearchQuery('');
   }
 
+  const encodedSlug = encodeURIComponent(slug);
+
   function handleSearchSubmit(e: FormEvent) {
     e.preventDefault();
     const q = searchQuery.trim();
-    navigate(q ? `/portal/${slug}/search?q=${encodeURIComponent(q)}` : `/portal/${slug}/search`);
+    navigate(
+      q ? `/portal/${encodedSlug}/search?q=${encodeURIComponent(q)}` : `/portal/${encodedSlug}/search`
+    );
   }
 
   const orgOptions: FilterSelectOption[] = useMemo(
@@ -216,7 +220,7 @@ export function HomePage() {
           </button>
 
           <Link
-            to={`/portal/${slug}/requests?new=1`}
+            to={`/portal/${encodedSlug}/requests?new=1`}
             className="ax-pressable inline-flex min-h-11 items-center gap-2 rounded-full bg-[#315CEB] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(49,92,235,0.32)] hover:bg-[#244BD1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] focus-visible:ring-offset-2"
           >
             <IconPlus size={16} />
@@ -358,7 +362,7 @@ export function HomePage() {
           </div>
 
           <Link
-            to={`/portal/${slug}/search`}
+            to={`/portal/${encodedSlug}/search`}
             className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
           >
             <IconBook size={14} />
@@ -394,7 +398,7 @@ export function HomePage() {
               return (
                 <Link
                   key={article.id}
-                  to={`/portal/${slug}/articles/${article.id}`}
+                  to={`/portal/${encodedSlug}/articles/${article.id}`}
                   className="group flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-[#FAFBFE] p-5 transition-[transform,border-color,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#315CEB]/60 hover:bg-white hover:shadow-[0_10px_24px_rgba(16,28,54,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
                 >
                   <div className="space-y-2.5">

@@ -16,6 +16,34 @@ import {
 import { Spinner } from '../../components/ui/Spinner';
 import { ApiError } from '../../services/apiClient';
 
+function extractSlugFromInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  let pathPart = trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      pathPart = new URL(trimmed).pathname;
+    } catch {
+      pathPart = trimmed;
+    }
+  } else {
+    const portalIdx = trimmed.toLowerCase().indexOf('/portal/');
+    if (portalIdx >= 0) {
+      pathPart = trimmed.slice(portalIdx);
+    }
+  }
+  const cleanPath = pathPart.split(/[?#]/)[0].replace(/^\/+/, '');
+  const withoutPortal = cleanPath.toLowerCase().startsWith('portal/')
+    ? cleanPath.slice('portal/'.length)
+    : cleanPath;
+  const firstSegment = withoutPortal.split('/')[0] || '';
+  try {
+    return decodeURIComponent(firstSegment).trim().toLowerCase();
+  } catch {
+    return firstSegment.trim().toLowerCase();
+  }
+}
+
 function isValidPortalSlug(slug: string): boolean {
   if (!slug || slug.length > 64) return false;
   if (slug.startsWith('-') || slug.endsWith('-')) return false;
@@ -51,7 +79,7 @@ export function LandingPage() {
 
   async function handleLaunch(e: FormEvent) {
     e.preventDefault();
-    const cleaned = slugInput.trim().toLowerCase().replace(/^\/?portal\//, '').split('/')[0] || '';
+    const cleaned = extractSlugFromInput(slugInput);
     if (!cleaned) {
       setErrorMsg(t('portal.landing.slugRequired'));
       return;

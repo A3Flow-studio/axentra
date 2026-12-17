@@ -34,7 +34,6 @@ interface RequestsMasterDetailStageProps {
   loading?: boolean;
   initialSelectedId?: number | null;
   primaryOrgName?: string;
-  mode?: 'home' | 'full';
   onCreateNewClick?: () => void;
 }
 
@@ -44,7 +43,6 @@ export function RequestsMasterDetailStage({
   loading = false,
   initialSelectedId = null,
   primaryOrgName,
-  mode = 'home',
   onCreateNewClick,
 }: RequestsMasterDetailStageProps) {
   const { t, i18n } = useTranslation();
@@ -90,12 +88,16 @@ export function RequestsMasterDetailStage({
   ];
 
   const panelId = 'requests-stage-tabpanel';
+  const encodedSlug = encodeURIComponent(slug);
 
   return (
     <section
       aria-labelledby="support-requests-heading"
       className="rounded-[28px] bg-[#101C36] px-4 pb-6 pt-0 text-white shadow-[0_18px_46px_rgba(16,28,54,0.2)] sm:px-6"
     >
+      <h2 id="support-requests-heading" className="sr-only">
+        {t('portal.supportRequests')}
+      </h2>
       <RecessedNotchTabs
         tabs={tabs}
         activeTab={activeTab}
@@ -139,7 +141,7 @@ export function RequestsMasterDetailStage({
                 </button>
               ) : (
                 <Link
-                  to={`/portal/${slug}/requests?new=1`}
+                  to={`/portal/${encodedSlug}/requests?new=1`}
                   className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
                 >
                   <IconPlus size={14} />
@@ -153,9 +155,9 @@ export function RequestsMasterDetailStage({
             {/* Left Master List */}
             <div className="lg:col-span-5 space-y-3">
               <div className="flex items-center justify-between px-1">
-                <h2 id="support-requests-heading" className="text-sm font-semibold text-white">
+                <h3 className="text-sm font-semibold text-white">
                   {t('portal.supportRequests')}
-                </h2>
+                </h3>
                 <span className="text-xs tabular-nums text-[#CBD5E1]">
                   {openCount} {t('portal.overview.openUnit')}
                 </span>
@@ -317,7 +319,7 @@ export function RequestsMasterDetailStage({
                   </button>
                 ) : (
                   <Link
-                    to={`/portal/${slug}/requests?new=1`}
+                    to={`/portal/${encodedSlug}/requests?new=1`}
                     className="rounded-2xl border border-dashed border-white/40 bg-white/6 p-3.5 flex flex-col items-center justify-center gap-1.5 text-center transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <IconPlus size={16} />
@@ -341,27 +343,16 @@ export function RequestsMasterDetailStage({
                 )}
 
                 <div className={!assistantEnabled ? 'ml-auto' : undefined}>
-                {mode === 'home' ? (
-                  <Link
-                    to={`/portal/${slug}/requests?ticket=${selectedRequest.id}`}
-                    className="ax-pressable group inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                  >
-                    <span>{t('portal.requests.viewManage')}</span>
-                    <IconArrowUpRight
-                      size={14}
-                      className="transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                    />
-                  </Link>
-                ) : onCreateNewClick ? (
-                  <button
-                    type="button"
-                    onClick={onCreateNewClick}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm transition-colors hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                  >
-                    <IconPlus size={14} />
-                    <span>{t('portal.createRequest')}</span>
-                  </button>
-                ) : null}
+                  {onCreateNewClick ? (
+                    <button
+                      type="button"
+                      onClick={onCreateNewClick}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#101C36] shadow-sm transition-colors hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    >
+                      <IconPlus size={14} />
+                      <span>{t('portal.createRequest')}</span>
+                    </button>
+                  ) : null}
                 </div>
               </div>
                 </motion.div>

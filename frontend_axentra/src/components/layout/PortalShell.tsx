@@ -16,6 +16,7 @@ import {
   IconUser,
 } from '../ui/Icons';
 import { HeaderInlineSearch } from './HeaderInlineSearch';
+import { updatePreferredLanguage } from '../../api/portalApi';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { PortalUiProvider, usePortalUi } from '../../context/PortalUiContext';
 import { Spinner } from '../ui/Spinner';
@@ -89,7 +90,7 @@ function PortalShellInner() {
     setMenuOpen(false);
   }, [location.pathname]);
 
-  const basePath = `/portal/${slug}`;
+  const basePath = `/portal/${encodeURIComponent(slug)}`;
 
   const navItems: NavRoute[] = [
     {
@@ -134,7 +135,7 @@ function PortalShellInner() {
   if (!USE_MOCK && booting) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#EAEFF7] text-[#315CEB]">
-        <Spinner size={28} />
+        <Spinner size={28} label={t('portal.loading')} />
       </div>
     );
   }
@@ -148,7 +149,7 @@ function PortalShellInner() {
     user.orgs.length === 1
       ? user.orgs[0].name
       : user.orgs.length > 1
-      ? `${user.orgs.length} orgs`
+      ? t('portal.orgsCount', { count: user.orgs.length })
       : '';
 
   async function handleSignOut() {
@@ -160,6 +161,9 @@ function PortalShellInner() {
   function toggleLanguage() {
     const nextLang = i18n.language.startsWith('id') ? 'en' : 'id';
     void i18n.changeLanguage(nextLang);
+    if (authenticated) {
+      void updatePreferredLanguage(slug, nextLang).catch(() => undefined);
+    }
   }
 
   return (

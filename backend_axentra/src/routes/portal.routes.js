@@ -21,6 +21,10 @@ const feedbackBodySchema = z.object({
   helpful: z.boolean(),
 });
 
+const updateMeBodySchema = z.object({
+  preferredLanguage: z.enum(['en', 'id']),
+});
+
 const chatBodySchema = z.object({
   question: z.string().trim().min(2).max(1000),
   conversationId: z.coerce.number().int().positive().max(2_147_483_647).optional(),
@@ -210,6 +214,26 @@ export function createPortalRouter({
         clientUser: req.clientUser,
       });
       return res.status(200).json(payload);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.patch('/me', async (req, res, next) => {
+    const parsed = updateMeBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'preferredLanguage must be en or id' });
+    }
+    try {
+      const updated = await portalService.updateUserPreferences({
+        tenantId: req.tenant.id,
+        clientUserId: req.clientUser.id,
+        preferredLanguage: parsed.data.preferredLanguage,
+      });
+      if (!updated) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      return res.status(200).json(updated);
     } catch (err) {
       return next(err);
     }

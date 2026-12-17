@@ -58,3 +58,19 @@ export async function getPortalHome(
     signal: opts?.signal,
   });
 }
+
+export async function updatePreferredLanguage(
+  slug: string,
+  preferredLanguage: 'en' | 'id'
+): Promise<{ ok: boolean; preferredLanguage: 'en' | 'id' }> {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
+    return { ok: true, preferredLanguage };
+  }
+  return apiFetch<{ ok: boolean; preferredLanguage: 'en' | 'id' }>(
+    `/portal/${encodeURIComponent(slug)}/me`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ preferredLanguage }),
+    }
+  );
+}

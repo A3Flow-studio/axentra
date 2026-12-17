@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation } from 'react-router-dom';
-import i18n, { hasSavedLanguage } from '../i18n';
+import i18n, { applyLanguageWithoutSaving, hasSavedLanguage } from '../i18n';
 import { USE_MOCK, USE_REAL_AUTH_EMAIL } from '../services/apiClient';
 import { logoutSession } from '../api/authApi';
 import { getPortalMe, type PortalMeResponse } from '../api/portalApi';
@@ -208,8 +208,8 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
         // a language explicitly; an explicit choice is persisted by i18n.
         if (!hasSavedLanguage()) {
           const lang = me.user.preferredLanguage || me.tenant.defaultLanguage;
-          if (lang && (lang === 'en' || lang === 'id') && i18n.language !== lang) {
-            void i18n.changeLanguage(lang);
+          if (lang && (lang === 'en' || lang === 'id')) {
+            void applyLanguageWithoutSaving(lang);
           }
         }
         return true;
@@ -346,9 +346,12 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   const getPortalTitle = useCallback(
     (targetSlug?: string) => {
       const resolvedSlug = (targetSlug || tenantSlug || '').trim();
-      if (!resolvedSlug) return 'Client Portal';
+      if (!resolvedSlug) return i18n.t('portal.brandLabel');
       const custom = resolvedTitlesBySlug[resolvedSlug.toLowerCase()];
-      return custom || formatPortalTitleFromSlug(resolvedSlug);
+      return (
+        custom ||
+        formatPortalTitleFromSlug(resolvedSlug, i18n.t('portal.defaultPortalSuffix'))
+      );
     },
     [tenantSlug, resolvedTitlesBySlug]
   );

@@ -36,9 +36,20 @@ export function HeaderInlineSearch() {
   const [loading, setLoading] = useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const desktopTriggerRef = useRef<HTMLButtonElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const restoreTriggerFocus = () => {
+    window.requestAnimationFrame(() => {
+      if (window.innerWidth < 640) {
+        mobileTriggerRef.current?.focus();
+      } else {
+        desktopTriggerRef.current?.focus();
+      }
+    });
+  };
 
   useEffect(() => {
     function handleGlobalKeyDown(event: KeyboardEvent) {
@@ -56,7 +67,7 @@ export function HeaderInlineSearch() {
       }
       if (event.key === 'Escape' && open) {
         setOpen(false);
-        triggerRef.current?.focus();
+        restoreTriggerFocus();
       }
     }
 
@@ -88,34 +99,29 @@ export function HeaderInlineSearch() {
     const timer = window.setTimeout(() => {
       setLoading(true);
 
-      const load = Promise.all([
+      void Promise.allSettled([
         searchArticles(slug, trimmed, user, { signal: controller.signal }),
         getUserRequests(slug, user, { signal: controller.signal }),
-      ]).then(([foundGuides, allRequests]) => {
-        const lower = trimmed.toLowerCase();
-        const filteredReqs = !lower
-          ? allRequests.slice(0, 2)
-          : allRequests
-              .filter(
-                (r) =>
-                  r.jsmRequestKey.toLowerCase().includes(lower) ||
-                  r.summary.toLowerCase().includes(lower) ||
-                  r.status.toLowerCase().includes(lower)
-              )
-              .slice(0, 2);
-        return { guides: foundGuides.slice(0, 4), requests: filteredReqs };
-      });
-
-      load
-        .then((res) => {
+      ])
+        .then(([guidesResult, requestsResult]) => {
           if (!active) return;
-          setGuides(res.guides);
-          setMatchingRequests(res.requests);
-        })
-        .catch(() => {
-          if (!active) return;
-          setGuides([]);
-          setMatchingRequests([]);
+          const foundGuides =
+            guidesResult.status === 'fulfilled' ? guidesResult.value.slice(0, 4) : [];
+          const allRequests =
+            requestsResult.status === 'fulfilled' ? requestsResult.value : [];
+          const lower = trimmed.toLowerCase();
+          const filteredReqs = !lower
+            ? allRequests.slice(0, 2)
+            : allRequests
+                .filter(
+                  (r) =>
+                    r.jsmRequestKey.toLowerCase().includes(lower) ||
+                    r.summary.toLowerCase().includes(lower) ||
+                    r.status.toLowerCase().includes(lower)
+                )
+                .slice(0, 2);
+          setGuides(foundGuides);
+          setMatchingRequests(filteredReqs);
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -142,24 +148,30 @@ export function HeaderInlineSearch() {
 
   function closeSearch() {
     setOpen(false);
-    triggerRef.current?.focus();
+    restoreTriggerFocus();
   }
+
+  const encodedSlug = encodeURIComponent(slug);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const cleaned = query.trim();
     setOpen(false);
-    navigate(cleaned ? `/portal/${slug}/search?q=${encodeURIComponent(cleaned)}` : `/portal/${slug}/search`);
+    navigate(
+      cleaned
+        ? `/portal/${encodedSlug}/search?q=${encodeURIComponent(cleaned)}`
+        : `/portal/${encodedSlug}/search`
+    );
   }
 
   function handleSelectGuide(articleId: number) {
     setOpen(false);
-    navigate(`/portal/${slug}/articles/${articleId}`);
+    navigate(`/portal/${encodedSlug}/articles/${articleId}`);
   }
 
   function handleSelectRequest(requestId: number) {
     setOpen(false);
-    navigate(`/portal/${slug}/requests?ticket=${requestId}`);
+    navigate(`/portal/${encodedSlug}/requests?ticket=${requestId}`);
   }
 
   function handleAskAi() {
@@ -269,7 +281,9 @@ export function HeaderInlineSearch() {
             const cleaned = query.trim();
             setOpen(false);
             navigate(
-              cleaned ? `/portal/${slug}/search?q=${encodeURIComponent(cleaned)}` : `/portal/${slug}/search`
+              cleaned
+                ? `/portal/${encodedSlug}/search?q=${encodeURIComponent(cleaned)}`
+                : `/portal/${encodedSlug}/search`
             );
           }}
           className="ax-pressable inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-[#101C36] hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
@@ -285,7 +299,7 @@ export function HeaderInlineSearch() {
     <div ref={containerRef} className="relative flex items-center">
       {/* Mobile Trigger (< sm) */}
       <button
-        ref={triggerRef}
+        ref={mobileTriggerRef}
         type="button"
         onClick={() => (open ? closeSearch() : openSearch())}
         aria-expanded={open}
@@ -309,6 +323,7 @@ export function HeaderInlineSearch() {
       >
         {!open ? (
           <button
+            ref={desktopTriggerRef}
             type="button"
             onClick={openSearch}
             aria-expanded={false}
@@ -341,7 +356,7 @@ export function HeaderInlineSearch() {
                   closeSearch();
                 }
               }}
-              aria-label={t('portal.assistant.closePanel')}
+              aria-label={t('portal.inlineSearch.closeLabel')}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#5B6784] transition-colors hover:bg-[#EEF2F7] hover:text-[#101C36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
             >
               <IconX size={14} />
@@ -395,7 +410,7 @@ export function HeaderInlineSearch() {
               <button
                 type="button"
                 onClick={closeSearch}
-                aria-label={t('portal.assistant.closePanel')}
+                aria-label={t('portal.inlineSearch.closeLabel')}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#5B6784] hover:bg-[#EEF2F7] hover:text-[#101C36]"
               >
                 <IconX size={14} />

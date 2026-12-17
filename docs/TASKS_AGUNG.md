@@ -9,8 +9,8 @@
 |---|---:|---:|
 | **Dalam Proses** | 2 | 12 jam |
 | **Belum mulai (Notion)** | 3 | 7 jam |
-| **Audit Frontend (`FE-01` s/d `FE-08` — 2 Belum Mulai, 6 Selesai)** | 2 | 3 jam |
-| **Total Aktif** | **7** | **22 jam** |
+| **Audit Frontend (`FE-01` s/d `FE-08` — 0 Belum Mulai, 8 Selesai)** | 0 | 0 jam |
+| **Total Aktif** | **5** | **19 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
@@ -24,8 +24,8 @@
 | [x] | **FE-04** Hidrasi Feedback Artikel, Empty State 404 & Related Guides | Selesai | Tinggi | Frontend Portal | 2026-12-18 -> 2026-12-18 | 2 j |
 | [x] | **FE-05** Lengkapi Fitur Requests (Refresh/Sync, Status, `?ticket=`, `priority`/`orgName`) | Selesai | Tinggi | Frontend + Backend | 2026-12-18 -> 2026-12-19 | 2 j |
 | [x] | **FE-06** Konfigurasi Deploy (`.env.production`, `.env.real`, `apiFetch` `204`) & Split `604 kB` | Selesai | Sedang | Frontend Infra | 2026-12-19 -> 2026-12-19 | 2 j |
-| [ ] | **FE-07** Persistensi Bahasa (`preferredLanguage`), Teks Hardcoded EN & ReDoS/429 | Belum mulai | Sedang | Frontend + Backend | 2026-12-19 -> 2026-12-19 | 2 j |
-| [ ] | **FE-08** Poles UX, Aksesibilitas & Pembersihan Kode Mati (`frontend_axentra`) | Belum mulai | Rendah | Frontend Portal | 2026-12-19 -> 2026-12-19 | 1 j |
+| [x] | **FE-07** Persistensi Bahasa (`preferredLanguage`), Teks Hardcoded EN & ReDoS/429 | Selesai | Sedang | Frontend + Backend | 2026-12-19 -> 2026-12-19 | 2 j |
+| [x] | **FE-08** Poles UX, Aksesibilitas & Pembersihan Kode Mati (`frontend_axentra`) | Selesai | Rendah | Frontend Portal | 2026-12-19 -> 2026-12-19 | 1 j |
 | [ ] | [Q06 Bekukan kode dan deploy production terakhir](https://app.notion.com/p/42b9281641a98043bd24c2f6c26d88c2) | Belum mulai | Tinggi | Manajemen | 2026-12-20 -> 2026-12-20 | 1 j |
 | [ ] | [V02 Rekam dan edit video tanpa musik berhak cipta](https://app.notion.com/p/42b9281641a980afa570d80a85e69a0b) | Belum mulai | Tinggi | Video | 2026-12-20 -> 2026-12-21 | 5 j |
 | [ ] | [V06 Uji link instalasi terakhir kali](https://app.notion.com/p/42b9281641a980eca195d0562316174a) | Belum mulai | Tinggi | Forge | 2026-12-21 -> 2026-12-21 | 1 j |
@@ -134,7 +134,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ---
 
-## 3. Task Audit Frontend Portal (`FE-01` s/d `FE-08` — 6 Selesai, 2 Belum Mulai)
+## 3. Task Audit Frontend Portal (`FE-01` s/d `FE-08` — 8 Selesai, 0 Belum Mulai)
 
 > Seluruh task di bawah ini berasal dari audit mendalam [frontend_axentra](file:///d:/Project/axentra/frontend_axentra) dan masuk sebagai rincian teknis pelaksanaan **Q03 (Perbaiki bug dari semua uji)**.
 
@@ -228,7 +228,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ### FE-07 Persistensi Bahasa (`preferredLanguage`), Teks Hardcoded EN, Validasi Email Linear & Countdown `429`
 
-- **Status:** Belum mulai | **Prioritas:** Sedang | **Estimasi:** 2 jam
+- **Status:** Selesai | **Prioritas:** Sedang | **Estimasi:** 2 jam
 - **Bagian:** Frontend + Backend | **Terkait:** Q03
 - **File Target:** `i18n/index.ts`, `PortalTenantGuard.tsx`, `ProfilePage.tsx`, `LoginPage.tsx`, `InvalidLinkPage.tsx`, `PortalShell.tsx`, `ArticlePage.tsx`, `portalHelpers.ts`, `en.json`, `id.json`
 - **Selesai Bila:** Bahasa tenant tidak menimpa preferensi user di `localStorage`, perubahan bahasa di profil tersimpan ke DB (jika endpoint `PATCH /me` ditambahkan), seluruh teks UI mengikuti bahasa ID/EN 100%, validasi email bebas ReDoS, dan countdown `429` berjalan normal di Login & InvalidLink.
@@ -243,7 +243,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ### FE-08 Poles UX, Aksesibilitas & Pembersihan Kode Mati (`frontend_axentra`)
 
-- **Status:** Belum mulai | **Prioritas:** Rendah | **Estimasi:** 1 jam
+- **Status:** Selesai | **Prioritas:** Rendah | **Estimasi:** 1 jam
 - **Bagian:** Frontend Portal | **Terkait:** Q03
 - **File Target:** `LandingPage.tsx`, `HeaderInlineSearch.tsx`, `PortalOverviewCards.tsx`, `PortalStageExplorer.tsx`, `PortalNotFoundPage.tsx`, `RequestSuccessPage.tsx`, `RequestsMasterDetailStage.tsx`, `fixtures.ts`
 - **Selesai Bila:** `LandingPage` menerima paste URL lengkap `/portal/...`, Quick Search menjaga hasil panduan meski `/requests` gagal dan ber-label aksesibilitas benar, KPI overview akurat tanpa angka sintetis, dan tidak ada HTML nested button / kode mati tersisa.

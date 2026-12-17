@@ -18,10 +18,9 @@ import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { demoLogin, getDemoPersonas, requestMagicLink, type DemoPersona } from '../../api/authApi';
 import { ApiError, USE_MOCK } from '../../services/apiClient';
 import type { MagicLinkResult } from '../../types/portal';
+import { isValidWorkEmail } from '../../utils/portalHelpers';
 
 type AuthStep = 'idle' | 'submitting' | 'sent' | 'error';
-
-const SIMPLE_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginPage() {
   const { t, i18n } = useTranslation();
@@ -31,7 +30,9 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<AuthStep>('idle');
+  const [errorSource, setErrorSource] = useState<'field' | 'server' | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [isRateLimited, setIsRateLimited] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [personas, setPersonas] = useState<DemoPersona[]>([]);
   const [demoSigningInAs, setDemoSigningInAs] = useState<string | null>(null);
@@ -66,30 +67,44 @@ export function LoginPage() {
     }
   }
 
-  const isCounting = step === 'sent' && countdown > 0;
   useEffect(() => {
-    if (!isCounting) return;
+    if (countdown <= 0) return;
     const timer = window.setInterval(() => {
       setCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isCounting]);
+  }, [countdown > 0]);
+
+  useEffect(() => {
+    if (isRateLimited && countdown === 0) {
+      setIsRateLimited(false);
+      setErrorSource(null);
+      setErrorMessage('');
+      setStep((prev) => (prev === 'error' ? 'idle' : prev));
+    }
+  }, [isRateLimited, countdown]);
 
   async function submitEmail(targetEmail: string) {
+    const cleanedTarget = targetEmail.trim();
+    if (!cleanedTarget) return;
     setStep('submitting');
+    setErrorSource(null);
     setErrorMessage('');
+    setIsRateLimited(false);
     try {
-      const res: MagicLinkResult = await requestMagicLink(slug, targetEmail, i18n.language);
+      const res: MagicLinkResult = await requestMagicLink(slug, cleanedTarget, i18n.language);
       setCountdown(res.retryAfterSec ?? 60);
       setStep('sent');
     } catch (err) {
+      setErrorSource('server');
       if (err instanceof ApiError && err.status === 429) {
         const seconds = err.retryAfterSec ?? 60;
         setCountdown(seconds);
-        setErrorMessage(t('portal.rateLimited', { seconds }));
+        setIsRateLimited(true);
+        setErrorMessage('');
       } else {
         setErrorMessage(
-          err instanceof Error ? err.message : 'Unable to send sign-in link right now.'
+          err instanceof Error && err.message ? err.message : t('portal.sendLinkError')
         );
       }
       setStep('error');
@@ -98,13 +113,18 @@ export function LoginPage() {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (step === 'submitting' || (isRateLimited && countdown > 0)) return;
     const cleaned = email.trim();
     if (!cleaned) {
+      setIsRateLimited(false);
+      setErrorSource('field');
       setErrorMessage(t('portal.emailRequiredError'));
       setStep('error');
       return;
     }
-    if (!SIMPLE_EMAIL_REGEX.test(cleaned)) {
+    if (!isValidWorkEmail(cleaned)) {
+      setIsRateLimited(false);
+      setErrorSource('field');
       setErrorMessage(t('portal.emailInvalidError'));
       setStep('error');
       return;
@@ -117,6 +137,13 @@ export function LoginPage() {
   }
 
   const portalTitle = getPortalTitle(slug);
+  const encodedSlug = encodeURIComponent(slug);
+  const serverAlertText =
+    isRateLimited && countdown > 0
+      ? t('portal.rateLimited', { seconds: countdown })
+      : errorSource === 'server'
+        ? errorMessage
+        : '';
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#101C36] flex flex-col">
@@ -157,10 +184,10 @@ export function LoginPage() {
                 <IconCheckCircle size={18} className="mt-0.5 shrink-0 text-[#1D4ED8]" />
                 <div>
                   <div className="text-xs font-semibold text-[#101C36]">
-                    Single-use 15-minute sign-in links
+                    {t('portal.login.card1Title')}
                   </div>
                   <p className="mt-0.5 text-xs text-[#44546F]">
-                    No passwords to remember or rotate across client teams.
+                    {t('portal.login.card1Body')}
                   </p>
                 </div>
               </Card>
@@ -169,10 +196,10 @@ export function LoginPage() {
                 <IconShield size={18} className="mt-0.5 shrink-0 text-[#0F766E]" />
                 <div>
                   <div className="text-xs font-semibold text-[#101C36]">
-                    Organization-scoped access
+                    {t('portal.login.card2Title')}
                   </div>
                   <p className="mt-0.5 text-xs text-[#44546F]">
-                    Only guides and support requests belonging to your organization are shown.
+                    {t('portal.login.card2Body')}
                   </p>
                 </div>
               </Card>
@@ -204,7 +231,7 @@ export function LoginPage() {
                       rounded="full"
                       className="w-full tabular-nums"
                       disabled={countdown > 0}
-                      onClick={() => void submitEmail(email)}
+                      onClick={() => void submitEmail(email.trim())}
                     >
                       {countdown > 0
                         ? t('portal.resendCountdown', { seconds: countdown })
@@ -232,13 +259,13 @@ export function LoginPage() {
                     <div className="border-t border-[#E2E8F0] pt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <button
                         type="button"
-                        onClick={() => navigate(`/portal/${slug}`)}
+                        onClick={() => navigate(`/portal/${encodedSlug}`)}
                         className="min-h-6 font-medium text-[#315CEB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded"
                       >
                         {t('portal.openPortalSession')}
                       </button>
                       <Link
-                        to={`/portal/${slug}/invalid-link`}
+                        to={`/portal/${encodedSlug}/invalid-link`}
                         className="min-h-6 inline-flex items-center text-[#5B6784] hover:text-[#101C36] hover:underline rounded"
                       >
                         {t('portal.testExpiredLink')}
@@ -255,13 +282,13 @@ export function LoginPage() {
                     <p className="text-sm text-[#5B6784]">{t('portal.signInSubtitle')}</p>
                   </div>
 
-                  {step === 'error' && errorMessage && (
+                  {step === 'error' && serverAlertText && (
                     <div
                       role="alert"
                       className="flex items-start gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-3 text-xs text-[#991B1B]"
                     >
                       <IconAlertCircle size={16} className="mt-0.5 shrink-0" />
-                      <span>{errorMessage}</span>
+                      <span>{serverAlertText}</span>
                     </div>
                   )}
 
@@ -316,12 +343,13 @@ export function LoginPage() {
                       autoComplete="email"
                       spellCheck={false}
                       label={t('portal.emailLabel')}
-                      error={step === 'error' ? errorMessage : undefined}
+                      error={step === 'error' && errorSource === 'field' ? errorMessage : undefined}
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
-                        if (step === 'error') {
+                        if (step === 'error' && !isRateLimited) {
                           setStep('idle');
+                          setErrorSource(null);
                           setErrorMessage('');
                         }
                       }}
@@ -334,7 +362,7 @@ export function LoginPage() {
                       type="submit"
                       rounded="full"
                       className="w-full"
-                      disabled={step === 'submitting'}
+                      disabled={step === 'submitting' || (isRateLimited && countdown > 0)}
                     >
                       {step === 'submitting' ? (
                         <>
@@ -351,13 +379,13 @@ export function LoginPage() {
                     <div className="border-t border-[#E2E8F0] pt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <button
                         type="button"
-                        onClick={() => navigate(`/portal/${slug}`)}
+                        onClick={() => navigate(`/portal/${encodedSlug}`)}
                         className="min-h-6 font-medium text-[#315CEB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded"
                       >
                         {t('portal.demoPreview', { name: user.name })}
                       </button>
                       <Link
-                        to={`/portal/${slug}/invalid-link`}
+                        to={`/portal/${encodedSlug}/invalid-link`}
                         className="min-h-6 inline-flex items-center text-[#5B6784] hover:text-[#101C36] hover:underline rounded"
                       >
                         {t('portal.testExpiredLink')}
