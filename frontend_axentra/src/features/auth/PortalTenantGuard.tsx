@@ -18,37 +18,58 @@ export function PortalTenantGuard() {
   const { slug = '' } = useParams();
   const { setResolvedPortalInfo } = usePortalSession();
   const [state, setState] = useState<GuardState>('loading');
+  const [verifiedSlug, setVerifiedSlug] = useState<string | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
 
-  const verifyTenant = useCallback(async () => {
-    const cleanSlug = slug.trim();
+  const cleanSlug = slug.trim().toLowerCase();
+
+  const triggerRetry = useCallback(() => {
+    setRetrySeq((prev) => prev + 1);
+  }, []);
+
+  useEffect(() => {
     if (!cleanSlug) {
+      setVerifiedSlug(null);
       setState('not_found');
       return;
     }
+
+    const controller = new AbortController();
     setState('loading');
-    try {
-      const info = await getPublicPortalInfo(cleanSlug);
-      setResolvedPortalInfo({ slug: info.slug, portalTitle: info.portalTitle });
-      if (!hasSavedLanguage() && (info.defaultLanguage === 'en' || info.defaultLanguage === 'id')) {
-        if (i18n.language !== info.defaultLanguage) {
-          void i18n.changeLanguage(info.defaultLanguage);
+
+    getPublicPortalInfo(cleanSlug, { signal: controller.signal })
+      .then((info) => {
+        if (controller.signal.aborted) return;
+        setResolvedPortalInfo({ slug: info.slug, portalTitle: info.portalTitle });
+        if (!hasSavedLanguage() && (info.defaultLanguage === 'en' || info.defaultLanguage === 'id')) {
+          if (i18n.language !== info.defaultLanguage) {
+            void i18n.changeLanguage(info.defaultLanguage);
+          }
         }
-      }
-      setState('valid');
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
-        setState('not_found');
-      } else {
-        setState('error');
-      }
-    }
-  }, [slug, setResolvedPortalInfo]);
+        setVerifiedSlug(cleanSlug);
+        setState('valid');
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        setVerifiedSlug(null);
+        if (err instanceof ApiError && err.status === 404) {
+          setState('not_found');
+        } else {
+          setState('error');
+        }
+      });
 
-  useEffect(() => {
-    void verifyTenant();
-  }, [verifyTenant]);
+    return () => {
+      controller.abort();
+    };
+  }, [cleanSlug, retrySeq, setResolvedPortalInfo]);
 
-  if (state === 'loading') {
+  const effectiveState: GuardState =
+    state === 'valid' && verifiedSlug !== cleanSlug ? 'loading' : state;
+
+  if (effectiveState === 'loading') {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center px-4">
         <div className="flex flex-col items-center gap-3 text-sm text-[#5B6784]">
@@ -59,11 +80,11 @@ export function PortalTenantGuard() {
     );
   }
 
-  if (state === 'not_found') {
+  if (effectiveState === 'not_found') {
     return <PortalNotFoundPage variant="portal" slug={slug} />;
   }
 
-  if (state === 'error') {
+  if (effectiveState === 'error') {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center px-4">
         <Card className="w-full max-w-md p-6 sm:p-8 text-center space-y-5 shadow-[0_10px_28px_rgba(16,28,54,0.06)]">
@@ -79,7 +100,7 @@ export function PortalTenantGuard() {
             </p>
           </div>
           <div className="flex flex-col gap-2">
-            <Button rounded="full" className="w-full" onClick={() => void verifyTenant()}>
+            <Button rounded="full" className="w-full" onClick={triggerRetry}>
               {t('portal.notFound.retry')}
             </Button>
             <Link to="/" className="text-xs font-medium text-[#315CEB] hover:underline py-1">

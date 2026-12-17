@@ -9,12 +9,16 @@ export interface PublicPortalInfo {
   demoMode: boolean;
 }
 
-export async function getPublicPortalInfo(slug: string): Promise<PublicPortalInfo> {
+export async function getPublicPortalInfo(
+  slug: string,
+  opts?: { signal?: AbortSignal }
+): Promise<PublicPortalInfo> {
   const cleanSlug = slug.trim().toLowerCase();
   if (!cleanSlug) {
     throw new ApiError('Portal not found', { status: 404 });
   }
   if (USE_MOCK) {
+    void opts?.signal;
     if (cleanSlug === 'nusa') {
       return {
         slug: 'nusa',
@@ -25,7 +29,9 @@ export async function getPublicPortalInfo(slug: string): Promise<PublicPortalInf
     }
     throw new ApiError('Portal not found', { status: 404 });
   }
-  return apiFetch<PublicPortalInfo>(`/portal/${encodeURIComponent(cleanSlug)}/public-info`);
+  return apiFetch<PublicPortalInfo>(`/portal/${encodeURIComponent(cleanSlug)}/public-info`, {
+    signal: opts?.signal,
+  });
 }
 
 /**
@@ -53,7 +59,7 @@ export interface VerifyLinkResult {
 }
 
 export async function verifyMagicLink(slug: string, token: string): Promise<VerifyLinkResult> {
-  if (!USE_MOCK) {
+  if (USE_REAL_AUTH_EMAIL) {
     return apiFetch<VerifyLinkResult>(
       `/portal/${encodeURIComponent(slug)}/auth/verify?token=${encodeURIComponent(token)}`
     );

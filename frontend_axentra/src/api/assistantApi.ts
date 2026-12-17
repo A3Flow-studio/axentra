@@ -1,29 +1,102 @@
 import { mockAskAssistant, mockSearchArticles } from '../mocks/handlers';
 import { ApiError, apiFetch, USE_MOCK } from '../services/apiClient';
 import { searchArticles } from './searchApi';
-import type { PortalArticle, PortalUser } from '../types/portal';
+import type {
+  AssistantMessage,
+  PortalArticle,
+  PortalConversation,
+  PortalUser,
+} from '../types/portal';
 
 export interface AssistantAnswer {
+  conversationId?: number;
+  messageId?: number | null;
   answer: string;
   citations: PortalArticle[];
   answered?: boolean;
+  canEscalate?: boolean;
   fallbackMode?: 'search_only';
   quotaRetryAfterSec?: number;
 }
 
+interface RawConversationMessage {
+  id: number | string;
+  role: 'user' | 'assistant';
+  content: string;
+  answered?: boolean | null;
+  citations?: PortalArticle[];
+  sources?: PortalArticle[];
+  createdAt: string;
+}
+
+interface RawConversation {
+  id: number;
+  createdAt: string;
+  messages: RawConversationMessage[];
+  escalation?: {
+    id: number;
+    summary: string;
+    jsmRequestKey: string | null;
+    status: string;
+    createdAt: string;
+  } | null;
+}
+
 /**
- * D10 assistant data access behind a stable function.
- * A06 adds the real /chat transport; quota stays a return value so
- * UI components never need I05 error infra.
+ * Fetches persisted AI conversation history for the signed-in portal user (Task FE-02).
+ */
+export async function getConversations(
+  slug: string,
+  opts?: { limit?: number; signal?: AbortSignal }
+): Promise<PortalConversation[]> {
+  if (USE_MOCK) {
+    void opts?.signal;
+    return [];
+  }
+  const params = new URLSearchParams();
+  if (opts?.limit && opts.limit > 0) {
+    params.set('limit', String(opts.limit));
+  }
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  const res = await apiFetch<{ conversations?: RawConversation[] }>(
+    `/portal/${encodeURIComponent(slug)}/conversations${qs}`,
+    { signal: opts?.signal }
+  );
+
+  const list = Array.isArray(res?.conversations) ? res.conversations : [];
+  return list.map((conv) => ({
+    id: Number(conv.id),
+    createdAt: conv.createdAt,
+    escalation: conv.escalation ?? null,
+    messages: (Array.isArray(conv.messages) ? conv.messages : []).map(
+      (msg): AssistantMessage => ({
+        id: `conv-${conv.id}-msg-${msg.id}`,
+        role: msg.role === 'user' ? 'user' : 'assistant',
+        content: msg.content,
+        citations: msg.citations ?? msg.sources ?? [],
+        kind: msg.role === 'assistant' && msg.answered === false ? 'fallback' : 'answer',
+        answered: msg.answered ?? undefined,
+        conversationId: Number(conv.id),
+        createdAt: msg.createdAt,
+      })
+    ),
+  }));
+}
+
+/**
+ * D10 / FE-02 assistant data access supporting multi-turn conversationId + AbortSignal.
  */
 export async function askAssistant(
   slug: string,
   question: string,
-  user: PortalUser
+  user: PortalUser,
+  opts?: { conversationId?: number | null; signal?: AbortSignal }
 ): Promise<AssistantAnswer> {
   if (USE_MOCK) {
+    void opts?.signal;
     const res = await mockAskAssistant(question, user);
     return {
+      conversationId: opts?.conversationId ?? 1,
       answer: res.answer,
       citations: res.citations,
       answered: res.answered,
@@ -32,19 +105,32 @@ export async function askAssistant(
     };
   }
   try {
+    const payload: { question: string; conversationId?: number } = { question };
+    if (opts?.conversationId && opts.conversationId > 0) {
+      payload.conversationId = opts.conversationId;
+    }
+
     const res = await apiFetch<{
+      conversationId?: number;
+      messageId?: number | null;
       answer: string;
       citations?: PortalArticle[];
+      sources?: PortalArticle[];
       answered?: boolean;
+      canEscalate?: boolean;
       fallbackMode?: string | null;
     }>(`/portal/${encodeURIComponent(slug)}/chat`, {
       method: 'POST',
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(payload),
+      signal: opts?.signal,
     });
     return {
+      conversationId: typeof res.conversationId === 'number' ? res.conversationId : undefined,
+      messageId: res.messageId ?? null,
       answer: res.answer,
-      citations: res.citations || [],
+      citations: res.citations || res.sources || [],
       answered: res.answered,
+      canEscalate: res.canEscalate,
       fallbackMode: res.fallbackMode === 'search_only' ? 'search_only' : undefined,
     };
   } catch (err) {
@@ -59,10 +145,12 @@ export async function askAssistant(
 export async function searchAssistantFallback(
   slug: string,
   question: string,
-  user: PortalUser
+  user: PortalUser,
+  opts?: { signal?: AbortSignal }
 ): Promise<PortalArticle[]> {
   if (USE_MOCK) {
+    void opts?.signal;
     return (await mockSearchArticles(question, user)).slice(0, 3);
   }
-  return (await searchArticles(slug, question, user)).slice(0, 3);
+  return (await searchArticles(slug, question, user, { signal: opts?.signal })).slice(0, 3);
 }

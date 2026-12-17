@@ -6,8 +6,7 @@ import { EASE_OUT_EXPO, SPRING_PANEL } from '../../utils/motionPresets';
 import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalUi } from '../../context/PortalUiContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { askAssistant, searchAssistantFallback } from '../../api/assistantApi';
-import type { AssistantMessage } from '../../types/portal';
+import { useAssistantConversation } from '../../hooks/useAssistantConversation';
 import { getBadgeTone } from '../../utils/portalHelpers';
 import { AudienceBadge } from '../ui/AudienceBadge';
 import {
@@ -21,29 +20,58 @@ import {
   IconX,
 } from '../ui/Icons';
 
+function useIsDesktopXl(): boolean {
+  const [matches, setMatches] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1280px)').matches
+      : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
+    setMatches(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return matches;
+}
+
 export function AssistantSidePanel() {
   const { t } = useTranslation();
   const slug = usePortalSlug();
   const { user } = usePortalSession();
   const { assistantOpen, pendingPrompt, closeAssistant, consumePendingPrompt } = usePortalUi();
+  const isDesktopXl = useIsDesktopXl();
 
   const [question, setQuestion] = useState('');
-  const [messages, setMessages] = useState<AssistantMessage[]>([]);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<{
-    type: 'quota' | 'network';
-    retryAfterSec?: number;
-  } | null>(null);
-  const [failedQuestion, setFailedQuestion] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Prevent cross-organization leakage when persona/user changes
-  useEffect(() => {
-    setMessages([]);
-    setError(null);
-    setFailedQuestion(null);
-  }, [user.id]);
+  const clearComposer = useCallback(() => {
+    setQuestion('');
+  }, []);
+
+  const {
+    messages,
+    conversationId,
+    conversations,
+    submitting,
+    error,
+    failedQuestion,
+    submitQuestion,
+    selectConversation,
+    startNewConversation,
+    buildEscalatePath,
+  } = useAssistantConversation({
+    slug,
+    user,
+    enabled: assistantOpen,
+    t,
+    onQuestionAccepted: clearComposer,
+  });
 
   // Scroll to bottom when new messages arrive
   useEffect(() => {
@@ -62,72 +90,6 @@ export function AssistantSidePanel() {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [assistantOpen, closeAssistant]);
-
-  const submitQuestion = useCallback(
-    async (rawText: string) => {
-      const trimmed = rawText.trim();
-      if (!trimmed) return;
-
-      const userMsg: AssistantMessage = {
-        id: `panel-user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        role: 'user',
-        content: trimmed,
-        createdAt: new Date().toISOString(),
-      };
-
-      setMessages((prev) => [...prev, userMsg]);
-      setQuestion('');
-      setSubmitting(true);
-      setError(null);
-      setFailedQuestion(null);
-
-      try {
-        const result = await askAssistant(slug, trimmed, user);
-
-        if (result.quotaRetryAfterSec !== undefined) {
-          setError({ type: 'quota', retryAfterSec: result.quotaRetryAfterSec });
-          setFailedQuestion(trimmed);
-          return;
-        }
-
-        const assistantMsg: AssistantMessage = {
-          id: `panel-assistant-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          role: 'assistant',
-          content: result.answer,
-          citations: result.citations || [],
-          kind: result.fallbackMode === 'search_only' ? 'fallback' : 'answer',
-          answered: result.answered,
-          createdAt: new Date().toISOString(),
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
-      } catch {
-        setFailedQuestion(trimmed);
-        setError({ type: 'network' });
-
-        try {
-          const top = await searchAssistantFallback(slug, trimmed, user);
-          if (top.length > 0) {
-            setMessages((prev) => [
-              ...prev,
-              {
-                id: `panel-assistant-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                role: 'assistant',
-                content: t('portal.assistant.fallbackMessage'),
-                citations: top,
-                kind: 'fallback',
-                createdAt: new Date().toISOString(),
-              },
-            ]);
-          }
-        } catch {
-          // Search fallback is best-effort; the retry banner remains available.
-        }
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [slug, user]
-  );
 
   // Auto-submit contextual prompt when triggered from another component
   useEffect(() => {
@@ -154,8 +116,6 @@ export function AssistantSidePanel() {
   ];
 
   const orgDisplay = user.orgs.map((o) => o.name).join(' + ') || user.email;
-  const lastUserQuestion =
-    [...messages].reverse().find((m) => m.role === 'user')?.content || question;
 
   const panelBody = (
     <div className="flex h-full min-w-[320px] flex-col bg-[#FAFBFE]">
@@ -180,11 +140,7 @@ export function AssistantSidePanel() {
           {messages.length > 0 && (
             <button
               type="button"
-              onClick={() => {
-                setMessages([]);
-                setError(null);
-                setFailedQuestion(null);
-              }}
+              onClick={startNewConversation}
               className="ax-pressable rounded-full px-2.5 py-1 text-[11px] font-medium text-[#5B6784] hover:bg-[#EEF2F7] hover:text-[#101C36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
             >
               {t('portal.assistant.clearChat')}
@@ -201,6 +157,37 @@ export function AssistantSidePanel() {
           </button>
         </div>
       </div>
+
+      {/* Persisted Conversation Selector */}
+      {conversations.length > 1 && (
+        <div className="flex items-center gap-2 border-b border-[#E2E8F0] bg-white/80 px-4 py-2 text-[11px]">
+          <label htmlFor="panel-history-select" className="shrink-0 font-semibold text-[#5B6784]">
+            {t('portal.assistant.historyLabel')}:
+          </label>
+          <select
+            id="panel-history-select"
+            value={conversationId ?? ''}
+            onChange={(e) => {
+              const id = Number(e.target.value);
+              if (id > 0) selectConversation(id);
+            }}
+            className="min-w-0 flex-1 rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 text-[11px] text-[#101C36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+          >
+            {conversationId === null && (
+              <option value="">{t('portal.assistant.clearChat')}</option>
+            )}
+            {conversations.map((conv) => {
+              const firstUser = conv.messages.find((m) => m.role === 'user')?.content || `#${conv.id}`;
+              const label = firstUser.length > 42 ? `${firstUser.slice(0, 42)}…` : firstUser;
+              return (
+                <option key={conv.id} value={conv.id}>
+                  {label}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      )}
 
       {/* Scrollable Conversation Area */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4" aria-live="polite">
@@ -223,8 +210,9 @@ export function AssistantSidePanel() {
                 <button
                   key={prompt}
                   type="button"
+                  disabled={submitting}
                   onClick={() => void submitQuestion(prompt)}
-                  className="ax-pressable group flex w-full items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-left text-xs font-medium text-[#101C36] hover:border-[#315CEB]/60 hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+                  className="ax-pressable group flex w-full items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-left text-xs font-medium text-[#101C36] hover:border-[#315CEB]/60 hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
                 >
                   <span>{prompt}</span>
                   <IconArrowUpRight
@@ -236,7 +224,7 @@ export function AssistantSidePanel() {
             </div>
           </div>
         ) : (
-          messages.map((msg) =>
+          messages.map((msg, idx) =>
             msg.role === 'user' ? (
               <motion.div
                 key={msg.id}
@@ -273,7 +261,7 @@ export function AssistantSidePanel() {
                     {msg.citations.map((cite) => (
                       <Link
                         key={cite.id}
-                        to={`/portal/${slug}/articles/${cite.id}`}
+                        to={`/portal/${encodeURIComponent(slug)}/articles/${cite.id}`}
                         className="ax-pressable flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-xs hover:border-[#315CEB] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
                       >
                         <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[#101C36]">
@@ -295,9 +283,7 @@ export function AssistantSidePanel() {
 
                 <div className="flex justify-end pt-0.5">
                   <Link
-                    to={`/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
-                      lastUserQuestion
-                    )}`}
+                    to={buildEscalatePath(idx, question)}
                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#315CEB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded"
                   >
                     <IconPlus size={12} />
@@ -341,7 +327,7 @@ export function AssistantSidePanel() {
             <button
               type="button"
               disabled={submitting || !failedQuestion}
-              onClick={() => failedQuestion && void submitQuestion(failedQuestion)}
+              onClick={() => failedQuestion && void submitQuestion(failedQuestion, { isRetry: true })}
               className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#991B1B] underline disabled:no-underline disabled:opacity-50"
             >
               {t('portal.requests.retry')}
@@ -367,7 +353,7 @@ export function AssistantSidePanel() {
             <button
               type="button"
               disabled={submitting || !failedQuestion}
-              onClick={() => failedQuestion && void submitQuestion(failedQuestion)}
+              onClick={() => failedQuestion && void submitQuestion(failedQuestion, { isRetry: true })}
               className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#92400E] underline disabled:no-underline disabled:opacity-50"
             >
               {t('portal.requests.retry')}
@@ -405,9 +391,9 @@ export function AssistantSidePanel() {
     </div>
   );
 
-  return (
-    <>
-      {/* Desktop Smooth Docked Split-View Side Panel (xl+) */}
+  // Single-mount either desktop aside or mobile drawer so refs, focus, and ARIA live regions are unique
+  if (isDesktopXl) {
+    return (
       <AnimatePresence initial={false}>
         {assistantOpen && (
           <motion.aside
@@ -423,38 +409,39 @@ export function AssistantSidePanel() {
           </motion.aside>
         )}
       </AnimatePresence>
+    );
+  }
 
-      {/* Tablet / Mobile Slide-Over Drawer (< xl) */}
-      <AnimatePresence>
-        {assistantOpen && (
+  return (
+    <AnimatePresence>
+      {assistantOpen && (
+        <motion.div
+          key="mobile-ai-drawer"
+          className="xl:hidden fixed inset-0 z-50 flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('portal.assistant.title')}
+        >
           <motion.div
-            key="mobile-ai-drawer"
-            className="xl:hidden fixed inset-0 z-50 flex justify-end"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('portal.assistant.title')}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            aria-hidden="true"
+            onClick={closeAssistant}
+            className="fixed inset-0 bg-[#101C36]/35 backdrop-blur-[2px]"
+          />
+          <motion.div
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={SPRING_PANEL}
+            className="relative z-10 flex h-full w-full max-w-[420px] flex-col bg-white shadow-2xl"
           >
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              aria-hidden="true"
-              onClick={closeAssistant}
-              className="fixed inset-0 bg-[#101C36]/35 backdrop-blur-[2px]"
-            />
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={SPRING_PANEL}
-              className="relative z-10 flex h-full w-full max-w-[420px] flex-col bg-white shadow-2xl"
-            >
-              {panelBody}
-            </motion.div>
+            {panelBody}
           </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

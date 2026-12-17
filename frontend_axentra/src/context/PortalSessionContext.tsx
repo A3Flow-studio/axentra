@@ -42,7 +42,7 @@ interface PortalSessionContextValue {
   scopeFilter: ScopeFilter;
   setScopeFilter: (filter: ScopeFilter) => void;
   switchUser: (userId: number) => void;
-  setVerifiedSession: (payload: VerifiedSessionPayload) => void;
+  setVerifiedSession: (payload: VerifiedSessionPayload) => Promise<void>;
   logout: (slug: string) => Promise<void>;
 }
 
@@ -50,9 +50,41 @@ const STORAGE_KEY = 'axentra_portal_mock_user_id';
 const VERIFIED_EMAIL_KEY = 'axentra_verified_email';
 const VERIFIED_SLUG_KEY = 'axentra_verified_slug';
 
+const GUEST_USER: PortalUser = {
+  id: 0,
+  name: '',
+  email: '',
+  initials: '',
+  orgs: [],
+};
+
 const PortalSessionContext = createContext<PortalSessionContextValue | null>(null);
 
-function buildUserFromEmail(email: string): PortalUser {
+function extractSlugFromPathname(pathname: string): string | null {
+  const match = pathname.match(/^\/portal\/([^/]+)/);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+function isPublicPortalRoute(pathname: string): boolean {
+  if (!pathname.startsWith('/portal/')) return true;
+  return /^\/portal\/[^/]+\/(?:login|verify|invalid-link)\/?$/.test(pathname);
+}
+
+function clearStoredVerifiedSession(): void {
+  try {
+    window.sessionStorage.removeItem(VERIFIED_EMAIL_KEY);
+    window.sessionStorage.removeItem(VERIFIED_SLUG_KEY);
+  } catch {
+    // Ignore storage errors in private browsing modes
+  }
+}
+
+function buildMockUserFromEmail(email: string): PortalUser {
   const cleaned = email.trim().toLowerCase();
   const known = MOCK_PORTAL_USERS.find((u) => u.email.toLowerCase() === cleaned);
   if (known) return known;
@@ -82,56 +114,58 @@ function buildUserFromEmail(email: string): PortalUser {
 }
 
 function loadInitialState(): { user: PortalUser; authenticated: boolean; tenantSlug?: string } {
+  if (!USE_MOCK) {
+    return {
+      user: GUEST_USER,
+      authenticated: false,
+    };
+  }
+
   try {
     const verifiedEmail = window.sessionStorage.getItem(VERIFIED_EMAIL_KEY);
     const verifiedSlug = window.sessionStorage.getItem(VERIFIED_SLUG_KEY) || undefined;
     if (verifiedEmail) {
       return {
-        user: buildUserFromEmail(verifiedEmail),
+        user: buildMockUserFromEmail(verifiedEmail),
         authenticated: true,
         tenantSlug: verifiedSlug,
       };
     }
 
-    if (USE_MOCK) {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const found = MOCK_PORTAL_USERS.find((u) => u.id === Number(raw));
-        if (found) {
-          return { user: found, authenticated: true };
-        }
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const found = MOCK_PORTAL_USERS.find((u) => u.id === Number(raw));
+      if (found) {
+        return { user: found, authenticated: true };
       }
-      return { user: MOCK_PORTAL_USERS[0], authenticated: true };
     }
+    return { user: MOCK_PORTAL_USERS[0], authenticated: true };
   } catch {
-    // Ignore storage access errors in private browsing modes
+    return { user: MOCK_PORTAL_USERS[0], authenticated: true };
   }
-
-  return {
-    user: MOCK_PORTAL_USERS[0],
-    authenticated: USE_MOCK,
-  };
 }
 
 export function PortalSessionProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const initial = loadInitialState();
+  const [initial] = useState(() => loadInitialState());
   const [user, setUser] = useState<PortalUser>(initial.user);
   const [authenticated, setAuthenticated] = useState<boolean>(initial.authenticated);
-  const [booting, setBooting] = useState<boolean>(!USE_MOCK);
+  const [booting, setBooting] = useState<boolean>(
+    () => !USE_MOCK && Boolean(extractSlugFromPathname(location.pathname)) && !isPublicPortalRoute(location.pathname)
+  );
+  const [hydratedSlug, setHydratedSlug] = useState<string | null>(null);
   const [tenantSlug, setTenantSlug] = useState<string | undefined>(initial.tenantSlug);
   const [resolvedTitlesBySlug, setResolvedTitlesBySlug] = useState<Record<string, string>>({});
   const [assistantEnabled, setAssistantEnabled] = useState(true);
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
 
-  // Latest user for session hydration without re-creating the callback.
+  // Latest user for mock mode hydration without re-creating callbacks.
   const userRef = useRef(user);
   userRef.current = user;
 
-  const slug = useMemo(() => {
-    const match = location.pathname.match(/^\/portal\/([^/]+)/);
-    return match ? decodeURIComponent(match[1]) : null;
-  }, [location.pathname]);
+  const slug = useMemo(() => extractSlugFromPathname(location.pathname), [location.pathname]);
+  const onPublicRoute = useMemo(() => isPublicPortalRoute(location.pathname), [location.pathname]);
+  const isSlugTransition = !USE_MOCK && Boolean(slug) && !onPublicRoute && hydratedSlug !== slug;
 
   const setResolvedPortalInfo = useCallback((info: ResolvedPortalInfoPayload) => {
     const key = info.slug.trim().toLowerCase();
@@ -143,62 +177,101 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const hydrateFromMe = useCallback(async (targetSlug: string) => {
-    try {
-      const me: PortalMeResponse = await getPortalMe(targetSlug, userRef.current);
-      setUser({
-        id: me.user.id,
-        name: me.user.name,
-        email: me.user.email,
-        initials: me.user.initials,
-        orgs: me.user.orgs ?? [],
-      });
-      setResolvedPortalInfo({
-        slug: me.tenant.slug,
-        portalTitle: me.tenant.portalTitle ?? null,
-      });
-      setAssistantEnabled(me.tenant.assistantEnabled !== false);
-      setAuthenticated(true);
+  const hydrateFromMe = useCallback(
+    async (targetSlug: string, opts?: { signal?: AbortSignal }): Promise<boolean> => {
+      try {
+        const me: PortalMeResponse = await getPortalMe(targetSlug, userRef.current, {
+          signal: opts?.signal,
+        });
+        if (opts?.signal?.aborted) return false;
 
-      // Apply the tenant/user language only when the user has not picked
-      // a language explicitly; an explicit choice is persisted by i18n.
-      if (!hasSavedLanguage()) {
-        const lang = me.user.preferredLanguage || me.tenant.defaultLanguage;
-        if (lang && (lang === 'en' || lang === 'id') && i18n.language !== lang) {
-          void i18n.changeLanguage(lang);
+        setUser({
+          id: me.user.id,
+          name: me.user.name,
+          email: me.user.email,
+          initials: me.user.initials,
+          orgs: me.user.orgs ?? [],
+        });
+        setResolvedPortalInfo({
+          slug: me.tenant.slug,
+          portalTitle: me.tenant.portalTitle ?? null,
+        });
+        setAssistantEnabled(me.tenant.assistantEnabled !== false);
+        setHydratedSlug(targetSlug);
+        setAuthenticated(true);
+
+        // Apply the tenant/user language only when the user has not picked
+        // a language explicitly; an explicit choice is persisted by i18n.
+        if (!hasSavedLanguage()) {
+          const lang = me.user.preferredLanguage || me.tenant.defaultLanguage;
+          if (lang && (lang === 'en' || lang === 'id') && i18n.language !== lang) {
+            void i18n.changeLanguage(lang);
+          }
         }
-      }
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+        return true;
+      } catch (err) {
+        if (opts?.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return false;
+        }
+        // Any failed /me check (401, 403 cross-tenant, 404, 5xx) must lock down the session cleanly
+        clearStoredVerifiedSession();
         setAuthenticated(false);
+        setUser(GUEST_USER);
+        setHydratedSlug(targetSlug);
+        setAssistantEnabled(true);
+        return false;
       }
-    }
-  }, [setResolvedPortalInfo]);
+    },
+    [setResolvedPortalInfo]
+  );
 
   useEffect(() => {
-    if (USE_MOCK || !slug) {
+    if (USE_MOCK || !slug || onPublicRoute) {
       setBooting(false);
       return;
     }
+
+    if (hydratedSlug === slug && authenticated) {
+      setBooting(false);
+      return;
+    }
+
+    const controller = new AbortController();
     setBooting(true);
-    void hydrateFromMe(slug).finally(() => setBooting(false));
-  }, [slug, hydrateFromMe]);
+    setAuthenticated(false);
+    setUser(GUEST_USER);
+
+    void hydrateFromMe(slug, { signal: controller.signal }).finally(() => {
+      if (!controller.signal.aborted) {
+        setBooting(false);
+      }
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [slug, onPublicRoute, hydratedSlug, authenticated, hydrateFromMe]);
 
   useEffect(() => {
     if (USE_MOCK) return;
-    const handleUnauthorized = () => setAuthenticated(false);
+    const handleUnauthorized = () => {
+      clearStoredVerifiedSession();
+      setAuthenticated(false);
+      setUser(GUEST_USER);
+      setHydratedSlug(null);
+    };
     window.addEventListener('axentra:unauthorized', handleUnauthorized);
     return () => window.removeEventListener('axentra:unauthorized', handleUnauthorized);
   }, []);
 
   const switchUser = useCallback((userId: number) => {
+    if (!USE_MOCK) return;
     const next = MOCK_PORTAL_USERS.find((u) => u.id === userId);
     if (!next) return;
     setUser(next);
     setAuthenticated(true);
     try {
-      window.sessionStorage.removeItem(VERIFIED_EMAIL_KEY);
-      window.sessionStorage.removeItem(VERIFIED_SLUG_KEY);
+      clearStoredVerifiedSession();
       window.localStorage.setItem(STORAGE_KEY, String(userId));
     } catch {
       // Ignore storage write errors
@@ -206,38 +279,40 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setVerifiedSession = useCallback(
-    ({ email, tenantSlug: verifiedSlug }: VerifiedSessionPayload) => {
-      const hydrated = buildUserFromEmail(email);
-      setUser(hydrated);
-      setAuthenticated(true);
-      if (verifiedSlug) {
-        setTenantSlug(verifiedSlug);
-      }
-      try {
-        window.sessionStorage.setItem(VERIFIED_EMAIL_KEY, hydrated.email);
-        if (verifiedSlug) {
-          window.sessionStorage.setItem(VERIFIED_SLUG_KEY, verifiedSlug);
-        }
-      } catch {
-        // Ignore storage write errors
-      }
-      if (!USE_MOCK) {
-        const targetSlug = verifiedSlug || slug;
+    async ({ email, tenantSlug: verifiedSlug }: VerifiedSessionPayload): Promise<void> => {
+      const targetSlug = (verifiedSlug || slug || '').trim();
+      if (USE_MOCK) {
+        const hydrated = buildMockUserFromEmail(email);
+        setUser(hydrated);
+        setAuthenticated(true);
         if (targetSlug) {
-          void hydrateFromMe(targetSlug);
+          setTenantSlug(targetSlug);
         }
+        try {
+          window.sessionStorage.setItem(VERIFIED_EMAIL_KEY, hydrated.email);
+          if (targetSlug) {
+            window.sessionStorage.setItem(VERIFIED_SLUG_KEY, targetSlug);
+          }
+        } catch {
+          // Ignore storage write errors
+        }
+        return;
       }
+
+      if (!targetSlug) return;
+      setBooting(true);
+      await hydrateFromMe(targetSlug);
+      setBooting(false);
     },
     [hydrateFromMe, slug]
   );
 
-  const logout = useCallback(async (slug: string) => {
+  const logout = useCallback(async (targetSlug: string) => {
     if (USE_REAL_AUTH_EMAIL) {
-      await logoutSession(slug);
+      await logoutSession(targetSlug);
     }
+    clearStoredVerifiedSession();
     try {
-      window.sessionStorage.removeItem(VERIFIED_EMAIL_KEY);
-      window.sessionStorage.removeItem(VERIFIED_SLUG_KEY);
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
       // Ignore storage errors
@@ -245,7 +320,8 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
     setScopeFilter('all');
     setAuthenticated(USE_MOCK);
     setBooting(false);
-    setUser(MOCK_PORTAL_USERS[0]);
+    setHydratedSlug(null);
+    setUser(USE_MOCK ? MOCK_PORTAL_USERS[0] : GUEST_USER);
   }, []);
 
   const getPortalTitle = useCallback(
@@ -264,9 +340,9 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       authenticated,
-      booting,
+      booting: booting || isSlugTransition,
       assistantEnabled,
-      availableUsers: MOCK_PORTAL_USERS,
+      availableUsers: USE_MOCK ? MOCK_PORTAL_USERS : [],
       portalTitle,
       getPortalTitle,
       setResolvedPortalInfo,
@@ -280,6 +356,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       user,
       authenticated,
       booting,
+      isSlugTransition,
       assistantEnabled,
       portalTitle,
       getPortalTitle,

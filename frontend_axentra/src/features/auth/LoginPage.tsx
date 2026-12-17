@@ -57,8 +57,9 @@ export function LoginPage() {
     setDemoError('');
     try {
       const res = await demoLogin(slug, persona.email);
-      setVerifiedSession({ email: res.email, tenantSlug: res.tenantSlug || slug });
-      navigate(`/portal/${slug}`, { replace: true });
+      const resolvedSlug = res.tenantSlug || slug;
+      await setVerifiedSession({ email: res.email, tenantSlug: resolvedSlug });
+      navigate(`/portal/${encodeURIComponent(resolvedSlug)}`, { replace: true });
     } catch {
       setDemoError(t('portal.demoAccessError'));
       setDemoSigningInAs(null);

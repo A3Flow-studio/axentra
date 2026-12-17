@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
@@ -14,9 +14,8 @@ import {
 } from '../../components/ui/Icons';
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
+import { useAssistantConversation } from '../../hooks/useAssistantConversation';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
-import { askAssistant, searchAssistantFallback } from '../../api/assistantApi';
-import type { AssistantMessage, PortalArticle } from '../../types/portal';
 import { getBadgeTone } from '../../utils/portalHelpers';
 
 export function AssistantPage() {
@@ -26,13 +25,29 @@ export function AssistantPage() {
   const [params] = useSearchParams();
 
   const [question, setQuestion] = useState(params.get('q') || '');
-  const [messages, setMessages] = useState<AssistantMessage[]>([]);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<{
-    type: 'quota' | 'network';
-    retryAfterSec?: number;
-  } | null>(null);
-  const [failedQuestion, setFailedQuestion] = useState<string | null>(null);
+
+  const clearComposer = useCallback(() => {
+    setQuestion('');
+  }, []);
+
+  const {
+    messages,
+    conversationId,
+    conversations,
+    submitting,
+    error,
+    failedQuestion,
+    submitQuestion,
+    selectConversation,
+    startNewConversation,
+    buildEscalatePath,
+  } = useAssistantConversation({
+    slug,
+    user,
+    enabled: true,
+    t,
+    onQuestionAccepted: clearComposer,
+  });
 
   // Sync URL ?q= parameter cleanly when navigating from Search or Guide pages
   useEffect(() => {
@@ -41,76 +56,6 @@ export function AssistantPage() {
       setQuestion(qParam);
     }
   }, [params]);
-
-  // Prevent cross-organization leakage if active client/persona changes
-  useEffect(() => {
-    setMessages([]);
-    setError(null);
-    setFailedQuestion(null);
-  }, [user.id]);
-
-  async function submitQuestion(rawText: string) {
-    const trimmed = rawText.trim();
-    if (!trimmed || submitting) return;
-
-    const userMsg: AssistantMessage = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      content: trimmed,
-      createdAt: new Date().toISOString(),
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    setQuestion('');
-    setSubmitting(true);
-    setError(null);
-    setFailedQuestion(null);
-
-    try {
-      const result = await askAssistant(slug, trimmed, user);
-
-      if (result.quotaRetryAfterSec !== undefined) {
-        setError({ type: 'quota', retryAfterSec: result.quotaRetryAfterSec });
-        setFailedQuestion(trimmed);
-        return;
-      }
-
-      const assistantMsg: AssistantMessage = {
-        id: `assistant-${Date.now()}`,
-        role: 'assistant',
-        content: result.answer,
-        citations: result.citations || [],
-        kind: result.fallbackMode === 'search_only' ? 'fallback' : 'answer',
-        answered: result.answered,
-        createdAt: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, assistantMsg]);
-    } catch {
-      setFailedQuestion(trimmed);
-      setError({ type: 'network' });
-
-      try {
-        const top = await searchAssistantFallback(slug, trimmed, user);
-        if (top.length > 0) {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `assistant-${Date.now()}`,
-              role: 'assistant',
-              content: t('portal.assistant.fallbackMessage'),
-              citations: top,
-              kind: 'fallback',
-              createdAt: new Date().toISOString(),
-            },
-          ]);
-        }
-      } catch {
-        // Search fallback is best-effort; the retry banner remains available.
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   function handleAsk(e: FormEvent) {
     e.preventDefault();
@@ -124,23 +69,60 @@ export function AssistantPage() {
   ];
 
   const orgDisplay = user.orgs.map((o) => o.name).join(' + ') || user.email;
-  const lastUserQuestion =
-    [...messages].reverse().find((m) => m.role === 'user')?.content || question;
-  const lastAssistantAnswer =
-    [...messages].reverse().find((m) => m.role === 'assistant')?.content || '';
-  const escalateDetails = lastAssistantAnswer.trim().slice(0, 500);
+  const pageEscalatePath =
+    messages.length > 0
+      ? buildEscalatePath(messages.length - 1, question)
+      : `/portal/${encodeURIComponent(slug)}/requests?new=1${
+          question.trim() ? `&summary=${encodeURIComponent(question.trim())}` : ''
+        }`;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      <div className="space-y-2">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#CCFBF1] px-3 py-1 text-xs font-medium text-[#0F766E]">
-          <IconShield size={13} />
-          <span>{t('portal.assistant.scopedBadge', { orgs: orgDisplay })}</span>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#CCFBF1] px-3 py-1 text-xs font-medium text-[#0F766E]">
+            <IconShield size={13} />
+            <span>{t('portal.assistant.scopedBadge', { orgs: orgDisplay })}</span>
+          </div>
+          <h1 className="text-2xl sm:text-[28px] font-semibold tracking-tight text-[#101C36]">
+            {t('portal.assistant.title')}
+          </h1>
+          <p className="text-sm text-[#5B6784]">{t('portal.assistant.subtitle')}</p>
         </div>
-        <h1 className="text-2xl sm:text-[28px] font-semibold tracking-tight text-[#101C36]">
-          {t('portal.assistant.title')}
-        </h1>
-        <p className="text-sm text-[#5B6784]">{t('portal.assistant.subtitle')}</p>
+
+        {(messages.length > 0 || conversations.length > 1) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {conversations.length > 1 && (
+              <select
+                aria-label={t('portal.assistant.historyLabel')}
+                value={conversationId ?? ''}
+                onChange={(e) => {
+                  const id = Number(e.target.value);
+                  if (id > 0) selectConversation(id);
+                }}
+                className="min-h-9 rounded-full border border-[#E2E8F0] bg-white px-3 text-xs text-[#101C36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+              >
+                {conversationId === null && (
+                  <option value="">{t('portal.assistant.clearChat')}</option>
+                )}
+                {conversations.map((conv) => {
+                  const firstUser = conv.messages.find((m) => m.role === 'user')?.content || `#${conv.id}`;
+                  const label = firstUser.length > 42 ? `${firstUser.slice(0, 42)}…` : firstUser;
+                  return (
+                    <option key={conv.id} value={conv.id}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </select>
+            )}
+            {messages.length > 0 && (
+              <Button size="sm" variant="secondary" rounded="full" onClick={startNewConversation}>
+                {t('portal.assistant.clearChat')}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Chat & Answer Thread */}
@@ -159,8 +141,9 @@ export function AssistantPage() {
                 <button
                   key={prompt}
                   type="button"
+                  disabled={submitting}
                   onClick={() => void submitQuestion(prompt)}
-                  className="flex items-start justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-left text-xs font-medium text-[#101C36] transition-colors hover:border-[#315CEB]/60 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+                  className="flex items-start justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-left text-xs font-medium text-[#101C36] transition-colors hover:border-[#315CEB]/60 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
                 >
                   <span>{prompt}</span>
                   <IconArrowUpRight size={14} className="mt-0.5 shrink-0 text-[#5B6784]" />
@@ -170,7 +153,7 @@ export function AssistantPage() {
           </div>
         ) : (
           <div className="space-y-4" aria-live="polite">
-            {messages.map((msg) =>
+            {messages.map((msg, idx) =>
               msg.role === 'user' ? (
                 <div key={msg.id} className="flex justify-end">
                   <div className="max-w-[85%] rounded-2xl bg-[#101C36] px-4 py-3 text-sm text-white">
@@ -200,7 +183,7 @@ export function AssistantPage() {
                         {msg.citations.map((cite) => (
                           <Link
                             key={cite.id}
-                            to={`/portal/${slug}/articles/${cite.id}`}
+                            to={`/portal/${encodeURIComponent(slug)}/articles/${cite.id}`}
                             className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs transition-colors hover:border-[#315CEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
                           >
                             <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[#101C36]">
@@ -223,12 +206,7 @@ export function AssistantPage() {
 
                   <div className="flex justify-end pt-1">
                     <Link
-                      to={
-                        `/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
-                          lastUserQuestion
-                        )}` +
-                        (escalateDetails ? `&details=${encodeURIComponent(escalateDetails)}` : '')
-                      }
+                      to={buildEscalatePath(idx, question)}
                       className="inline-flex min-h-6 items-center gap-1 px-2 text-xs font-semibold text-[#315CEB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB] rounded"
                     >
                       <IconPlus size={13} />
@@ -262,7 +240,7 @@ export function AssistantPage() {
               variant="secondary"
               rounded="full"
               disabled={submitting || !failedQuestion}
-              onClick={() => failedQuestion && void submitQuestion(failedQuestion)}
+              onClick={() => failedQuestion && void submitQuestion(failedQuestion, { isRetry: true })}
             >
               {t('portal.requests.retry')}
             </Button>
@@ -289,7 +267,7 @@ export function AssistantPage() {
               variant="secondary"
               rounded="full"
               disabled={submitting || !failedQuestion}
-              onClick={() => failedQuestion && void submitQuestion(failedQuestion)}
+              onClick={() => failedQuestion && void submitQuestion(failedQuestion, { isRetry: true })}
             >
               {t('portal.requests.retry')}
             </Button>
@@ -315,13 +293,7 @@ export function AssistantPage() {
 
       <div className="flex justify-center">
         <Link
-          to={
-            lastUserQuestion.trim()
-              ? `/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
-                  lastUserQuestion.trim()
-                )}` + (escalateDetails ? `&details=${encodeURIComponent(escalateDetails)}` : '')
-              : `/portal/${slug}/requests?new=1`
-          }
+          to={pageEscalatePath}
           className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
         >
           <IconPlus size={14} />
