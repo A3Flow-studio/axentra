@@ -1,7 +1,7 @@
 # Daftar Task Axentra — Agung Nugroho
 
 > Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) dan hasil audit mendalam `frontend_axentra` pada **17 Desember 2026**.
-> Mencakup seluruh task aktif milik **Agung Nugroho** yang berstatus **Dalam Proses**, **Belum mulai**, serta backlog perbaikan hasil audit (`FE-01` s/d `FE-08`, terkait `Q03`).
+> Mencakup seluruh task aktif milik **Agung Nugroho** yang berstatus **Dalam Proses**, **Belum mulai**, serta backlog perbaikan hasil audit (`FE-01` s/d `FE-09`, terkait `Q03`).
 
 ## Ringkasan
 
@@ -9,8 +9,8 @@
 |---|---:|---:|
 | **Dalam Proses** | 2 | 12 jam |
 | **Belum mulai (Notion)** | 3 | 7 jam |
-| **Audit Frontend (`FE-01` s/d `FE-08` — 0 Belum Mulai, 8 Selesai)** | 0 | 0 jam |
-| **Total Aktif** | **5** | **19 jam** |
+| **Audit Frontend (`FE-01` s/d `FE-09` — 1 Belum Mulai, 8 Selesai)** | 1 | 2 jam |
+| **Total Aktif** | **6** | **21 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
@@ -26,6 +26,7 @@
 | [x] | **FE-06** Konfigurasi Deploy (`.env.production`, `.env.real`, `apiFetch` `204`) & Split `604 kB` | Selesai | Sedang | Frontend Infra | 2026-12-19 -> 2026-12-19 | 2 j |
 | [x] | **FE-07** Persistensi Bahasa (`preferredLanguage`), Teks Hardcoded EN & ReDoS/429 | Selesai | Sedang | Frontend + Backend | 2026-12-19 -> 2026-12-19 | 2 j |
 | [x] | **FE-08** Poles UX, Aksesibilitas & Pembersihan Kode Mati (`frontend_axentra`) | Selesai | Rendah | Frontend Portal | 2026-12-19 -> 2026-12-19 | 1 j |
+| [ ] | **FE-09** Workspace Rule & Handler Peringatan Ramah Pengguna (FE + BE) Tanpa Istilah Kode | Belum mulai | Sedang | Frontend + Backend | 2026-12-19 -> 2026-12-19 | 2 j |
 | [ ] | [Q06 Bekukan kode dan deploy production terakhir](https://app.notion.com/p/42b9281641a98043bd24c2f6c26d88c2) | Belum mulai | Tinggi | Manajemen | 2026-12-20 -> 2026-12-20 | 1 j |
 | [ ] | [V02 Rekam dan edit video tanpa musik berhak cipta](https://app.notion.com/p/42b9281641a980afa570d80a85e69a0b) | Belum mulai | Tinggi | Video | 2026-12-20 -> 2026-12-21 | 5 j |
 | [ ] | [V06 Uji link instalasi terakhir kali](https://app.notion.com/p/42b9281641a980eca195d0562316174a) | Belum mulai | Tinggi | Forge | 2026-12-21 -> 2026-12-21 | 1 j |
@@ -134,7 +135,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ---
 
-## 3. Task Audit Frontend Portal (`FE-01` s/d `FE-08` — 8 Selesai, 0 Belum Mulai)
+## 3. Task Audit Frontend Portal (`FE-01` s/d `FE-09` — 8 Selesai, 1 Belum Mulai)
 
 > Seluruh task di bawah ini berasal dari audit mendalam [frontend_axentra](file:///d:/Project/axentra/frontend_axentra) dan masuk sebagai rincian teknis pelaksanaan **Q03 (Perbaiki bug dari semua uji)**.
 
@@ -253,5 +254,19 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 2. Di `HeaderInlineSearch.tsx`: gunakan `Promise.allSettled`, perbaiki `aria-label` tombol tutup (`Close search`), dan kembalikan fokus ke trigger desktop saat ditutup.
 3. Di `PortalOverviewCards.tsx` & `PortalStageExplorer.tsx`: perbaiki hitungan jumlah topik sebelum `.slice(0, 6)`, tampilkan sparkline dari data nyata (bukan angka sintetis), tampilkan indikator bila panduan >5 di Stage Explorer, dan tampilkan nama semua org untuk user multi-org.
 4. Perbaiki `<Link><Button>` di `PortalNotFoundPage.tsx`, missing heading ID di `RequestsMasterDetailStage.tsx`, spasi ganda di `RequestSuccessPage.tsx`, konsistensi `encodeURIComponent(slug)`, dan hapus kode mati (`mockArticlesAlfa`, cabang `mode="home"`, serta rute yatim `AssistantPage` atau tautkan dari menu).
+
+---
+
+### FE-09 Workspace Rule & Handler Peringatan Ramah Pengguna (FE + BE) Tanpa Istilah Kode
+
+- **Status:** Belum mulai | **Prioritas:** Sedang | **Estimasi:** 2 jam
+- **Bagian:** Frontend + Backend | **Terkait:** Q03
+- **File Target:** `.agents/rules/friendly-errors.md` (workspace rule), `frontend_axentra/src/utils/friendlyError.ts`, `frontend_axentra/src/services/apiClient.ts`, `frontend_axentra/src/i18n/locales/{en,id}.json`, `backend_axentra/src/middleware/errorHandler.js`, `backend_axentra/src/routes/portal.routes.js`
+- **Selesai Bila:** Workspace rule aktif untuk FE & BE, seluruh peringatan/error di UI dipetakan ke bahasa sehari-hari (ID/EN) tanpa istilah teknis/kode (`Request failed (500)`, kode enum mesin, nama field Zod, stack trace, atau error SQL), dan detail teknis hanya dicatat pada server logger.
+
+**Langkah Kerja:**
+1. Buat workspace rule agar setiap perubahan FE & BE wajib memakai pesan ramah pengguna tanpa istilah teknis/kode di UI.
+2. Buat helper pemetaan error terpusat di frontend (`getFriendlyErrorMessage(err, t)`) berbasis `err.code` / `err.status` untuk `LoginPage`, `InvalidLinkPage`, `RequestsPage`, `AssistantSidePanel`, `AssistantPage`, `HomePage`, `SearchPage`, dan `ArticlePage`.
+3. Audit `errorHandler.js` dan seluruh route portal backend agar detail teknis hanya masuk `logger.error`, sementara respons JSON selalu mengembalikan `code` mesin yang konsisten dan pesan aman.
 
 ---

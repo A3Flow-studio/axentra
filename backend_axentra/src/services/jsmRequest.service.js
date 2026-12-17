@@ -313,6 +313,11 @@ export function createJsmRequestService({
           !TERMINAL_STATUS_PATTERN.test(String(row.status || '')) &&
           now() - (lastStatusCheck.get(row.jsm_request_key) ?? 0) > minIntervalMs
       )
+      .sort(
+        (a, b) =>
+          (lastStatusCheck.get(a.jsm_request_key) ?? 0) -
+          (lastStatusCheck.get(b.jsm_request_key) ?? 0)
+      )
       .slice(0, MAX_STATUS_REFRESH_PER_LIST);
     if (candidates.length === 0) return;
 

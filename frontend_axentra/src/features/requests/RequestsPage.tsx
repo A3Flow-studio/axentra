@@ -168,10 +168,18 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
         priority,
       });
 
+      const successParams = new URLSearchParams();
+      const cleanKey =
+        typeof created.jsmRequestKey === 'string' ? created.jsmRequestKey.trim() : '';
+      if (cleanKey) {
+        successParams.set('key', cleanKey);
+      }
+      if (typeof created.id === 'number' && Number.isFinite(created.id) && created.id > 0) {
+        successParams.set('id', String(created.id));
+      }
+      const successQs = successParams.toString();
       navigate(
-        `/portal/${encodeURIComponent(slug)}/requests/success?key=${encodeURIComponent(
-          created.jsmRequestKey
-        )}&id=${created.id}`
+        `/portal/${encodeURIComponent(slug)}/requests/success${successQs ? `?${successQs}` : ''}`
       );
     } catch (err) {
       setSubmitError(

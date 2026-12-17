@@ -66,8 +66,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
         : Number.isFinite(retryHeader) && retryHeader > 0
           ? retryHeader
           : undefined;
+    const cleanPath = path.split('?')[0];
     const isAuthEntrypoint =
-      path.includes('/auth/request-link') || path.includes('/auth/verify');
+      cleanPath.includes('/auth/request-link') ||
+      cleanPath.includes('/auth/verify') ||
+      cleanPath.endsWith('/me');
     if (response.status === 401 && !isAuthEntrypoint) {
       window.dispatchEvent(new Event('axentra:unauthorized'));
     }

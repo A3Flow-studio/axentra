@@ -59,18 +59,31 @@ export async function getPortalHome(
   });
 }
 
+let languageAbortController: AbortController | null = null;
+
 export async function updatePreferredLanguage(
   slug: string,
   preferredLanguage: 'en' | 'id'
 ): Promise<{ ok: boolean; preferredLanguage: 'en' | 'id' }> {
+  languageAbortController?.abort();
+  const controller = new AbortController();
+  languageAbortController = controller;
+
   if (import.meta.env.VITE_USE_MOCK === 'true') {
     return { ok: true, preferredLanguage };
   }
-  return apiFetch<{ ok: boolean; preferredLanguage: 'en' | 'id' }>(
-    `/portal/${encodeURIComponent(slug)}/me`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ preferredLanguage }),
+  try {
+    return await apiFetch<{ ok: boolean; preferredLanguage: 'en' | 'id' }>(
+      `/portal/${encodeURIComponent(slug)}/me`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ preferredLanguage }),
+        signal: controller.signal,
+      }
+    );
+  } finally {
+    if (languageAbortController === controller) {
+      languageAbortController = null;
     }
-  );
+  }
 }

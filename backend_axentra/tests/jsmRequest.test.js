@@ -357,3 +357,56 @@ test('J02/A05: demo_mode simulates DEMO tickets when JSM is unconfigured or syst
   assert.equal(demo2.jsmRequestKey, 'DEMO-101');
   assert.equal(demo2.demoSimulated, true);
 });
+
+test('CodeRabbit: rotates forced status refresh candidates across >10 open requests', async () => {
+  let currentNow = 100_000;
+  const fetchedKeys = [];
+  const rows = Array.from({ length: 11 }, (_, idx) => ({
+    id: idx + 1,
+    conversation_id: null,
+    summary: `Open issue #${idx + 1}`,
+    details: '',
+    jsm_request_key: `SUP-${100 + idx}`,
+    status: 'Open',
+    org_name: 'PT Alfa',
+    priority: 'Normal',
+    created_at: new Date(currentNow - idx * 1000).toISOString(),
+  }));
+
+  const svc = createJsmRequestService({
+    now: () => currentNow,
+    getSystemTokenFn: async () => ({
+      apiBaseUrl: 'https://api.atlassian.com/ex/jira/x',
+      systemToken: 'tok',
+    }),
+    fetchRequestStatusFn: async ({ issueKey }) => {
+      fetchedKeys.push(issueKey);
+      return 'In Progress';
+    },
+    queryFn: async (sql, params = []) => {
+      if (sql.includes('FROM requests') && sql.includes('ORDER BY created_at DESC')) {
+        return { rows };
+      }
+      if (sql.includes('SELECT cloud_id FROM tenants')) {
+        return { rows: [{ cloud_id: 'cloud-1' }] };
+      }
+      if (sql.startsWith('UPDATE requests SET status =')) {
+        const target = rows.find((r) => r.id === params[0]);
+        if (target) target.status = params[1];
+        return { rows: [] };
+      }
+      throw new Error(`Unexpected SQL: ${sql}`);
+    },
+  });
+
+  await svc.listClientRequests({ tenantId: 1, clientUserId: 101, forceRefresh: true });
+  assert.equal(fetchedKeys.length, 10);
+  assert.equal(fetchedKeys.includes('SUP-110'), false);
+
+  // Advance 6s (> 5s forced cooldown) with row 11 still 'Open' and older ones already 'In Progress',
+  // or keep all 'Open' so rotation relies strictly on least-recently-checked sorting:
+  for (const r of rows) r.status = 'Open';
+  currentNow += 6_000;
+  await svc.listClientRequests({ tenantId: 1, clientUserId: 101, forceRefresh: true });
+  assert.equal(fetchedKeys.includes('SUP-110'), true);
+});

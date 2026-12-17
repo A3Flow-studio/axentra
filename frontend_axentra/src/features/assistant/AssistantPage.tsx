@@ -139,9 +139,12 @@ export function AssistantPage() {
           <p className="text-sm text-[#5B6784]">{t('portal.assistant.subtitle')}</p>
         </div>
 
-        {(messages.length > 0 || conversations.length > 1) && (
+        {(messages.length > 0 ||
+          conversations.length > 1 ||
+          (conversations.length === 1 && conversationId === null)) && (
           <div className="flex flex-wrap items-center gap-2">
-            {conversations.length > 1 && (
+            {(conversations.length > 1 ||
+              (conversations.length === 1 && conversationId === null)) && (
               <select
                 aria-label={t('portal.assistant.historyLabel')}
                 value={conversationId ?? ''}
