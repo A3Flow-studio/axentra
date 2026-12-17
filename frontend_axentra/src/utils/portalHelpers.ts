@@ -37,6 +37,14 @@ export function formatPortalTitleFromSlug(slug: string, suffix = 'Support Portal
   return `${readable} ${suffix}`;
 }
 
+function isAsciiAlnum(code: number): boolean {
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122)
+  );
+}
+
 /** Linear O(n) email validation without backtracking regexes (Sonar S5852-safe). */
 export function isValidWorkEmail(value: string): boolean {
   const cleaned = value.trim();
@@ -53,14 +61,21 @@ export function isValidWorkEmail(value: string): boolean {
   if (atIndex <= 0 || atIndex > 64) return false;
   const domain = cleaned.slice(atIndex + 1);
   if (domain.length < 3 || domain.length > 253) return false;
-  if (domain.startsWith('.') || domain.endsWith('.') || domain.startsWith('-') || domain.endsWith('-')) {
+  if (domain.startsWith('.') || domain.endsWith('.') || domain.includes('..')) {
     return false;
   }
-  if (domain.includes('..')) return false;
-  const lastDot = domain.lastIndexOf('.');
-  if (lastDot <= 0) return false;
-  const tld = domain.slice(lastDot + 1);
-  return tld.length >= 2;
+  const labels = domain.split('.');
+  if (labels.length < 2) return false;
+  for (let i = 0; i < labels.length; i += 1) {
+    const label = labels[i];
+    if (!label || label.length > 63) return false;
+    if (label.startsWith('-') || label.endsWith('-')) return false;
+    for (let j = 0; j < label.length; j += 1) {
+      const ch = label.charCodeAt(j);
+      if (!isAsciiAlnum(ch) && ch !== 45) return false;
+    }
+  }
+  return labels[labels.length - 1].length >= 2;
 }
 
 const TERMINAL_REQUEST_STATUSES = new Set([

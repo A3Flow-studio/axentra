@@ -18,9 +18,9 @@ export type AssistantQuotaErrorCode =
 
 export type AssistantConversationError =
   | { type: 'network' }
-  | { type: 'disabled'; message?: string }
-  | { type: 'validation'; reason: 'too_short' | 'too_long' | 'server'; message?: string }
-  | { type: 'quota'; code: AssistantQuotaErrorCode; retryAfterSec?: number; message?: string };
+  | { type: 'disabled' }
+  | { type: 'validation'; reason: 'too_short' | 'too_long' | 'server' }
+  | { type: 'quota'; code: AssistantQuotaErrorCode; retryAfterSec?: number };
 
 export function formatRetryDelay(t: TFunction, retryAfterSec?: number): string | null {
   if (!retryAfterSec || retryAfterSec <= 0) return null;
@@ -70,7 +70,7 @@ export function getValidationErrorMessage(
   if (error.reason === 'too_long') {
     return t('portal.assistant.validationTooLong', { max: MAX_QUESTION_LENGTH });
   }
-  return error.message || t('portal.assistant.validationInvalid');
+  return t('portal.assistant.validationInvalid');
 }
 
 interface UseAssistantConversationParams {
@@ -99,10 +99,10 @@ export function useAssistantConversation({
   const submitAbortRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
   const conversationIdRef = useRef<number | null>(null);
-  const messagesLenRef = useRef(0);
+  const messagesRef = useRef<AssistantMessage[]>([]);
 
   conversationIdRef.current = conversationId;
-  messagesLenRef.current = messages.length;
+  messagesRef.current = messages;
 
   // Reset and abort any in-flight work when tenant slug or signed-in user changes (FE-02 isolation)
   useEffect(() => {
@@ -111,6 +111,7 @@ export function useAssistantConversation({
     submitAbortRef.current = null;
     submittingRef.current = false;
     conversationIdRef.current = null;
+    messagesRef.current = [];
 
     setMessages([]);
     setConversationId(null);
@@ -137,11 +138,12 @@ export function useAssistantConversation({
         setConversations(list);
         if (
           list.length > 0 &&
-          messagesLenRef.current === 0 &&
+          messagesRef.current.length === 0 &&
           conversationIdRef.current === null
         ) {
           const latest = list[0];
           conversationIdRef.current = latest.id;
+          messagesRef.current = latest.messages;
           setConversationId(latest.id);
           setMessages(latest.messages);
         }
@@ -161,6 +163,7 @@ export function useAssistantConversation({
     submitAbortRef.current = null;
     submittingRef.current = false;
     conversationIdRef.current = null;
+    messagesRef.current = [];
 
     setConversationId(null);
     setMessages([]);
@@ -179,6 +182,7 @@ export function useAssistantConversation({
       submitAbortRef.current = null;
       submittingRef.current = false;
       conversationIdRef.current = target.id;
+      messagesRef.current = target.messages;
 
       setConversationId(target.id);
       setMessages(target.messages);
@@ -217,6 +221,7 @@ export function useAssistantConversation({
       const controller = new AbortController();
       submitAbortRef.current = controller;
 
+      let pendingUserMsg: AssistantMessage | null = null;
       if (!isRetry) {
         const userMsg: AssistantMessage = {
           id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -225,7 +230,10 @@ export function useAssistantConversation({
           conversationId: conversationIdRef.current ?? undefined,
           createdAt: new Date().toISOString(),
         };
-        setMessages((prev) => [...prev, userMsg]);
+        pendingUserMsg = userMsg;
+        const nextWithUser = [...messagesRef.current, userMsg];
+        messagesRef.current = nextWithUser;
+        setMessages(nextWithUser);
         onQuestionAccepted?.();
       }
 
@@ -248,12 +256,12 @@ export function useAssistantConversation({
         }
 
         if (result.errorCode === 'ASSISTANT_DISABLED') {
-          setError({ type: 'disabled', message: result.errorMessage });
+          setError({ type: 'disabled' });
           return;
         }
 
         if (result.errorCode === 'VALIDATION_ERROR') {
-          setError({ type: 'validation', reason: 'server', message: result.errorMessage });
+          setError({ type: 'validation', reason: 'server' });
           return;
         }
 
@@ -274,7 +282,6 @@ export function useAssistantConversation({
             type: 'quota',
             code,
             retryAfterSec: result.quotaRetryAfterSec,
-            message: result.errorMessage,
           });
           setFailedQuestion(trimmed);
           return;
@@ -297,7 +304,31 @@ export function useAssistantConversation({
           conversationId: resolvedConvId,
           createdAt: new Date().toISOString(),
         };
-        setMessages((prev) => [...prev, assistantMsg]);
+        const currentMessages = messagesRef.current;
+        const hasPending = pendingUserMsg
+          ? currentMessages.some((m) => m.id === pendingUserMsg.id)
+          : true;
+        const updatedThread = [
+          ...(hasPending || !pendingUserMsg ? currentMessages : [...currentMessages, pendingUserMsg]),
+          assistantMsg,
+        ];
+        messagesRef.current = updatedThread;
+        setMessages(updatedThread);
+
+        if (resolvedConvId && resolvedConvId > 0) {
+          setConversations((prev) => {
+            const existing = prev.find((c) => c.id === resolvedConvId);
+            const updatedConv: PortalConversation = existing
+              ? { ...existing, messages: updatedThread }
+              : {
+                  id: resolvedConvId,
+                  createdAt: assistantMsg.createdAt ?? new Date().toISOString(),
+                  messages: updatedThread,
+                  escalation: null,
+                };
+            return [updatedConv, ...prev.filter((c) => c.id !== resolvedConvId)];
+          });
+        }
       } catch (err) {
         if (
           controller.signal.aborted ||
@@ -355,12 +386,26 @@ export function useAssistantConversation({
 
       const params = new URLSearchParams();
       params.set('new', '1');
-      if (precedingQuestion) {
-        params.set('summary', precedingQuestion);
+      const maxEscalationSummary = 200;
+      const maxEscalationDetails = 4000;
+      const isTruncated = precedingQuestion.length > maxEscalationSummary;
+      const cappedSummary = isTruncated
+        ? `${precedingQuestion.slice(0, maxEscalationSummary - 1).trimEnd()}…`
+        : precedingQuestion;
+      if (cappedSummary) {
+        params.set('summary', cappedSummary);
       }
-      const detailsSnippet = targetMsg?.content?.trim().slice(0, 500) || '';
-      if (detailsSnippet) {
-        params.set('details', detailsSnippet);
+      const detailsParts: string[] = [];
+      if (isTruncated) {
+        detailsParts.push(precedingQuestion);
+      }
+      const answerSnippet = targetMsg?.content?.trim().slice(0, 500) || '';
+      if (answerSnippet) {
+        detailsParts.push(answerSnippet);
+      }
+      const combinedDetails = detailsParts.join('\n\n').slice(0, maxEscalationDetails);
+      if (combinedDetails) {
+        params.set('details', combinedDetails);
       }
       const targetConvId = targetMsg?.conversationId ?? conversationId;
       if (targetConvId && targetConvId > 0) {

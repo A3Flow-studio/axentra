@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -99,14 +99,26 @@ export function PortalOverviewCards({
   const totalVisible = allArticles.length;
   const allOrgsLabel = user.orgs.map((o) => o.name).join(' · ') || t('portal.orgFallback');
 
+  const [utcDayKey, setUtcDayKey] = useState(() => new Date().toISOString().slice(0, 10));
+
+  useEffect(() => {
+    const now = new Date();
+    const nextMidnightMs = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() + 1
+    );
+    const delayMs = Math.max(1000, nextMidnightMs - now.getTime() + 1000);
+    const timer = window.setTimeout(() => {
+      setUtcDayKey(new Date().toISOString().slice(0, 10));
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [utcDayKey]);
+
   const sparkPoints = useMemo(() => {
     const dayCounts = new Array<number>(7).fill(0);
-    const todayUtc = new Date();
-    const todayMidnight = Date.UTC(
-      todayUtc.getUTCFullYear(),
-      todayUtc.getUTCMonth(),
-      todayUtc.getUTCDate()
-    );
+    const [yearStr, monthStr, dayStr] = utcDayKey.split('-');
+    const todayMidnight = Date.UTC(Number(yearStr), Number(monthStr) - 1, Number(dayStr));
     const dayKeys = Array.from({ length: 7 }, (_, idx) =>
       new Date(todayMidnight - (6 - idx) * 86_400_000).toISOString().slice(0, 10)
     );
@@ -125,7 +137,7 @@ export function PortalOverviewCards({
       const y = hasActivity ? 52 - Math.round((val / maxVal) * 38) : 52;
       return { x, y };
     });
-  }, [requests]);
+  }, [requests, utcDayKey]);
 
   const sparkPath = sparkPoints.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
   const sparkAreaPath = `${sparkPath} L ${sparkPoints[sparkPoints.length - 1].x} 58 L ${

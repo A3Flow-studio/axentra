@@ -25,7 +25,6 @@ export interface AssistantAnswer {
   fallbackMode?: 'search_only';
   quotaRetryAfterSec?: number;
   errorCode?: AssistantErrorCode;
-  errorMessage?: string;
 }
 
 interface RawConversationMessage {
@@ -153,7 +152,6 @@ export async function askAssistant(
           answer: '',
           citations: [],
           errorCode: 'ASSISTANT_DISABLED',
-          errorMessage: err.message,
         };
       }
       if (err.status === 429) {
@@ -167,7 +165,6 @@ export async function askAssistant(
           answer: '',
           citations: [],
           errorCode,
-          errorMessage: err.message,
           quotaRetryAfterSec: err.retryAfterSec,
         };
       }
@@ -176,7 +173,6 @@ export async function askAssistant(
           answer: '',
           citations: [],
           errorCode: 'VALIDATION_ERROR',
-          errorMessage: err.message,
         };
       }
     }

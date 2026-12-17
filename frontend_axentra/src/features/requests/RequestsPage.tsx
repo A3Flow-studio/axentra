@@ -21,6 +21,7 @@ import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { createRequest, getUserRequests } from '../../api/requestsApi';
 import { USE_MOCK } from '../../services/apiClient';
 import type { PortalRequest } from '../../types/portal';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 type RequestPriority = 'High' | 'Normal' | 'Low';
 const SUMMARY_MIN = 3;
@@ -168,15 +169,21 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
         priority,
       });
 
+      const successParams = new URLSearchParams();
+      const cleanKey =
+        typeof created.jsmRequestKey === 'string' ? created.jsmRequestKey.trim() : '';
+      if (cleanKey) {
+        successParams.set('key', cleanKey);
+      }
+      if (typeof created.id === 'number' && Number.isFinite(created.id) && created.id > 0) {
+        successParams.set('id', String(created.id));
+      }
+      const successQs = successParams.toString();
       navigate(
-        `/portal/${encodeURIComponent(slug)}/requests/success?key=${encodeURIComponent(
-          created.jsmRequestKey
-        )}&id=${created.id}`
+        `/portal/${encodeURIComponent(slug)}/requests/success${successQs ? `?${successQs}` : ''}`
       );
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : t('portal.requests.errorLoading')
-      );
+      setSubmitError(getFriendlyErrorMessage(err, t, { context: 'request' }));
     } finally {
       setSubmitting(false);
     }

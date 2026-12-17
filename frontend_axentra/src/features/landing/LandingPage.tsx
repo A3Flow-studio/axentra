@@ -27,10 +27,9 @@ function extractSlugFromInput(raw: string): string {
       pathPart = trimmed;
     }
   } else {
-    const portalIdx = trimmed.toLowerCase().indexOf('/portal/');
-    if (portalIdx >= 0) {
-      pathPart = trimmed.slice(portalIdx);
-    }
+    const pathOnly = trimmed.split(/[?#]/)[0];
+    const portalIdx = pathOnly.toLowerCase().indexOf('/portal/');
+    pathPart = portalIdx >= 0 ? pathOnly.slice(portalIdx) : pathOnly;
   }
   const cleanPath = pathPart.split(/[?#]/)[0].replace(/^\/+/, '');
   const withoutPortal = cleanPath.toLowerCase().startsWith('portal/')

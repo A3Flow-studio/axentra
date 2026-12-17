@@ -18,6 +18,7 @@ import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { demoLogin, getDemoPersonas, requestMagicLink, type DemoPersona } from '../../api/authApi';
 import { ApiError, USE_MOCK } from '../../services/apiClient';
 import type { MagicLinkResult } from '../../types/portal';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 import { isValidWorkEmail } from '../../utils/portalHelpers';
 
 type AuthStep = 'idle' | 'submitting' | 'sent' | 'error';
@@ -103,9 +104,7 @@ export function LoginPage() {
         setIsRateLimited(true);
         setErrorMessage('');
       } else {
-        setErrorMessage(
-          err instanceof Error && err.message ? err.message : t('portal.sendLinkError')
-        );
+        setErrorMessage(getFriendlyErrorMessage(err, t, { context: 'login' }));
       }
       setStep('error');
     }

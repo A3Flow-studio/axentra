@@ -177,7 +177,7 @@ export function AssistantSidePanel() {
       </div>
 
       {/* Persisted Conversation Selector */}
-      {conversations.length > 1 && (
+      {(conversations.length > 1 || (conversations.length === 1 && conversationId === null)) && (
         <div className="flex items-center gap-2 border-b border-[#E2E8F0] bg-white/80 px-4 py-2 text-[11px]">
           <label htmlFor="panel-history-select" className="shrink-0 font-semibold text-[#5B6784]">
             {t('portal.assistant.historyLabel')}:

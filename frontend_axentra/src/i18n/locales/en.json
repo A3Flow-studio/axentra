@@ -249,7 +249,27 @@
     },
     "errors": {
       "loadHome": "Unable to load your knowledge hub right now.",
-      "loadArticle": "Unable to load this guide right now."
+      "loadArticle": "Unable to load this guide right now.",
+      "generic": "Something went wrong. Please try again in a moment.",
+      "network": "Unable to connect right now. Check your internet connection and try again.",
+      "serverUnavailable": "Our service is temporarily unavailable. Please try again in a few moments.",
+      "sessionExpired": "Your sign-in session has ended. Please sign in again to continue.",
+      "accessDenied": "You don't have access to perform this action.",
+      "notFound": "The item you're looking for could not be found.",
+      "invalidInput": "Please check the information you entered and try again.",
+      "rateLimited": "Too many attempts right now. Please wait a moment and try again.",
+      "rateLimitedWait": "Too many attempts right now. Please wait {{wait}} before trying again.",
+      "requestSubmitFailed": "We couldn't send your support request right now. Please try again.",
+      "requestServiceNotReady": "Support ticketing isn't set up for this portal yet. Please contact your support team directly.",
+      "requestPortalConnection": "The support desk connection needs to be refreshed by your portal admin. Please try again later.",
+      "requestRateLimited": "You've reached the limit for submitting support requests right now. Please try again later.",
+      "requestRateLimitedWait": "You've reached the limit for submitting support requests. Please wait {{wait}} before sending another.",
+      "conversationMissing": "This conversation is no longer available. Please start a new chat or send a fresh request.",
+      "boundaryTitle": "Something went wrong",
+      "boundaryBody": "Please return to the Axentra home page and open your portal again.",
+      "boundaryAction": "Back to Axentra home",
+      "waitSeconds": "{{count}} seconds",
+      "waitMinutes": "{{count}} minutes"
     },
     "demoAccessTitle": "Demo access",
     "demoAccessBody": "This portal runs on sample data. Pick a sample client to sign in instantly, no email needed.",
@@ -279,7 +299,7 @@
       "feature3Body": "Answers are grounded strictly in permitted guides with cited sources and one-click JSM tickets."
     },
     "notFound": {
-      "badge": "404 Not Found",
+      "badge": "Not Found",
       "portalNotFoundTitle": "Workspace portal not found",
       "portalNotFoundBody": "No Axentra portal is registered for '/portal/{{slug}}'. Verify the URL slug in your Confluence Axentra Admin Console.",
       "pageNotFoundTitle": "Page not found",

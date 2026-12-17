@@ -43,8 +43,7 @@ export function ArticlePage() {
   const [related, setRelated] = useState<PortalArticle[]>([]);
 
   const mountedRef = useRef(true);
-  const activeArticleIdRef = useRef<number | null>(null);
-  activeArticleIdRef.current = article?.id ?? null;
+  const viewGenerationRef = useRef(0);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -55,6 +54,8 @@ export function ArticlePage() {
 
   useEffect(() => {
     let active = true;
+    const gen = viewGenerationRef.current + 1;
+    viewGenerationRef.current = gen;
     const controller = new AbortController();
     setLoading(true);
     setHasError(false);
@@ -68,6 +69,7 @@ export function ArticlePage() {
       setLoading(false);
       return () => {
         active = false;
+        viewGenerationRef.current += 1;
         controller.abort();
       };
     }
@@ -99,6 +101,7 @@ export function ArticlePage() {
 
     return () => {
       active = false;
+      viewGenerationRef.current += 1;
       controller.abort();
     };
   }, [id, user, slug, reloadKey]);
@@ -133,6 +136,7 @@ export function ArticlePage() {
 
   async function submitFeedback(helpful: boolean) {
     if (!article || feedbackStatus === 'submitting') return;
+    const submitGen = viewGenerationRef.current;
     const targetId = article.id;
     const targetTitle = article.title;
     setFeedbackStatus('submitting');
@@ -140,11 +144,11 @@ export function ArticlePage() {
     if (helpful) {
       try {
         const res = await sendArticleFeedback(slug, targetId, true, user.id);
-        if (!mountedRef.current || activeArticleIdRef.current !== targetId) return;
+        if (!mountedRef.current || viewGenerationRef.current !== submitGen) return;
         setSavedFeedback(res.helpful ? 'helpful' : 'not_helpful');
         setFeedbackStatus('idle');
       } catch {
-        if (!mountedRef.current || activeArticleIdRef.current !== targetId) return;
+        if (!mountedRef.current || viewGenerationRef.current !== submitGen) return;
         setFeedbackStatus('error');
       }
       return;
@@ -152,14 +156,14 @@ export function ArticlePage() {
 
     try {
       await sendArticleFeedback(slug, targetId, false, user.id);
-      if (mountedRef.current && activeArticleIdRef.current === targetId) {
+      if (mountedRef.current && viewGenerationRef.current === submitGen) {
         setSavedFeedback('not_helpful');
       }
     } catch {
       // Still escalate to a support request even if feedback logging fails.
     }
 
-    if (!mountedRef.current || activeArticleIdRef.current !== targetId) return;
+    if (!mountedRef.current || viewGenerationRef.current !== submitGen) return;
     setFeedbackStatus('idle');
     navigate(
       `/portal/${encodeURIComponent(slug)}/requests?new=1&summary=${encodeURIComponent(

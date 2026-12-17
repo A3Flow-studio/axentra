@@ -46,13 +46,14 @@ export function VerifyLinkPage() {
 
   useEffect(() => {
     const token = searchParams.get('token')?.trim() || '';
+    const encodedSlug = encodeURIComponent(slug);
     if (!token) {
-      navigate(`/portal/${slug}/invalid-link`, { replace: true });
+      navigate(`/portal/${encodedSlug}/invalid-link`, { replace: true });
       return;
     }
 
     if (!USE_REAL_AUTH_EMAIL) {
-      navigate(`/portal/${slug}`, { replace: true });
+      navigate(`/portal/${encodedSlug}`, { replace: true });
       return;
     }
 
@@ -63,20 +64,24 @@ export function VerifyLinkPage() {
         if (res.ok) {
           setVerified(true);
           const resolvedSlug = res.tenantSlug || slug;
-          await setVerifiedSession({
-            email: res.email,
-            tenantSlug: resolvedSlug,
-          });
+          try {
+            await setVerifiedSession({
+              email: res.email,
+              tenantSlug: resolvedSlug,
+            });
+          } catch {
+            // Link token already succeeded and set the session cookie; let PortalShell handle /me.
+          }
           if (!cancelled) {
             navigate(`/portal/${encodeURIComponent(resolvedSlug)}`, { replace: true });
           }
         } else {
-          navigate(`/portal/${encodeURIComponent(slug)}/invalid-link`, { replace: true });
+          navigate(`/portal/${encodedSlug}/invalid-link`, { replace: true });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          navigate(`/portal/${encodeURIComponent(slug)}/invalid-link`, { replace: true });
+          navigate(`/portal/${encodedSlug}/invalid-link`, { replace: true });
         }
       });
 

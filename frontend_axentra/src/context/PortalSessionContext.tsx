@@ -63,7 +63,8 @@ function extractSlugFromPathname(pathname: string): string | null {
   const match = pathname.match(/^\/portal\/([^/]+)/);
   if (!match) return null;
   try {
-    return decodeURIComponent(match[1]);
+    const normalized = decodeURIComponent(match[1]).trim().toLowerCase();
+    return normalized || null;
   } catch {
     return null;
   }
@@ -126,11 +127,15 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   const [assistantEnabled, setAssistantEnabled] = useState(true);
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
 
-  // Latest user and mock users for callbacks without re-creating closures.
+  // Latest user, mock users, and active slug for callbacks without re-creating closures.
   const userRef = useRef(user);
   userRef.current = user;
   const availableUsersRef = useRef(availableUsers);
   availableUsersRef.current = availableUsers;
+  const verifyAbortRef = useRef<AbortController | null>(null);
+  const slugRef = useRef<string | null>(null);
+
+  useEffect(() => () => verifyAbortRef.current?.abort(), []);
 
   useEffect(() => {
     if (import.meta.env.VITE_USE_MOCK !== 'true') return;
@@ -168,6 +173,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const slug = useMemo(() => extractSlugFromPathname(location.pathname), [location.pathname]);
+  slugRef.current = slug;
   const onPublicRoute = useMemo(() => isPublicPortalRoute(location.pathname), [location.pathname]);
   const isSlugTransition = !USE_MOCK && Boolean(slug) && !onPublicRoute && hydratedSlug !== slug;
 
@@ -235,7 +241,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (hydratedSlug === slug && authenticated) {
+    if (hydratedSlug === slug) {
       setBooting(false);
       return;
     }
@@ -262,7 +268,7 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       clearStoredVerifiedSession();
       setAuthenticated(false);
       setUser(GUEST_USER);
-      setHydratedSlug(null);
+      setHydratedSlug(slugRef.current);
     };
     window.addEventListener('axentra:unauthorized', handleUnauthorized);
     return () => window.removeEventListener('axentra:unauthorized', handleUnauthorized);
@@ -308,14 +314,27 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
       }
 
       if (!targetSlug) return;
+      verifyAbortRef.current?.abort();
+      const controller = new AbortController();
+      verifyAbortRef.current = controller;
       setBooting(true);
-      await hydrateFromMe(targetSlug);
-      setBooting(false);
+      try {
+        await hydrateFromMe(targetSlug, { signal: controller.signal });
+      } finally {
+        if (verifyAbortRef.current === controller) {
+          verifyAbortRef.current = null;
+        }
+        if (!controller.signal.aborted) {
+          setBooting(false);
+        }
+      }
     },
     [hydrateFromMe, slug]
   );
 
   const logout = useCallback(async (targetSlug: string) => {
+    verifyAbortRef.current?.abort();
+    verifyAbortRef.current = null;
     if (USE_REAL_AUTH_EMAIL) {
       await logoutSession(targetSlug);
     }

@@ -52,7 +52,7 @@ export function PortalNotFoundPage({ variant = 'portal', slug = '' }: PortalNotF
           </div>
 
           <div className="space-y-2">
-            <span className="inline-block rounded-full bg-[#F1F5F9] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#475569]">
+            <span className="inline-block rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-semibold text-[#475569]">
               {t('portal.notFound.badge')}
             </span>
             <h1 className="text-xl font-semibold text-[#101C36]">{title}</h1>

@@ -249,7 +249,27 @@
     },
     "errors": {
       "loadHome": "Gagal memuat pusat pengetahuan saat ini.",
-      "loadArticle": "Gagal memuat panduan ini saat ini."
+      "loadArticle": "Gagal memuat panduan ini saat ini.",
+      "generic": "Terjadi kendala sementara. Silakan coba lagi beberapa saat.",
+      "network": "Tidak dapat terhubung saat ini. Periksa koneksi internet Anda lalu coba lagi.",
+      "serverUnavailable": "Layanan sedang mengalami kendala sementara. Silakan coba beberapa saat lagi.",
+      "sessionExpired": "Sesi masuk Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.",
+      "accessDenied": "Anda tidak memiliki akses untuk melakukan tindakan ini.",
+      "notFound": "Data yang Anda cari tidak ditemukan.",
+      "invalidInput": "Mohon periksa kembali data yang Anda masukkan lalu coba lagi.",
+      "rateLimited": "Terlalu banyak percobaan saat ini. Mohon tunggu sebentar lalu coba lagi.",
+      "rateLimitedWait": "Terlalu banyak percobaan saat ini. Mohon tunggu {{wait}} sebelum mencoba lagi.",
+      "requestSubmitFailed": "Permintaan dukungan belum berhasil dikirim saat ini. Silakan coba lagi.",
+      "requestServiceNotReady": "Layanan tiket dukungan belum diaktifkan untuk portal ini. Silakan hubungi tim dukungan Anda secara langsung.",
+      "requestPortalConnection": "Koneksi layanan dukungan perlu diperbarui oleh admin portal Anda. Silakan coba lagi nanti.",
+      "requestRateLimited": "Anda telah mencapai batas pengiriman permintaan dukungan saat ini. Silakan coba lagi nanti.",
+      "requestRateLimitedWait": "Anda telah mencapai batas pengiriman permintaan dukungan. Mohon tunggu {{wait}} sebelum mengirim lagi.",
+      "conversationMissing": "Percakapan ini sudah tidak tersedia. Silakan mulai obrolan baru atau kirim permintaan baru.",
+      "boundaryTitle": "Terjadi kendala pada tampilan",
+      "boundaryBody": "Silakan kembali ke beranda Axentra dan buka kembali portal Anda.",
+      "boundaryAction": "Kembali ke beranda Axentra",
+      "waitSeconds": "{{count}} detik",
+      "waitMinutes": "{{count}} menit"
     },
     "demoAccessTitle": "Akses demo",
     "demoAccessBody": "Portal ini memakai data contoh. Pilih klien contoh untuk langsung masuk tanpa email.",
@@ -279,7 +299,7 @@
       "feature3Body": "Jawaban AI hanya memakai panduan yang diizinkan lengkap dengan sumber dan tiket JSM satu klik."
     },
     "notFound": {
-      "badge": "404 Tidak Ditemukan",
+      "badge": "Tidak Ditemukan",
       "portalNotFoundTitle": "Portal workspace tidak ditemukan",
       "portalNotFoundBody": "Tidak ada portal Axentra yang terdaftar untuk '/portal/{{slug}}'. Periksa slug URL di Axentra Admin Console Confluence Anda.",
       "pageNotFoundTitle": "Halaman tidak ditemukan",
