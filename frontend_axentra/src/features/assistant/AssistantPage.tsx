@@ -4,24 +4,31 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button, buttonClassName } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
 import {
   IconAlertCircle,
   IconArrowUpRight,
   IconBook,
   IconPlus,
+  IconSearch,
   IconShield,
   IconSparkles,
 } from '../../components/ui/Icons';
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
-import { useAssistantConversation } from '../../hooks/useAssistantConversation';
+import {
+  MAX_QUESTION_LENGTH,
+  getQuotaAlertCopy,
+  getValidationErrorMessage,
+  useAssistantConversation,
+} from '../../hooks/useAssistantConversation';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { getBadgeTone } from '../../utils/portalHelpers';
 
 export function AssistantPage() {
   const { t } = useTranslation();
   const slug = usePortalSlug();
-  const { user } = usePortalSession();
+  const { user, assistantEnabled } = usePortalSession();
   const [params] = useSearchParams();
 
   const [question, setQuestion] = useState(params.get('q') || '');
@@ -38,13 +45,14 @@ export function AssistantPage() {
     error,
     failedQuestion,
     submitQuestion,
+    clearError,
     selectConversation,
     startNewConversation,
     buildEscalatePath,
   } = useAssistantConversation({
     slug,
     user,
-    enabled: true,
+    enabled: assistantEnabled,
     t,
     onQuestionAccepted: clearComposer,
   });
@@ -57,10 +65,51 @@ export function AssistantPage() {
     }
   }, [params]);
 
+  if (!assistantEnabled) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 sm:py-8">
+        <EmptyState
+          headingAs="h1"
+          icon={<IconShield size={22} />}
+          title={t('portal.assistant.disabledTitle')}
+          description={t('portal.assistant.disabledBody')}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <Link
+                to={`/portal/${encodeURIComponent(slug)}`}
+                className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
+              >
+                {t('portal.article.backHome')}
+              </Link>
+              <Link
+                to={`/portal/${encodeURIComponent(slug)}/search`}
+                className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
+              >
+                <IconSearch size={14} />
+                <span>{t('portal.article.searchGuides')}</span>
+              </Link>
+              <Link
+                to={`/portal/${encodeURIComponent(slug)}/requests?new=1`}
+                className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
+              >
+                <IconPlus size={14} />
+                <span>{t('portal.createRequest')}</span>
+              </Link>
+            </div>
+          }
+        />
+      </div>
+    );
+  }
+
   function handleAsk(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     void submitQuestion(question);
   }
+
+  const trimmedLength = question.trim().length;
+  const quotaCopy = error?.type === 'quota' ? getQuotaAlertCopy(t, error) : null;
 
   const starterPrompts = [
     t('portal.assistant.prompts.vpn'),
@@ -226,6 +275,40 @@ export function AssistantPage() {
           </div>
         )}
 
+        {error?.type === 'disabled' && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-3 text-xs text-[#334155]"
+          >
+            <div className="flex items-start gap-2">
+              <IconShield size={16} className="mt-0.5 shrink-0 text-[#475569]" />
+              <div className="space-y-0.5">
+                <div className="font-semibold text-[#101C36]">
+                  {t('portal.assistant.disabledTitle')}
+                </div>
+                <p>{t('portal.assistant.disabledBody')}</p>
+              </div>
+            </div>
+            <Link
+              to={`/portal/${encodeURIComponent(slug)}/requests?new=1`}
+              className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
+            >
+              <IconPlus size={13} />
+              <span>{t('portal.createRequest')}</span>
+            </Link>
+          </div>
+        )}
+
+        {error?.type === 'validation' && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B]"
+          >
+            <IconAlertCircle size={16} className="shrink-0" />
+            <span>{getValidationErrorMessage(t, error)}</span>
+          </div>
+        )}
+
         {error?.type === 'network' && (
           <div
             role="alert"
@@ -247,7 +330,7 @@ export function AssistantPage() {
           </div>
         )}
 
-        {error?.type === 'quota' && (
+        {error?.type === 'quota' && quotaCopy && (
           <div
             role="alert"
             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-3 text-xs text-[#92400E]"
@@ -255,11 +338,9 @@ export function AssistantPage() {
             <div className="flex items-start gap-2">
               <IconAlertCircle size={16} className="mt-0.5 shrink-0" />
               <div className="space-y-0.5">
-                <div className="font-semibold">{t('portal.assistant.limitTitle')}</div>
-                <p>{t('portal.assistant.limitBody')}</p>
-                {error.retryAfterSec ? (
-                  <p>{t('portal.assistant.limitRetryIn', { seconds: error.retryAfterSec })}</p>
-                ) : null}
+                <div className="font-semibold">{quotaCopy.title}</div>
+                <p>{quotaCopy.body}</p>
+                {quotaCopy.retryHint ? <p>{quotaCopy.retryHint}</p> : null}
               </div>
             </div>
             <Button
@@ -274,20 +355,37 @@ export function AssistantPage() {
           </div>
         )}
 
-        <form onSubmit={handleAsk} className="flex flex-col gap-2.5 sm:flex-row">
-          <input
-            type="text"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder={t('portal.assistant.placeholder')}
-            aria-label={t('portal.assistant.placeholder')}
-            disabled={submitting}
-            className="min-h-11 flex-1 rounded-full border border-[#8592A6] bg-white px-4 text-base sm:text-sm text-[#101C36] placeholder:text-[#5B6784] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
-          />
-          <Button type="submit" rounded="full" disabled={submitting || !question.trim()}>
-            <IconSparkles size={15} />
-            <span>{t('portal.assistant.ask')}</span>
-          </Button>
+        <form onSubmit={handleAsk} className="space-y-1.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row">
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => {
+                setQuestion(e.target.value);
+                if (error?.type === 'validation') clearError();
+              }}
+              placeholder={t('portal.assistant.placeholder')}
+              aria-label={t('portal.assistant.placeholder')}
+              disabled={submitting}
+              className="min-h-11 flex-1 rounded-full border border-[#8592A6] bg-white px-4 text-base sm:text-sm text-[#101C36] placeholder:text-[#5B6784] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+            />
+            <Button type="submit" rounded="full" disabled={submitting || !question.trim()}>
+              <IconSparkles size={15} />
+              <span>{t('portal.assistant.ask')}</span>
+            </Button>
+          </div>
+          {trimmedLength > 850 && (
+            <div
+              className={`px-2 text-right text-xs tabular-nums ${
+                trimmedLength > MAX_QUESTION_LENGTH ? 'font-semibold text-[#B91C1C]' : 'text-[#5B6784]'
+              }`}
+            >
+              {t('portal.assistant.charCount', {
+                count: trimmedLength,
+                max: MAX_QUESTION_LENGTH,
+              })}
+            </div>
+          )}
         </form>
       </Card>
 

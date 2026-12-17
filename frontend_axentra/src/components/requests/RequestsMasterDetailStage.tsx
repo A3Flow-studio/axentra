@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalUi } from '../../context/PortalUiContext';
 import type { PortalRequest } from '../../types/portal';
 import { EASE_OUT_EXPO } from '../../utils/motionPresets';
@@ -47,6 +48,7 @@ export function RequestsMasterDetailStage({
   onCreateNewClick,
 }: RequestsMasterDetailStageProps) {
   const { t, i18n } = useTranslation();
+  const { assistantEnabled } = usePortalSession();
   const { openAssistant } = usePortalUi();
   const [activeTab, setActiveTab] = useState<RequestStageTab>('all');
   const [selectedId, setSelectedId] = useState<number | null>(initialSelectedId);
@@ -327,15 +329,18 @@ export function RequestsMasterDetailStage({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/20 pt-4">
-                <button
-                  type="button"
-                  onClick={() => openAssistant(selectedRequest.summary)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/12 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                >
-                  <IconSparkles size={14} className="text-[#99F6E4]" />
-                  <span>{t('portal.requests.askAboutThis')}</span>
-                </button>
+                {assistantEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => openAssistant(selectedRequest.summary)}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/12 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    <IconSparkles size={14} className="text-[#99F6E4]" />
+                    <span>{t('portal.requests.askAboutThis')}</span>
+                  </button>
+                )}
 
+                <div className={!assistantEnabled ? 'ml-auto' : undefined}>
                 {mode === 'home' ? (
                   <Link
                     to={`/portal/${slug}/requests?ticket=${selectedRequest.id}`}
@@ -357,6 +362,7 @@ export function RequestsMasterDetailStage({
                     <span>{t('portal.createRequest')}</span>
                   </button>
                 ) : null}
+                </div>
               </div>
                 </motion.div>
               </AnimatePresence>

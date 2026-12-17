@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import express from 'express';
 import { createAudienceFilter } from '../src/services/audienceFilter.service.js';
-import { createPortalService } from '../src/services/portal.service.js';
+import { createPortalService, formatPortalArticle } from '../src/services/portal.service.js';
 import { createPortalRouter } from '../src/routes/portal.routes.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 
@@ -391,4 +391,39 @@ test('I04: /me, /home, /search, /articles/:id, and /articles/:id/feedback respec
   } finally {
     await close();
   }
+});
+
+test('FE-04: formatPortalArticle extracts opt-in topic-/cat- labels safely and defaults to Knowledge Base', () => {
+  const defaultArt = formatPortalArticle(
+    {
+      id: 10,
+      title: 'General guide',
+      body_text: 'Some body content',
+      raw_labels: ['aud-all', 'internal-draft', 'v2'],
+    },
+    new Map()
+  );
+  assert.equal(defaultArt.category, 'Knowledge Base');
+
+  const topicArt = formatPortalArticle(
+    {
+      id: 11,
+      title: 'VPN setup',
+      body_text: 'Enable MFA on VPN.',
+      raw_labels: ['aud-org-alfa', 'topic-network-vpn'],
+    },
+    new Map([['alfa', 'PT Alfa']])
+  );
+  assert.equal(topicArt.category, 'Network VPN');
+
+  const catArt = formatPortalArticle(
+    {
+      id: 12,
+      title: 'API limits',
+      body_text: 'Check headers.',
+      raw_labels: ['aud-all', 'cat-developer-api'],
+    },
+    new Map()
+  );
+  assert.equal(catArt.category, 'Developer API');
 });

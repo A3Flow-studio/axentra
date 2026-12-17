@@ -29,7 +29,7 @@ export function HomePage() {
   const { t, i18n } = useTranslation();
   const slug = usePortalSlug();
   const navigate = useNavigate();
-  const { user, scopeFilter, setScopeFilter } = usePortalSession();
+  const { user, assistantEnabled, scopeFilter, setScopeFilter } = usePortalSession();
   const { assistantOpen } = usePortalUi();
 
   const [orgArticles, setOrgArticles] = useState<PortalArticle[]>([]);
@@ -256,7 +256,7 @@ export function HomePage() {
         loading={loading}
         scopeFilter={scopeFilter}
         selectedCategory={selectedCategory}
-        compactGrid={assistantOpen}
+        compactGrid={assistantEnabled && assistantOpen}
         onSelectScope={setScopeFilter}
         onSelectCategory={setSelectedCategory}
       />

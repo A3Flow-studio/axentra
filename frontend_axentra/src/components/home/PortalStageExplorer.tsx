@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalUi } from '../../context/PortalUiContext';
 import type { PortalArticle, PortalRequest, PortalUser } from '../../types/portal';
 import { EASE_OUT_EXPO } from '../../utils/motionPresets';
@@ -44,6 +45,7 @@ export function PortalStageExplorer({
   loading,
 }: PortalStageExplorerProps) {
   const { t, i18n } = useTranslation();
+  const { assistantEnabled } = usePortalSession();
   const { openAssistant } = usePortalUi();
   const [activeTab, setActiveTab] = useState<StageExplorerTab>('all');
 
@@ -323,15 +325,17 @@ export function PortalStageExplorer({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openAssistant(selectedRequest.summary)}
-                      aria-label={t('portal.requests.askAboutThis')}
-                      title={t('portal.requests.askAboutThis')}
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-white/12 text-white transition-colors hover:bg-white/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                    >
-                      <IconSparkles size={15} />
-                    </button>
+                    {assistantEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => openAssistant(selectedRequest.summary)}
+                        aria-label={t('portal.requests.askAboutThis')}
+                        title={t('portal.requests.askAboutThis')}
+                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-white/12 text-white transition-colors hover:bg-white/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      >
+                        <IconSparkles size={15} />
+                      </button>
+                    )}
 
                     <Link
                       to={`/portal/${slug}/requests?ticket=${selectedRequest.id}`}
@@ -358,14 +362,24 @@ export function PortalStageExplorer({
             title={t('portal.search.emptyTitle')}
             description={t('portal.search.emptyDescription')}
             action={
-              <button
-                type="button"
-                onClick={() => openAssistant()}
-                className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
-              >
-                <IconSparkles size={14} />
-                <span>{t('portal.askAssistant')}</span>
-              </button>
+              assistantEnabled ? (
+                <button
+                  type="button"
+                  onClick={() => openAssistant()}
+                  className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
+                >
+                  <IconSparkles size={14} />
+                  <span>{t('portal.askAssistant')}</span>
+                </button>
+              ) : (
+                <Link
+                  to={`/portal/${encodeURIComponent(slug)}/requests?new=1`}
+                  className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
+                >
+                  <IconPlus size={14} />
+                  <span>{t('portal.createRequest')}</span>
+                </Link>
+              )
             }
           />
         ) : (
@@ -485,7 +499,11 @@ export function PortalStageExplorer({
               </div>
 
               {/* 4 Translucent Frosted Inner Highlight Tiles */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div
+                className={`grid grid-cols-1 gap-3 ${
+                  assistantEnabled ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'
+                }`}
+              >
                 <div className="rounded-2xl border border-white/20 bg-white/12 p-3.5 flex flex-col justify-between gap-3">
                   <div className="flex items-center justify-between text-xs text-[#DBEAFE]">
                     <span>{t('portal.stage.topicLabel')}</span>
@@ -514,16 +532,18 @@ export function PortalStageExplorer({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => openAssistant(selectedGuide.title)}
-                  className="rounded-2xl border border-dashed border-white/40 bg-white/6 p-3.5 flex flex-col items-center justify-center gap-1.5 text-center transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                >
-                  <IconSparkles size={16} />
-                  <span className="text-xs font-semibold text-white">
-                    {t('portal.stage.askAiTile')}
-                  </span>
-                </button>
+                {assistantEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => openAssistant(selectedGuide.title)}
+                    className="rounded-2xl border border-dashed border-white/40 bg-white/6 p-3.5 flex flex-col items-center justify-center gap-1.5 text-center transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    <IconSparkles size={16} />
+                    <span className="text-xs font-semibold text-white">
+                      {t('portal.stage.askAiTile')}
+                    </span>
+                  </button>
+                )}
               </div>
 
               {/* Excerpt + Primary White Pill CTA */}

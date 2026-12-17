@@ -45,7 +45,13 @@ function PortalShellInner() {
   const navigate = useNavigate();
   const { user, authenticated, booting, assistantEnabled, availableUsers, getPortalTitle, switchUser, logout } =
     usePortalSession();
-  const { assistantOpen, toggleAssistant } = usePortalUi();
+  const { assistantOpen, toggleAssistant, closeAssistant } = usePortalUi();
+
+  useEffect(() => {
+    if (!assistantEnabled && assistantOpen) {
+      closeAssistant();
+    }
+  }, [assistantEnabled, assistantOpen, closeAssistant]);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);

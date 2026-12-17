@@ -8,6 +8,14 @@ import type {
   PortalUser,
 } from '../types/portal';
 
+export type AssistantErrorCode =
+  | 'ASSISTANT_DISABLED'
+  | 'TENANT_DAILY_AI_LIMIT_EXCEEDED'
+  | 'GLOBAL_MONTHLY_AI_BUDGET_EXCEEDED'
+  | 'USER_HOURLY_AI_LIMIT_EXCEEDED'
+  | 'VALIDATION_ERROR'
+  | 'RATE_LIMITED';
+
 export interface AssistantAnswer {
   conversationId?: number;
   messageId?: number | null;
@@ -17,6 +25,8 @@ export interface AssistantAnswer {
   canEscalate?: boolean;
   fallbackMode?: 'search_only';
   quotaRetryAfterSec?: number;
+  errorCode?: AssistantErrorCode;
+  errorMessage?: string;
 }
 
 interface RawConversationMessage {
@@ -102,6 +112,9 @@ export async function askAssistant(
       answered: res.answered,
       fallbackMode: res.fallbackMode,
       quotaRetryAfterSec: res.quotaRetryAfterSec,
+      ...(res.quotaRetryAfterSec !== undefined
+        ? { errorCode: 'TENANT_DAILY_AI_LIMIT_EXCEEDED' as const }
+        : {}),
     };
   }
   try {
@@ -134,8 +147,38 @@ export async function askAssistant(
       fallbackMode: res.fallbackMode === 'search_only' ? 'search_only' : undefined,
     };
   } catch (err) {
-    if (err instanceof ApiError && (err.status === 429 || err.status === 403)) {
-      return { answer: '', citations: [], quotaRetryAfterSec: err.retryAfterSec };
+    if (err instanceof ApiError) {
+      if (err.status === 403) {
+        return {
+          answer: '',
+          citations: [],
+          errorCode: 'ASSISTANT_DISABLED',
+          errorMessage: err.message,
+        };
+      }
+      if (err.status === 429) {
+        const errorCode: AssistantErrorCode =
+          err.code === 'TENANT_DAILY_AI_LIMIT_EXCEEDED' ||
+          err.code === 'GLOBAL_MONTHLY_AI_BUDGET_EXCEEDED' ||
+          err.code === 'USER_HOURLY_AI_LIMIT_EXCEEDED'
+            ? err.code
+            : 'RATE_LIMITED';
+        return {
+          answer: '',
+          citations: [],
+          errorCode,
+          errorMessage: err.message,
+          quotaRetryAfterSec: err.retryAfterSec,
+        };
+      }
+      if (err.status === 400) {
+        return {
+          answer: '',
+          citations: [],
+          errorCode: 'VALIDATION_ERROR',
+          errorMessage: err.message,
+        };
+      }
     }
     throw err;
   }

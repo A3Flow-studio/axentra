@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
@@ -32,34 +32,65 @@ export function ArticlePage() {
   const { id } = useParams<{ id: string }>();
   const slug = usePortalSlug();
   const navigate = useNavigate();
-  const { user, getPortalTitle } = usePortalSession();
+  const { user, assistantEnabled, getPortalTitle } = usePortalSession();
   const { openAssistant } = usePortalUi();
   const [article, setArticle] = useState<PortalArticle | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [feedbackState, setFeedbackState] = useState<
-    'idle' | 'submitting' | 'thanks' | 'error'
-  >('idle');
+  const [savedFeedback, setSavedFeedback] = useState<'helpful' | 'not_helpful' | null>(null);
+  const [feedbackStatus, setFeedbackStatus] = useState<'idle' | 'submitting' | 'error'>('idle');
   const [related, setRelated] = useState<PortalArticle[]>([]);
+
+  const mountedRef = useRef(true);
+  const activeArticleIdRef = useRef<number | null>(null);
+  activeArticleIdRef.current = article?.id ?? null;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
     setLoading(true);
     setHasError(false);
-    setFeedbackState('idle');
+    setSavedFeedback(null);
+    setFeedbackStatus('idle');
 
-    const articleId = Number(id);
+    const isValidNumericId = Boolean(id && /^\d+$/.test(id));
+    const articleId = isValidNumericId ? Number(id) : NaN;
+    if (!isValidNumericId || !Number.isSafeInteger(articleId) || articleId <= 0) {
+      setArticle(null);
+      setLoading(false);
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
+
     const load = getArticleById(slug, articleId, user, { signal: controller.signal });
 
     load
       .then((res) => {
-        if (active) setArticle(res ?? null);
+        if (!active) return;
+        if (!res) {
+          setArticle(null);
+          setSavedFeedback(null);
+          return;
+        }
+        setArticle(res.article);
+        setSavedFeedback(
+          res.feedback ? (res.feedback.helpful ? 'helpful' : 'not_helpful') : null
+        );
       })
       .catch((err) => {
         if (!active || (err instanceof DOMException && err.name === 'AbortError')) return;
         setArticle(null);
+        setSavedFeedback(null);
         setHasError(true);
       })
       .finally(() => {
@@ -80,7 +111,7 @@ export function ArticlePage() {
 
     let active = true;
     const controller = new AbortController();
-    const load = getRelatedArticles(slug, article.category, article.id, user, {
+    const load = getRelatedArticles(slug, article, user, {
       signal: controller.signal,
     });
 
@@ -101,28 +132,38 @@ export function ArticlePage() {
   }, [article, user, slug]);
 
   async function submitFeedback(helpful: boolean) {
-    if (!article || feedbackState === 'submitting') return;
-    setFeedbackState('submitting');
+    if (!article || feedbackStatus === 'submitting') return;
+    const targetId = article.id;
+    const targetTitle = article.title;
+    setFeedbackStatus('submitting');
 
     if (helpful) {
       try {
-        await sendArticleFeedback(slug, article.id, true);
-        setFeedbackState('thanks');
+        const res = await sendArticleFeedback(slug, targetId, true, user.id);
+        if (!mountedRef.current || activeArticleIdRef.current !== targetId) return;
+        setSavedFeedback(res.helpful ? 'helpful' : 'not_helpful');
+        setFeedbackStatus('idle');
       } catch {
-        setFeedbackState('error');
+        if (!mountedRef.current || activeArticleIdRef.current !== targetId) return;
+        setFeedbackStatus('error');
       }
       return;
     }
 
     try {
-      await sendArticleFeedback(slug, article.id, false);
+      await sendArticleFeedback(slug, targetId, false, user.id);
+      if (mountedRef.current && activeArticleIdRef.current === targetId) {
+        setSavedFeedback('not_helpful');
+      }
     } catch {
       // Still escalate to a support request even if feedback logging fails.
     }
 
+    if (!mountedRef.current || activeArticleIdRef.current !== targetId) return;
+    setFeedbackStatus('idle');
     navigate(
       `/portal/${encodeURIComponent(slug)}/requests?new=1&summary=${encodeURIComponent(
-        `Question about: ${article.title}`
+        `Question about: ${targetTitle}`
       )}`
     );
   }
@@ -254,7 +295,10 @@ export function ArticlePage() {
                 {article.audienceBadge === 'public'
                   ? t('portal.article.publicNote', { portal: portalTitle })
                   : t('portal.article.privateNote', {
-                      org: article.orgName || user.orgs.map((o) => o.name).join(', '),
+                      org:
+                        article.orgName ||
+                        user.orgs.map((o) => o.name).join(', ') ||
+                        t('portal.orgFallback'),
                     })}
               </span>
             </div>
@@ -269,7 +313,7 @@ export function ArticlePage() {
               <p className="text-xs text-[#5B6784]">{t('portal.article.helpfulBody')}</p>
             </div>
 
-            {feedbackState === 'thanks' ? (
+            {savedFeedback === 'helpful' ? (
               <div
                 role="status"
                 aria-live="polite"
@@ -280,11 +324,21 @@ export function ArticlePage() {
               </div>
             ) : (
               <>
+                {savedFeedback === 'not_helpful' && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FEF3C7]/70 px-3.5 py-2.5 text-xs font-medium text-[#92400E]"
+                  >
+                    <IconAlertCircle size={16} className="shrink-0" />
+                    <span>{t('portal.article.notHelpfulRecorded')}</span>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     rounded="full"
-                    disabled={feedbackState === 'submitting'}
+                    disabled={feedbackStatus === 'submitting'}
                     onClick={() => void submitFeedback(true)}
                   >
                     <IconCheckCircle size={14} />
@@ -294,14 +348,14 @@ export function ArticlePage() {
                     size="sm"
                     variant="secondary"
                     rounded="full"
-                    disabled={feedbackState === 'submitting'}
+                    disabled={feedbackStatus === 'submitting'}
                     onClick={() => void submitFeedback(false)}
                   >
                     <IconAlertCircle size={14} />
                     <span>{t('portal.article.helpfulNo')}</span>
                   </Button>
                 </div>
-                {feedbackState === 'error' && (
+                {feedbackStatus === 'error' && (
                   <p role="alert" className="text-xs text-[#991B1B]">
                     {t('portal.article.helpfulError')}
                   </p>
@@ -349,14 +403,16 @@ export function ArticlePage() {
               <p className="text-xs text-[#5B6784]">{t('portal.article.stillNeedHelpBody')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => openAssistant(article.title)}
-                className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
-              >
-                <IconSparkles size={14} className="text-[#315CEB]" />
-                <span>{t('portal.askAssistant')}</span>
-              </button>
+              {assistantEnabled && (
+                <button
+                  type="button"
+                  onClick={() => openAssistant(article.title)}
+                  className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
+                >
+                  <IconSparkles size={14} className="text-[#315CEB]" />
+                  <span>{t('portal.askAssistant')}</span>
+                </button>
+              )}
               <Link
                 to={`/portal/${slug}/requests?new=1&summary=${encodeURIComponent(
                   `Question about: ${article.title}`
