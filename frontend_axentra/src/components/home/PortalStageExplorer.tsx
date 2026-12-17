@@ -8,6 +8,7 @@ import type { PortalArticle, PortalRequest, PortalUser } from '../../types/porta
 import { EASE_OUT_EXPO } from '../../utils/motionPresets';
 import {
   formatPortalDate,
+  formatRequestStatus,
   getRequestStatusBadge,
 } from '../../utils/portalHelpers';
 import { buttonClassName } from '../ui/Button';
@@ -213,7 +214,7 @@ export function PortalStageExplorer({
                                 : getRequestStatusBadge(req.status, 'dark')
                             }`}
                           >
-                            {req.status}
+                            {formatRequestStatus(t, req.status)}
                           </span>
                         </div>
                       </button>
@@ -243,7 +244,7 @@ export function PortalStageExplorer({
                         {selectedRequest.jsmRequestKey}
                       </span>
                       <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                        {selectedRequest.status}
+                        {formatRequestStatus(t, selectedRequest.status)}
                       </span>
                     </div>
                   </div>
@@ -289,7 +290,9 @@ export function PortalStageExplorer({
                       <span>{t('portal.stage.statusLabel')}</span>
                       <IconClock size={13} />
                     </div>
-                    <div className="text-sm font-semibold text-white">{selectedRequest.status}</div>
+                    <div className="text-sm font-semibold text-white">
+                      {formatRequestStatus(t, selectedRequest.status)}
+                    </div>
                   </div>
 
                   <div className="rounded-2xl border border-white/20 bg-white/12 p-3.5 flex flex-col justify-between gap-3">

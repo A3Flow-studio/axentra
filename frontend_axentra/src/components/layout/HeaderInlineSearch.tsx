@@ -9,7 +9,7 @@ import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { searchArticles } from '../../api/searchApi';
 import { getUserRequests } from '../../api/requestsApi';
 import type { PortalArticle, PortalRequest } from '../../types/portal';
-import { getBadgeTone } from '../../utils/portalHelpers';
+import { formatRequestStatus, getBadgeTone } from '../../utils/portalHelpers';
 import { AudienceBadge } from '../ui/AudienceBadge';
 import {
   IconArrowUpRight,
@@ -238,7 +238,7 @@ export function HeaderInlineSearch() {
                     </span>
                   </span>
                   <span className="shrink-0 rounded-full bg-[#EEF2F7] px-2 py-0.5 text-[10px] font-medium text-[#44546F]">
-                    {req.status}
+                    {formatRequestStatus(t, req.status)}
                   </span>
                 </button>
               ))}

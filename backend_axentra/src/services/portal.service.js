@@ -195,7 +195,7 @@ export function createPortalService({
       audienceFilter.listVisibleArticles({ tenantId, orgIds, scope: 'public', limit: 20 }),
       loadOrgNameMap(tenantId, orgIds),
       queryFn(
-        `SELECT id, summary, details, jsm_request_key, status, created_at
+        `SELECT id, summary, details, jsm_request_key, status, org_name, priority, created_at
          FROM requests
          WHERE tenant_id = $1 AND client_user_id = $2
          ORDER BY created_at DESC, id DESC
@@ -215,6 +215,8 @@ export function createPortalService({
       summary: r.summary,
       description: r.details || '',
       status: r.status,
+      ...(r.org_name ? { orgName: r.org_name } : {}),
+      ...(r.priority ? { priority: r.priority } : {}),
       createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
       updatedAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
     }));

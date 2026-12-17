@@ -9,8 +9,8 @@
 |---|---:|---:|
 | **Dalam Proses** | 2 | 12 jam |
 | **Belum mulai (Notion)** | 3 | 7 jam |
-| **Audit Frontend (`FE-01` s/d `FE-08` — 4 Belum Mulai, 4 Selesai)** | 4 | 7 jam |
-| **Total Aktif** | **9** | **26 jam** |
+| **Audit Frontend (`FE-01` s/d `FE-08` — 2 Belum Mulai, 6 Selesai)** | 2 | 3 jam |
+| **Total Aktif** | **7** | **22 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
@@ -22,8 +22,8 @@
 | [x] | **FE-02** Riwayat Percakapan (`GET /conversations`), `conversationId` & Isolasi AI | Selesai | Kritis | Frontend + Backend | 2026-12-17 -> 2026-12-18 | 4 j |
 | [x] | **FE-03** Sinkronisasi `assistantEnabled`, Error `403`/`429` & Validasi Chat | Selesai | Tinggi | Frontend Portal | 2026-12-18 -> 2026-12-18 | 2 j |
 | [x] | **FE-04** Hidrasi Feedback Artikel, Empty State 404 & Related Guides | Selesai | Tinggi | Frontend Portal | 2026-12-18 -> 2026-12-18 | 2 j |
-| [ ] | **FE-05** Lengkapi Fitur Requests (Refresh/Sync, Status, `?ticket=`, `priority`/`orgName`) | Belum mulai | Tinggi | Frontend + Backend | 2026-12-18 -> 2026-12-19 | 2 j |
-| [ ] | **FE-06** Konfigurasi Deploy (`.env.production`, `.env.real`, `apiFetch` `204`) & Split `604 kB` | Belum mulai | Sedang | Frontend Infra | 2026-12-19 -> 2026-12-19 | 2 j |
+| [x] | **FE-05** Lengkapi Fitur Requests (Refresh/Sync, Status, `?ticket=`, `priority`/`orgName`) | Selesai | Tinggi | Frontend + Backend | 2026-12-18 -> 2026-12-19 | 2 j |
+| [x] | **FE-06** Konfigurasi Deploy (`.env.production`, `.env.real`, `apiFetch` `204`) & Split `604 kB` | Selesai | Sedang | Frontend Infra | 2026-12-19 -> 2026-12-19 | 2 j |
 | [ ] | **FE-07** Persistensi Bahasa (`preferredLanguage`), Teks Hardcoded EN & ReDoS/429 | Belum mulai | Sedang | Frontend + Backend | 2026-12-19 -> 2026-12-19 | 2 j |
 | [ ] | **FE-08** Poles UX, Aksesibilitas & Pembersihan Kode Mati (`frontend_axentra`) | Belum mulai | Rendah | Frontend Portal | 2026-12-19 -> 2026-12-19 | 1 j |
 | [ ] | [Q06 Bekukan kode dan deploy production terakhir](https://app.notion.com/p/42b9281641a98043bd24c2f6c26d88c2) | Belum mulai | Tinggi | Manajemen | 2026-12-20 -> 2026-12-20 | 1 j |
@@ -134,7 +134,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ---
 
-## 3. Task Audit Frontend Portal (`FE-01` s/d `FE-08` — 4 Selesai, 4 Belum Mulai)
+## 3. Task Audit Frontend Portal (`FE-01` s/d `FE-08` — 6 Selesai, 2 Belum Mulai)
 
 > Seluruh task di bawah ini berasal dari audit mendalam [frontend_axentra](file:///d:/Project/axentra/frontend_axentra) dan masuk sebagai rincian teknis pelaksanaan **Q03 (Perbaiki bug dari semua uji)**.
 
@@ -199,7 +199,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ### FE-05 Lengkapi Fitur Requests (Refresh/Sync, Status Terminal, `?ticket=`, `forceNew`, Validasi & `priority`/`orgName`)
 
-- **Status:** Belum mulai | **Prioritas:** Tinggi | **Estimasi:** 2 jam
+- **Status:** Selesai | **Prioritas:** Tinggi | **Estimasi:** 2 jam
 - **Bagian:** Frontend + Backend | **Terkait:** Q03
 - **File Target:** `RequestsPage.tsx`, `RequestsMasterDetailStage.tsx`, `PortalStageExplorer.tsx`, `portalHelpers.ts`, `requestsApi.ts`, `backend_axentra/src/db/migrations/*`, `jsmRequest.service.js`, `portal.service.js`
 - **Selesai Bila:** Tersedia tombol Refresh/Sync tiket JSM, status terminal (`Done`, `Canceled`, `Closed`, `Completed`, `Selesai`, `Ditutup`, `Pending`) terfilter & tampil terlokalisasi konsisten, `?ticket=` dan `/requests/new` selalu tersinkron, serta `priority`/`orgName` tersimpan & tampil sesuai pilihan user.
@@ -214,7 +214,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ### FE-06 Konfigurasi Deploy (`.env.production`, `.env.real`, `apiFetch` `204`) & Code-Splitting Bundle `604 kB`
 
-- **Status:** Belum mulai | **Prioritas:** Sedang | **Estimasi:** 2 jam
+- **Status:** Selesai | **Prioritas:** Sedang | **Estimasi:** 2 jam
 - **Bagian:** Frontend Infra | **Terkait:** Q03
 - **File Target:** `.env.production`, `.env.real`, `.env.example`, `vite.config.ts`, `routes.tsx`, `apiClient.ts`, `docs/API_CONTRACT.md`
 - **Selesai Bila:** Script `dev:real`/`build:real` benar-benar menonaktifkan mock, Vercel build otomatis memakai `/api` (first-party cookie), `apiFetch` aman terhadap `204 No Content`, dan bundle utama < 500 kB tanpa chunk warning.

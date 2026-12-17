@@ -30,15 +30,38 @@ export function formatPortalTitleFromSlug(slug: string): string {
   return `${readable} Support Portal`;
 }
 
+const TERMINAL_REQUEST_STATUSES = new Set([
+  'resolved',
+  'closed',
+  'done',
+  'canceled',
+  'cancelled',
+  'declined',
+  'completed',
+  'selesai',
+  'ditutup',
+]);
+
+const CANCELED_REQUEST_STATUSES = new Set(['canceled', 'cancelled', 'declined']);
+
 export function isRequestOpen(req: PortalRequest): boolean {
   const lower = req.status.trim().toLowerCase();
-  return lower !== 'resolved' && lower !== 'closed';
+  return !TERMINAL_REQUEST_STATUSES.has(lower);
 }
 
 export function getRequestStatusKey(status: string): string | null {
   const lower = status.trim().toLowerCase();
-  if (lower === 'open') return 'open';
-  if (lower === 'in progress' || lower === 'in_progress') return 'inProgress';
+  if (
+    lower === 'open' ||
+    lower === 'open (demo)' ||
+    lower === 'waiting for support' ||
+    lower === 'submitted'
+  ) {
+    return 'open';
+  }
+  if (lower === 'in progress' || lower === 'in_progress' || lower === 'work in progress') {
+    return 'inProgress';
+  }
   if (
     lower === 'waiting for customer' ||
     lower === 'waiting for you' ||
@@ -47,7 +70,8 @@ export function getRequestStatusKey(status: string): string | null {
   ) {
     return 'waitingForYou';
   }
-  if (lower === 'resolved' || lower === 'closed') return 'resolved';
+  if (CANCELED_REQUEST_STATUSES.has(lower)) return 'canceled';
+  if (TERMINAL_REQUEST_STATUSES.has(lower)) return 'resolved';
   return null;
 }
 
@@ -57,13 +81,23 @@ export function formatRequestStatus(t: TFunction, status: string): string {
 }
 
 export function getRequestStatusBadge(status: string, surface: 'light' | 'dark'): string {
-  const lower = status.toLowerCase();
-  if (lower === 'resolved') {
+  const lower = status.trim().toLowerCase();
+  if (CANCELED_REQUEST_STATUSES.has(lower)) {
+    return surface === 'dark'
+      ? 'bg-[#334155]/60 text-[#CBD5E1] border border-[#475569]/60'
+      : 'bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]';
+  }
+  if (TERMINAL_REQUEST_STATUSES.has(lower)) {
     return surface === 'dark'
       ? 'bg-[#0F766E]/35 text-[#99F6E4] border border-[#14B8A6]/40'
       : 'bg-[#CCFBF1] text-[#0F766E] border border-[#99F6E4]';
   }
-  if (lower.includes('waiting')) {
+  if (
+    lower.includes('waiting for customer') ||
+    lower.includes('waiting for you') ||
+    lower === 'pending' ||
+    lower === 'pending customer'
+  ) {
     return surface === 'dark'
       ? 'bg-[#78350F]/45 text-[#FDE68A] border border-[#F59E0B]/40'
       : 'bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]';

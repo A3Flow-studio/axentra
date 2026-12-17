@@ -116,7 +116,8 @@
         "open": "Terbuka",
         "inProgress": "Sedang diproses",
         "waitingForYou": "Menunggu Anda",
-        "resolved": "Selesai"
+        "resolved": "Selesai",
+        "canceled": "Dibatalkan"
       },
       "emptyTitle": "Belum ada permintaan di tampilan ini",
       "emptyDescription": "Butuh bantuan lebih lanjut? Buat permintaan bantuan baru untuk tim dukungan Anda.",
@@ -131,6 +132,11 @@
       "detailsPlaceholder": "Sertakan pesan error, versi aplikasi, atau langkah kejadian",
       "priorityLabel": "Prioritas",
       "submit": "Kirim permintaan",
+      "cancel": "Batal",
+      "refresh": "Segarkan",
+      "refreshing": "Menyegarkan…",
+      "validationSummaryLength": "Ringkasan harus antara {{min}} hingga {{max}} karakter.",
+      "validationDetailsMax": "Detail maksimal {{max}} karakter.",
       "createdNotice": "Permintaan bantuan {{key}} berhasil dibuat.",
       "success": {
         "title": "Permintaan terkirim",

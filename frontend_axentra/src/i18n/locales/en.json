@@ -116,7 +116,8 @@
         "open": "Open",
         "inProgress": "In progress",
         "waitingForYou": "Waiting for you",
-        "resolved": "Resolved"
+        "resolved": "Resolved",
+        "canceled": "Canceled"
       },
       "emptyTitle": "No requests in this view",
       "emptyDescription": "Need help beyond the guides? Open a new support request for your team.",
@@ -131,6 +132,11 @@
       "detailsPlaceholder": "Include error messages, environment details, or steps to reproduce",
       "priorityLabel": "Priority",
       "submit": "Submit request",
+      "cancel": "Cancel",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing…",
+      "validationSummaryLength": "Summary must be between {{min}} and {{max}} characters.",
+      "validationDetailsMax": "Details can be at most {{max}} characters.",
       "createdNotice": "Support request {{key}} has been created.",
       "success": {
         "title": "Request submitted",

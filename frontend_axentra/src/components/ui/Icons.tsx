@@ -169,3 +169,10 @@ export const IconSend = (p: IconProps) => (
     <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z" />
   </LineSvg>
 );
+
+export const IconRefresh = (p: IconProps) => (
+  <LineSvg {...p}>
+    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+    <path d="M21 3v6h-6" />
+  </LineSvg>
+);

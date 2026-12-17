@@ -1,5 +1,4 @@
-import { mockAskAssistant, mockSearchArticles } from '../mocks/handlers';
-import { ApiError, apiFetch, USE_MOCK } from '../services/apiClient';
+import { ApiError, apiFetch } from '../services/apiClient';
 import { searchArticles } from './searchApi';
 import type {
   AssistantMessage,
@@ -59,7 +58,7 @@ export async function getConversations(
   slug: string,
   opts?: { limit?: number; signal?: AbortSignal }
 ): Promise<PortalConversation[]> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
     void opts?.signal;
     return [];
   }
@@ -102,8 +101,9 @@ export async function askAssistant(
   user: PortalUser,
   opts?: { conversationId?: number | null; signal?: AbortSignal }
 ): Promise<AssistantAnswer> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
     void opts?.signal;
+    const { mockAskAssistant } = await import('../mocks/handlers');
     const res = await mockAskAssistant(question, user);
     return {
       conversationId: opts?.conversationId ?? 1,
@@ -191,8 +191,9 @@ export async function searchAssistantFallback(
   user: PortalUser,
   opts?: { signal?: AbortSignal }
 ): Promise<PortalArticle[]> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
     void opts?.signal;
+    const { mockSearchArticles } = await import('../mocks/handlers');
     return (await mockSearchArticles(question, user)).slice(0, 3);
   }
   return (await searchArticles(slug, question, user, { signal: opts?.signal })).slice(0, 3);

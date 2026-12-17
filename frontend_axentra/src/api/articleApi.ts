@@ -1,10 +1,4 @@
-import {
-  mockGetArticleById,
-  mockGetArticleFeedback,
-  mockSearchArticles,
-  mockSubmitArticleFeedback,
-} from '../mocks/handlers';
-import { ApiError, apiFetch, USE_MOCK } from '../services/apiClient';
+import { ApiError, apiFetch } from '../services/apiClient';
 import type { PortalArticle, PortalUser } from '../types/portal';
 
 export interface ArticleFeedbackState {
@@ -40,8 +34,9 @@ export async function getArticleById(
     return null;
   }
 
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
     void opts?.signal;
+    const { mockGetArticleById, mockGetArticleFeedback } = await import('../mocks/handlers');
     const art = await mockGetArticleById(articleId, user);
     if (!art) return null;
     return {
@@ -78,14 +73,15 @@ export async function getRelatedArticles(
   user: PortalUser,
   opts?: { signal?: AbortSignal }
 ): Promise<PortalArticle[]> {
-  const rows = USE_MOCK
-    ? await mockSearchArticles('', user)
-    : (
-        await apiFetch<{ articles?: PortalArticle[] }>(
-          `/portal/${encodeURIComponent(slug)}/search?limit=12`,
-          { signal: opts?.signal }
-        )
-      ).articles ?? [];
+  const rows =
+    import.meta.env.VITE_USE_MOCK === 'true'
+      ? await (await import('../mocks/handlers')).mockSearchArticles('', user)
+      : (
+          await apiFetch<{ articles?: PortalArticle[] }>(
+            `/portal/${encodeURIComponent(slug)}/search?limit=12`,
+            { signal: opts?.signal }
+          )
+        ).articles ?? [];
 
   const titleTokens = tokenizeTitle(currentArticle.title);
   const currentOrgCodes = new Set(currentArticle.orgCodes.map((c) => c.toLowerCase()));
@@ -124,7 +120,8 @@ export async function submitArticleFeedback(
   helpful: boolean,
   userId = 0
 ): Promise<{ ok: boolean; helpful: boolean; createdAt?: string }> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
+    const { mockSubmitArticleFeedback } = await import('../mocks/handlers');
     return mockSubmitArticleFeedback(articleId, helpful, userId);
   }
   const res = await apiFetch<{
