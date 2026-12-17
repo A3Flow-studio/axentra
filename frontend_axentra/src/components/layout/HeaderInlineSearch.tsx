@@ -9,7 +9,7 @@ import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { searchArticles } from '../../api/searchApi';
 import { getUserRequests } from '../../api/requestsApi';
 import type { PortalArticle, PortalRequest } from '../../types/portal';
-import { getBadgeTone } from '../../utils/portalHelpers';
+import { formatRequestStatus, getBadgeTone } from '../../utils/portalHelpers';
 import { AudienceBadge } from '../ui/AudienceBadge';
 import {
   IconArrowUpRight,
@@ -27,6 +27,7 @@ export function HeaderInlineSearch() {
   const navigate = useNavigate();
   const { user } = usePortalSession();
   const { openAssistant } = usePortalUi();
+  const { assistantEnabled } = usePortalSession();
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -162,6 +163,7 @@ export function HeaderInlineSearch() {
   }
 
   function handleAskAi() {
+    if (!assistantEnabled) return;
     const cleaned = query.trim();
     setOpen(false);
     openAssistant(cleaned || undefined);
@@ -236,7 +238,7 @@ export function HeaderInlineSearch() {
                     </span>
                   </span>
                   <span className="shrink-0 rounded-full bg-[#EEF2F7] px-2 py-0.5 text-[10px] font-medium text-[#44546F]">
-                    {req.status}
+                    {formatRequestStatus(t, req.status)}
                   </span>
                 </button>
               ))}
@@ -246,18 +248,20 @@ export function HeaderInlineSearch() {
       )}
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2">
-        <button
-          type="button"
-          onClick={handleAskAi}
-          className="ax-pressable inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#DCEBFE]/70 px-3 py-1 text-[11px] font-semibold text-[#1D4ED8] hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
-        >
-          <IconSparkles size={13} />
-          <span className="truncate max-w-[180px]">
-            {query.trim()
-              ? t('portal.inlineSearch.askAiAbout', { query: query.trim() })
-              : t('portal.askAssistant')}
-          </span>
-        </button>
+        {assistantEnabled && (
+          <button
+            type="button"
+            onClick={handleAskAi}
+            className="ax-pressable inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#DCEBFE]/70 px-3 py-1 text-[11px] font-semibold text-[#1D4ED8] hover:bg-[#DCEBFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
+          >
+            <IconSparkles size={13} />
+            <span className="truncate max-w-[180px]">
+              {query.trim()
+                ? t('portal.inlineSearch.askAiAbout', { query: query.trim() })
+                : t('portal.askAssistant')}
+            </span>
+          </button>
+        )}
 
         <button
           type="button"

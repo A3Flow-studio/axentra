@@ -25,17 +25,32 @@ export class ApiError extends Error {
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (
+    init.body !== undefined &&
+    init.body !== null &&
+    !(init.body instanceof FormData) &&
+    !headers.has('Content-Type')
+  ) {
+    headers.set('Content-Type', 'application/json');
+  }
+
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init.headers || {}),
-    },
+    headers,
   });
 
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
+    const rawError = await response.text().catch(() => '');
+    let body: { error?: string; code?: string; retryAfterSec?: number } = {};
+    if (rawError.trim()) {
+      try {
+        body = JSON.parse(rawError) as typeof body;
+      } catch {
+        body = {};
+      }
+    }
     const retryHeader = Number(response.headers.get('Retry-After'));
     const retryAfterSec =
       typeof body.retryAfterSec === 'number'
@@ -55,5 +70,17 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     });
   }
 
-  return response.json() as Promise<T>;
+  if (
+    response.status === 204 ||
+    response.status === 205 ||
+    response.headers.get('content-length') === '0'
+  ) {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+  if (!text.trim()) {
+    return undefined as T;
+  }
+  return JSON.parse(text) as T;
 }

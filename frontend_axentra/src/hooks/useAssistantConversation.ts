@@ -7,6 +7,72 @@ import {
 } from '../api/assistantApi';
 import type { AssistantMessage, PortalConversation, PortalUser } from '../types/portal';
 
+export const MIN_QUESTION_LENGTH = 2;
+export const MAX_QUESTION_LENGTH = 1000;
+
+export type AssistantQuotaErrorCode =
+  | 'TENANT_DAILY_AI_LIMIT_EXCEEDED'
+  | 'GLOBAL_MONTHLY_AI_BUDGET_EXCEEDED'
+  | 'USER_HOURLY_AI_LIMIT_EXCEEDED'
+  | 'RATE_LIMITED';
+
+export type AssistantConversationError =
+  | { type: 'network' }
+  | { type: 'disabled'; message?: string }
+  | { type: 'validation'; reason: 'too_short' | 'too_long' | 'server'; message?: string }
+  | { type: 'quota'; code: AssistantQuotaErrorCode; retryAfterSec?: number; message?: string };
+
+export function formatRetryDelay(t: TFunction, retryAfterSec?: number): string | null {
+  if (!retryAfterSec || retryAfterSec <= 0) return null;
+  if (retryAfterSec >= 3600) {
+    return t('portal.assistant.limitRetryInHours', {
+      hours: Math.max(1, Math.round(retryAfterSec / 3600)),
+    });
+  }
+  if (retryAfterSec >= 60) {
+    return t('portal.assistant.limitRetryInMinutes', {
+      minutes: Math.max(1, Math.round(retryAfterSec / 60)),
+    });
+  }
+  return t('portal.assistant.limitRetryIn', { seconds: retryAfterSec });
+}
+
+export function getQuotaAlertCopy(
+  t: TFunction,
+  error: Extract<AssistantConversationError, { type: 'quota' }>
+): { title: string; body: string; retryHint: string | null } {
+  if (error.code === 'GLOBAL_MONTHLY_AI_BUDGET_EXCEEDED') {
+    return {
+      title: t('portal.assistant.monthlyBudgetTitle'),
+      body: t('portal.assistant.monthlyBudgetBody'),
+      retryHint: formatRetryDelay(t, error.retryAfterSec),
+    };
+  }
+  if (error.code === 'USER_HOURLY_AI_LIMIT_EXCEEDED' || error.code === 'RATE_LIMITED') {
+    return {
+      title: t('portal.assistant.hourlyLimitTitle'),
+      body: t('portal.assistant.hourlyLimitBody'),
+      retryHint: formatRetryDelay(t, error.retryAfterSec),
+    };
+  }
+  return {
+    title: t('portal.assistant.limitTitle'),
+    body: t('portal.assistant.limitBody'),
+    retryHint: formatRetryDelay(t, error.retryAfterSec),
+  };
+}
+
+export function getValidationErrorMessage(
+  t: TFunction,
+  error: Extract<AssistantConversationError, { type: 'validation' }>
+): string {
+  if (error.reason === 'too_short') return t('portal.assistant.validationTooShort');
+  if (error.reason === 'too_long') {
+    return t('portal.assistant.validationTooLong', { max: MAX_QUESTION_LENGTH });
+  }
+  return error.message || t('portal.assistant.validationInvalid');
+}
+
 interface UseAssistantConversationParams {
   slug: string;
   user: PortalUser;
@@ -26,10 +92,7 @@ export function useAssistantConversation({
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [conversations, setConversations] = useState<PortalConversation[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<{
-    type: 'quota' | 'network';
-    retryAfterSec?: number;
-  } | null>(null);
+  const [error, setError] = useState<AssistantConversationError | null>(null);
   const [failedQuestion, setFailedQuestion] = useState<string | null>(null);
 
   const epochRef = useRef(0);
@@ -126,10 +189,28 @@ export function useAssistantConversation({
     [conversations]
   );
 
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
+
   const submitQuestion = useCallback(
     async (rawText: string, { isRetry = false }: { isRetry?: boolean } = {}) => {
+      if (!enabled) {
+        setError({ type: 'disabled' });
+        return;
+      }
+
       const trimmed = rawText.trim();
       if (!trimmed || submittingRef.current) return;
+
+      if (trimmed.length < MIN_QUESTION_LENGTH) {
+        setError({ type: 'validation', reason: 'too_short' });
+        return;
+      }
+      if (trimmed.length > MAX_QUESTION_LENGTH) {
+        setError({ type: 'validation', reason: 'too_long' });
+        return;
+      }
 
       const requestEpoch = epochRef.current;
       submitAbortRef.current?.abort();
@@ -166,8 +247,41 @@ export function useAssistantConversation({
           setConversationId(result.conversationId);
         }
 
-        if (result.quotaRetryAfterSec !== undefined) {
-          setError({ type: 'quota', retryAfterSec: result.quotaRetryAfterSec });
+        if (result.errorCode === 'ASSISTANT_DISABLED') {
+          setError({ type: 'disabled', message: result.errorMessage });
+          return;
+        }
+
+        if (result.errorCode === 'VALIDATION_ERROR') {
+          setError({ type: 'validation', reason: 'server', message: result.errorMessage });
+          return;
+        }
+
+        if (
+          result.errorCode === 'TENANT_DAILY_AI_LIMIT_EXCEEDED' ||
+          result.errorCode === 'GLOBAL_MONTHLY_AI_BUDGET_EXCEEDED' ||
+          result.errorCode === 'USER_HOURLY_AI_LIMIT_EXCEEDED' ||
+          result.errorCode === 'RATE_LIMITED' ||
+          result.quotaRetryAfterSec !== undefined
+        ) {
+          const code: AssistantQuotaErrorCode =
+            result.errorCode === 'TENANT_DAILY_AI_LIMIT_EXCEEDED' ||
+            result.errorCode === 'GLOBAL_MONTHLY_AI_BUDGET_EXCEEDED' ||
+            result.errorCode === 'USER_HOURLY_AI_LIMIT_EXCEEDED'
+              ? result.errorCode
+              : 'RATE_LIMITED';
+          setError({
+            type: 'quota',
+            code,
+            retryAfterSec: result.quotaRetryAfterSec,
+            message: result.errorMessage,
+          });
+          setFailedQuestion(trimmed);
+          return;
+        }
+
+        if (!result.answer?.trim() && (!result.citations || result.citations.length === 0)) {
+          setError({ type: 'network' });
           setFailedQuestion(trimmed);
           return;
         }
@@ -225,7 +339,7 @@ export function useAssistantConversation({
         }
       }
     },
-    [slug, user, t, onQuestionAccepted]
+    [enabled, slug, user, t, onQuestionAccepted]
   );
 
   const buildEscalatePath = useCallback(
@@ -265,6 +379,7 @@ export function useAssistantConversation({
     error,
     failedQuestion,
     submitQuestion,
+    clearError,
     selectConversation,
     startNewConversation,
     buildEscalatePath,

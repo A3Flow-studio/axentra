@@ -1,5 +1,4 @@
-import { mockGetPortalHome, mockGetPortalMe } from '../mocks/handlers';
-import { apiFetch, USE_MOCK } from '../services/apiClient';
+import { apiFetch } from '../services/apiClient';
 import type { PortalArticle, PortalOrg, PortalRequest, PortalUser } from '../types/portal';
 
 export interface PortalMeResponse {
@@ -36,8 +35,9 @@ export async function getPortalMe(
   user: PortalUser,
   opts?: { signal?: AbortSignal }
 ): Promise<PortalMeResponse> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
     void opts?.signal;
+    const { mockGetPortalMe } = await import('../mocks/handlers');
     return mockGetPortalMe(user, slug);
   }
   return apiFetch<PortalMeResponse>(`/portal/${encodeURIComponent(slug)}/me`, {
@@ -50,7 +50,8 @@ export async function getPortalHome(
   user: PortalUser,
   opts?: { signal?: AbortSignal }
 ): Promise<PortalHomeResponse> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
+    const { mockGetPortalHome } = await import('../mocks/handlers');
     return mockGetPortalHome(user);
   }
   return apiFetch<PortalHomeResponse>(`/portal/${encodeURIComponent(slug)}/home`, {

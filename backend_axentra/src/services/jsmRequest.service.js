@@ -8,6 +8,7 @@ const MAX_REQUEST_LIMIT = 100;
 const MAX_TRANSCRIPT_CHARS = 3000;
 const TERMINAL_STATUS_PATTERN = /^(resolved|closed|done|canceled|cancelled|declined|completed|selesai|ditutup)$/i;
 const STATUS_REFRESH_MIN_INTERVAL_MS = 60_000;
+const FORCE_REFRESH_MIN_INTERVAL_MS = 5_000;
 const MAX_STATUS_REFRESH_PER_LIST = 10;
 
 export class JsmRequestError extends Error {
@@ -65,6 +66,8 @@ function buildUpstreamDescription({ detailsText, orgName, priority, transcript }
 
 export function formatClientRequest(row, extra = {}) {
   const createdIso = toIsoString(row.created_at);
+  const resolvedOrgName = extra.orgName || row.org_name || null;
+  const resolvedPriority = extra.priority || row.priority || null;
   return {
     id: row.id,
     conversationId: row.conversation_id ?? null,
@@ -72,7 +75,8 @@ export function formatClientRequest(row, extra = {}) {
     summary: row.summary,
     description: row.details || '',
     status: row.status,
-    ...(extra.orgName ? { orgName: extra.orgName } : {}),
+    ...(resolvedOrgName ? { orgName: resolvedOrgName } : {}),
+    ...(resolvedPriority ? { priority: resolvedPriority } : {}),
     ...(typeof extra.usedFallback === 'boolean' ? { usedFallback: extra.usedFallback } : {}),
     ...(typeof extra.demoSimulated === 'boolean' ? { demoSimulated: extra.demoSimulated } : {}),
     createdAt: createdIso,
@@ -103,6 +107,8 @@ export function createJsmRequestService({
   } = {}) {
     const cleanSummary = typeof summary === 'string' ? summary.trim() : '';
     const cleanDetails = typeof details === 'string' ? details.trim() : '';
+    const cleanOrgName = typeof orgName === 'string' && orgName.trim() ? orgName.trim() : null;
+    const cleanPriority = typeof priority === 'string' && priority.trim() ? priority.trim() : null;
 
     let transcript = '';
     if (conversationId != null) {
@@ -236,10 +242,12 @@ export function createJsmRequestService({
          summary,
          details,
          jsm_request_key,
-         status
+         status,
+         org_name,
+         priority
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, conversation_id, summary, details, jsm_request_key, status, created_at`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, conversation_id, summary, details, jsm_request_key, status, org_name, priority, created_at`,
       [
         tenantId,
         clientUserId,
@@ -248,6 +256,8 @@ export function createJsmRequestService({
         storedDetails || null,
         created.issueKey || null,
         created.status || 'Open',
+        cleanOrgName,
+        cleanPriority,
       ]
     );
 
@@ -259,7 +269,8 @@ export function createJsmRequestService({
 
     const saved = savedRes.rows[0];
     return formatClientRequest(saved, {
-      orgName: orgName ? String(orgName).trim() : null,
+      orgName: cleanOrgName,
+      priority: cleanPriority,
       usedFallback: Boolean(created.usedFallback),
       ...(demoSimulated ? { demoSimulated: true } : {}),
     });
@@ -269,10 +280,11 @@ export function createJsmRequestService({
     tenantId,
     clientUserId,
     limit = DEFAULT_REQUEST_LIMIT,
+    forceRefresh = false,
   } = {}) {
     const cappedLimit = clampRequestLimit(limit);
     const res = await queryFn(
-      `SELECT id, conversation_id, summary, details, jsm_request_key, status, created_at
+      `SELECT id, conversation_id, summary, details, jsm_request_key, status, org_name, priority, created_at
        FROM requests
        WHERE tenant_id = $1 AND client_user_id = $2
        ORDER BY created_at DESC, id DESC
@@ -281,7 +293,7 @@ export function createJsmRequestService({
     );
 
     const rows = res?.rows ?? [];
-    await refreshOpenRequestStatuses({ tenantId, rows });
+    await refreshOpenRequestStatuses({ tenantId, rows, forceRefresh });
     return {
       requests: rows.map((row) => formatClientRequest(row)),
     };
@@ -289,14 +301,17 @@ export function createJsmRequestService({
 
   // Best effort: the portal list shows the live JSM status instead of the status at creation time.
   // Any failure (no token, JSM down, deleted ticket) just leaves the stored status in place.
-  async function refreshOpenRequestStatuses({ tenantId, rows }) {
+  async function refreshOpenRequestStatuses({ tenantId, rows, forceRefresh = false }) {
+    const minIntervalMs = forceRefresh
+      ? FORCE_REFRESH_MIN_INTERVAL_MS
+      : STATUS_REFRESH_MIN_INTERVAL_MS;
     const candidates = rows
       .filter(
         (row) =>
           row.jsm_request_key &&
           !/^(DEMO-|PENDING)/i.test(row.jsm_request_key) &&
           !TERMINAL_STATUS_PATTERN.test(String(row.status || '')) &&
-          now() - (lastStatusCheck.get(row.jsm_request_key) ?? 0) > STATUS_REFRESH_MIN_INTERVAL_MS
+          now() - (lastStatusCheck.get(row.jsm_request_key) ?? 0) > minIntervalMs
       )
       .slice(0, MAX_STATUS_REFRESH_PER_LIST);
     if (candidates.length === 0) return;

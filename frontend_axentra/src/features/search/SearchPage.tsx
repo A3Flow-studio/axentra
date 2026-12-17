@@ -23,7 +23,7 @@ import { formatPortalDate, getBadgeTone } from '../../utils/portalHelpers';
 export function SearchPage() {
   const { t, i18n } = useTranslation();
   const slug = usePortalSlug();
-  const { user } = usePortalSession();
+  const { user, assistantEnabled } = usePortalSession();
   const { openAssistant } = usePortalUi();
   const [params, setParams] = useSearchParams();
   const initialQ = params.get('q') || '';
@@ -190,21 +190,27 @@ export function SearchPage() {
           description={t('portal.search.emptyDescription')}
           action={
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => openAssistant(activeQuery || undefined)}
-                className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
-              >
-                <IconSparkles size={14} />
-                <span>{t('portal.askAssistant')}</span>
-              </button>
+              {assistantEnabled && (
+                <button
+                  type="button"
+                  onClick={() => openAssistant(activeQuery || undefined)}
+                  className={buttonClassName({ variant: 'primary', size: 'sm', rounded: 'full' })}
+                >
+                  <IconSparkles size={14} />
+                  <span>{t('portal.askAssistant')}</span>
+                </button>
+              )}
               <Link
                 to={
                   activeQuery
                     ? `/portal/${slug}/requests?new=1&summary=${encodeURIComponent(activeQuery)}`
                     : `/portal/${slug}/requests?new=1`
                 }
-                className={buttonClassName({ variant: 'secondary', size: 'sm', rounded: 'full' })}
+                className={buttonClassName({
+                  variant: assistantEnabled ? 'secondary' : 'primary',
+                  size: 'sm',
+                  rounded: 'full',
+                })}
               >
                 <IconPlus size={14} />
                 <span>{t('portal.createRequest')}</span>

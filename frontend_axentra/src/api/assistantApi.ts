@@ -1,5 +1,4 @@
-import { mockAskAssistant, mockSearchArticles } from '../mocks/handlers';
-import { ApiError, apiFetch, USE_MOCK } from '../services/apiClient';
+import { ApiError, apiFetch } from '../services/apiClient';
 import { searchArticles } from './searchApi';
 import type {
   AssistantMessage,
@@ -7,6 +6,14 @@ import type {
   PortalConversation,
   PortalUser,
 } from '../types/portal';
+
+export type AssistantErrorCode =
+  | 'ASSISTANT_DISABLED'
+  | 'TENANT_DAILY_AI_LIMIT_EXCEEDED'
+  | 'GLOBAL_MONTHLY_AI_BUDGET_EXCEEDED'
+  | 'USER_HOURLY_AI_LIMIT_EXCEEDED'
+  | 'VALIDATION_ERROR'
+  | 'RATE_LIMITED';
 
 export interface AssistantAnswer {
   conversationId?: number;
@@ -17,6 +24,8 @@ export interface AssistantAnswer {
   canEscalate?: boolean;
   fallbackMode?: 'search_only';
   quotaRetryAfterSec?: number;
+  errorCode?: AssistantErrorCode;
+  errorMessage?: string;
 }
 
 interface RawConversationMessage {
@@ -49,7 +58,7 @@ export async function getConversations(
   slug: string,
   opts?: { limit?: number; signal?: AbortSignal }
 ): Promise<PortalConversation[]> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
     void opts?.signal;
     return [];
   }
@@ -92,8 +101,9 @@ export async function askAssistant(
   user: PortalUser,
   opts?: { conversationId?: number | null; signal?: AbortSignal }
 ): Promise<AssistantAnswer> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
     void opts?.signal;
+    const { mockAskAssistant } = await import('../mocks/handlers');
     const res = await mockAskAssistant(question, user);
     return {
       conversationId: opts?.conversationId ?? 1,
@@ -102,6 +112,9 @@ export async function askAssistant(
       answered: res.answered,
       fallbackMode: res.fallbackMode,
       quotaRetryAfterSec: res.quotaRetryAfterSec,
+      ...(res.quotaRetryAfterSec !== undefined
+        ? { errorCode: 'TENANT_DAILY_AI_LIMIT_EXCEEDED' as const }
+        : {}),
     };
   }
   try {
@@ -134,8 +147,38 @@ export async function askAssistant(
       fallbackMode: res.fallbackMode === 'search_only' ? 'search_only' : undefined,
     };
   } catch (err) {
-    if (err instanceof ApiError && (err.status === 429 || err.status === 403)) {
-      return { answer: '', citations: [], quotaRetryAfterSec: err.retryAfterSec };
+    if (err instanceof ApiError) {
+      if (err.status === 403) {
+        return {
+          answer: '',
+          citations: [],
+          errorCode: 'ASSISTANT_DISABLED',
+          errorMessage: err.message,
+        };
+      }
+      if (err.status === 429) {
+        const errorCode: AssistantErrorCode =
+          err.code === 'TENANT_DAILY_AI_LIMIT_EXCEEDED' ||
+          err.code === 'GLOBAL_MONTHLY_AI_BUDGET_EXCEEDED' ||
+          err.code === 'USER_HOURLY_AI_LIMIT_EXCEEDED'
+            ? err.code
+            : 'RATE_LIMITED';
+        return {
+          answer: '',
+          citations: [],
+          errorCode,
+          errorMessage: err.message,
+          quotaRetryAfterSec: err.retryAfterSec,
+        };
+      }
+      if (err.status === 400) {
+        return {
+          answer: '',
+          citations: [],
+          errorCode: 'VALIDATION_ERROR',
+          errorMessage: err.message,
+        };
+      }
     }
     throw err;
   }
@@ -148,8 +191,9 @@ export async function searchAssistantFallback(
   user: PortalUser,
   opts?: { signal?: AbortSignal }
 ): Promise<PortalArticle[]> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
     void opts?.signal;
+    const { mockSearchArticles } = await import('../mocks/handlers');
     return (await mockSearchArticles(question, user)).slice(0, 3);
   }
   return (await searchArticles(slug, question, user, { signal: opts?.signal })).slice(0, 3);

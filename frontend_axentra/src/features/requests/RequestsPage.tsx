@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { RequestsMasterDetailStage } from '../../components/requests/RequestsMasterDetailStage';
@@ -6,7 +6,14 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Chip } from '../../components/ui/Chip';
 import { FilterSelect } from '../../components/ui/FilterSelect';
-import { IconAlertCircle, IconBuilding, IconInbox, IconPlus } from '../../components/ui/Icons';
+import {
+  IconAlertCircle,
+  IconBuilding,
+  IconInbox,
+  IconPlus,
+  IconRefresh,
+  IconX,
+} from '../../components/ui/Icons';
 import { Input } from '../../components/ui/Input';
 import { Spinner } from '../../components/ui/Spinner';
 import { usePortalSession } from '../../context/PortalSessionContext';
@@ -16,6 +23,9 @@ import { USE_MOCK } from '../../services/apiClient';
 import type { PortalRequest } from '../../types/portal';
 
 type RequestPriority = 'High' | 'Normal' | 'Low';
+const SUMMARY_MIN = 3;
+const SUMMARY_MAX = 200;
+const DETAILS_MAX = 4000;
 
 export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) {
   const { t } = useTranslation();
@@ -24,9 +34,9 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
   const { user } = usePortalSession();
   const [searchParams] = useSearchParams();
 
-  const initialTicketParam = Number(searchParams.get('ticket'));
-  const initialSelectedId =
-    Number.isFinite(initialTicketParam) && initialTicketParam > 0 ? initialTicketParam : null;
+  const rawTicketParam = Number(searchParams.get('ticket'));
+  const focusedRequestId =
+    Number.isFinite(rawTicketParam) && rawTicketParam > 0 ? rawTicketParam : null;
   const rawConvId = Number(searchParams.get('conversationId'));
   const presetConversationId =
     Number.isInteger(rawConvId) && rawConvId > 0 ? rawConvId : undefined;
@@ -39,8 +49,10 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
 
   const [requests, setRequests] = useState<PortalRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const manualRefreshRef = useRef(false);
 
   const [showNewForm, setShowNewForm] = useState(openFormByDefault);
   const [selectedOrgName, setSelectedOrgName] = useState<string>(user.orgs[0]?.name || '');
@@ -49,11 +61,16 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
   const [priority, setPriority] = useState<RequestPriority>('Normal');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [focusedRequestId] = useState<number | null>(initialSelectedId);
 
   useEffect(() => {
     setSelectedOrgName(user.orgs[0]?.name || '');
   }, [user]);
+
+  useEffect(() => {
+    if (forceNew) {
+      setShowNewForm(true);
+    }
+  }, [forceNew]);
 
   useEffect(() => {
     if (searchParams.get('new') === '1') {
@@ -74,12 +91,22 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    setLoading(true);
+    const isManualRefresh = manualRefreshRef.current;
+    manualRefreshRef.current = false;
+
+    if (isManualRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setLoadError(false);
 
     const load = forceEmpty
       ? Promise.resolve([] as PortalRequest[])
-      : getUserRequests(slug, user, { signal: controller.signal });
+      : getUserRequests(slug, user, {
+          signal: controller.signal,
+          refresh: isManualRefresh,
+        });
 
     load
       .then((res) => {
@@ -90,7 +117,10 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
         setLoadError(true);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       });
 
     return () => {
@@ -99,16 +129,40 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
     };
   }, [user, slug, reloadKey, forceEmpty]);
 
+  function handleRefresh() {
+    if (loading || refreshing) return;
+    manualRefreshRef.current = true;
+    setReloadKey((k) => k + 1);
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!summary.trim()) return;
+    if (submitting) return;
+    const trimmedSummary = summary.trim();
+    const trimmedDetails = details.trim();
+    if (trimmedSummary.length < SUMMARY_MIN || trimmedSummary.length > SUMMARY_MAX) {
+      setSubmitError(
+        t('portal.requests.validationSummaryLength', {
+          min: SUMMARY_MIN,
+          max: SUMMARY_MAX,
+        })
+      );
+      return;
+    }
+    if (trimmedDetails.length > DETAILS_MAX) {
+      setSubmitError(
+        t('portal.requests.validationDetailsMax', { max: DETAILS_MAX })
+      );
+      return;
+    }
+
     setSubmitting(true);
     setSubmitError(null);
 
     try {
       const created = await createRequest(slug, user, {
-        summary,
-        details,
+        summary: trimmedSummary,
+        details: trimmedDetails,
         conversationId: presetConversationId,
         orgName: selectedOrgName || user.orgs[0]?.name,
         priority,
@@ -129,6 +183,8 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
   }
 
   const orgDisplay = user.orgs.map((o) => o.name).join(', ') || user.email;
+  const summaryLen = summary.trim().length;
+  const detailsLen = details.trim().length;
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -142,14 +198,29 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
           </p>
         </div>
 
-        <Button
-          variant={showNewForm ? 'secondary' : 'primary'}
-          rounded="full"
-          onClick={() => setShowNewForm((prev) => !prev)}
-        >
-          <IconPlus size={15} />
-          <span>{showNewForm ? t('portal.filters.reset') : t('portal.createRequest')}</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            rounded="full"
+            disabled={loading || refreshing}
+            onClick={handleRefresh}
+          >
+            <IconRefresh size={15} className={refreshing ? 'animate-spin' : undefined} />
+            <span>
+              {refreshing ? t('portal.requests.refreshing') : t('portal.requests.refresh')}
+            </span>
+          </Button>
+
+          <Button
+            variant={showNewForm ? 'secondary' : 'primary'}
+            rounded="full"
+            onClick={() => setShowNewForm((prev) => !prev)}
+          >
+            {showNewForm ? <IconX size={15} /> : <IconPlus size={15} />}
+            <span>{showNewForm ? t('portal.requests.cancel') : t('portal.createRequest')}</span>
+          </Button>
+        </div>
       </div>
 
       {showNewForm && (
@@ -201,15 +272,29 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
               </div>
             )}
 
-            <Input
-              id="req-summary"
-              required
-              label={t('portal.requests.summaryLabel')}
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              placeholder={t('portal.requests.summaryPlaceholder')}
-              disabled={submitting}
-            />
+            <div className="space-y-1">
+              <Input
+                id="req-summary"
+                required
+                label={t('portal.requests.summaryLabel')}
+                value={summary}
+                onChange={(e) => {
+                  setSummary(e.target.value);
+                  if (submitError) setSubmitError(null);
+                }}
+                placeholder={t('portal.requests.summaryPlaceholder')}
+                disabled={submitting}
+              />
+              {summaryLen > 160 && (
+                <p
+                  className={`text-right text-[11px] tabular-nums ${
+                    summaryLen > SUMMARY_MAX ? 'font-semibold text-[#B91C1C]' : 'text-[#5B6784]'
+                  }`}
+                >
+                  {summaryLen} / {SUMMARY_MAX}
+                </p>
+              )}
+            </div>
 
             <div className="space-y-1.5">
               <label
@@ -222,11 +307,23 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
                 id="req-details"
                 rows={3}
                 value={details}
-                onChange={(e) => setDetails(e.target.value)}
+                onChange={(e) => {
+                  setDetails(e.target.value);
+                  if (submitError) setSubmitError(null);
+                }}
                 placeholder={t('portal.requests.detailsPlaceholder')}
                 disabled={submitting}
                 className="w-full rounded-[12px] border border-[#8592A6] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#101C36] placeholder:text-[#5B6784] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CEB]"
               />
+              {detailsLen > 3500 && (
+                <p
+                  className={`text-right text-[11px] tabular-nums ${
+                    detailsLen > DETAILS_MAX ? 'font-semibold text-[#B91C1C]' : 'text-[#5B6784]'
+                  }`}
+                >
+                  {detailsLen} / {DETAILS_MAX}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -239,7 +336,8 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
                     <Chip
                       key={level}
                       active={priority === level}
-                      onClick={() => setPriority(level)}
+                      disabled={submitting}
+                      onClick={() => !submitting && setPriority(level)}
                     >
                       {t(`portal.requests.priority.${level}`)}
                     </Chip>

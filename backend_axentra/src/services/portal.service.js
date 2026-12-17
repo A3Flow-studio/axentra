@@ -2,6 +2,30 @@ import { query } from '../db/pool.js';
 import { createAudienceFilter } from './audienceFilter.service.js';
 
 const DEFAULT_CATEGORY = 'Knowledge Base';
+const CATEGORY_ACRONYMS = new Set(['vpn', 'api', 'sla', 'mfa', 'sso', 'jsm', 'kb', 'it']);
+
+/** Extracts an optional display topic from explicit `topic-*` or `cat-*` Confluence labels. */
+export function extractArticleCategory(rawLabels) {
+  if (!Array.isArray(rawLabels)) return DEFAULT_CATEGORY;
+  for (const raw of rawLabels) {
+    const norm = String(raw || '').trim().toLowerCase();
+    const prefix = norm.startsWith('topic-') ? 'topic-' : norm.startsWith('cat-') ? 'cat-' : null;
+    if (!prefix) continue;
+    const suffix = norm.slice(prefix.length).replaceAll('_', '-').trim();
+    if (!suffix) continue;
+    const formatted = suffix
+      .split('-')
+      .filter(Boolean)
+      .map((word) =>
+        CATEGORY_ACRONYMS.has(word)
+          ? word.toUpperCase()
+          : `${word.charAt(0).toUpperCase()}${word.slice(1)}`
+      )
+      .join(' ');
+    if (formatted) return formatted;
+  }
+  return DEFAULT_CATEGORY;
+}
 
 export function computeInitials(name, email) {
   const cleanName = typeof name === 'string' ? name.trim() : '';
@@ -85,7 +109,7 @@ export function formatPortalArticle(row, orgNameByCode = null, scopeHint = null)
     audienceBadge,
     ...(orgNames.length > 0 ? { orgName: orgNames.join(', ') } : {}),
     orgCodes,
-    category: DEFAULT_CATEGORY,
+    category: extractArticleCategory(row.raw_labels),
     readingMinutes: estimateReadingMinutes(bodyText),
     updatedAt: updatedAt instanceof Date ? updatedAt.toISOString() : String(updatedAt),
   };
@@ -171,7 +195,7 @@ export function createPortalService({
       audienceFilter.listVisibleArticles({ tenantId, orgIds, scope: 'public', limit: 20 }),
       loadOrgNameMap(tenantId, orgIds),
       queryFn(
-        `SELECT id, summary, details, jsm_request_key, status, created_at
+        `SELECT id, summary, details, jsm_request_key, status, org_name, priority, created_at
          FROM requests
          WHERE tenant_id = $1 AND client_user_id = $2
          ORDER BY created_at DESC, id DESC
@@ -191,6 +215,8 @@ export function createPortalService({
       summary: r.summary,
       description: r.details || '',
       status: r.status,
+      ...(r.org_name ? { orgName: r.org_name } : {}),
+      ...(r.priority ? { priority: r.priority } : {}),
       createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
       updatedAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
     }));

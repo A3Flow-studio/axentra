@@ -1,5 +1,4 @@
-import { mockRequestMagicLink } from '../mocks/handlers';
-import { ApiError, apiFetch, USE_MOCK, USE_REAL_AUTH_EMAIL } from '../services/apiClient';
+import { ApiError, apiFetch, USE_REAL_AUTH_EMAIL } from '../services/apiClient';
 import type { MagicLinkResult } from '../types/portal';
 
 export interface PublicPortalInfo {
@@ -17,7 +16,7 @@ export async function getPublicPortalInfo(
   if (!cleanSlug) {
     throw new ApiError('Portal not found', { status: 404 });
   }
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
     void opts?.signal;
     if (cleanSlug === 'nusa') {
       return {
@@ -43,7 +42,8 @@ export async function requestMagicLink(
   email: string,
   locale: string
 ): Promise<MagicLinkResult> {
-  if (!USE_REAL_AUTH_EMAIL) {
+  if (import.meta.env.VITE_USE_MOCK === 'true' && !USE_REAL_AUTH_EMAIL) {
+    const { mockRequestMagicLink } = await import('../mocks/handlers');
     return mockRequestMagicLink(email);
   }
   return apiFetch<MagicLinkResult>(`/portal/${encodeURIComponent(slug)}/auth/request-link`, {
@@ -86,7 +86,7 @@ export interface DemoPersona {
 
 /** Sample clients a visitor may sign in as. Empty unless the portal runs in demo mode (J07). */
 export async function getDemoPersonas(slug: string): Promise<DemoPersona[]> {
-  if (USE_MOCK) return [];
+  if (import.meta.env.VITE_USE_MOCK === 'true') return [];
   const res = await apiFetch<{ personas: DemoPersona[] }>(
     `/portal/${encodeURIComponent(slug)}/auth/demo-personas`
   );

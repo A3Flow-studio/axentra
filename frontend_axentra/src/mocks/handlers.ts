@@ -12,6 +12,7 @@ import type {
 
 const SIMULATED_DELAY_MS = 280;
 const EXTRA_REQUESTS: Record<number, PortalRequest[]> = {};
+const MOCK_ARTICLE_FEEDBACK = new Map<string, { helpful: boolean; createdAt: string }>();
 let nextRequestSeq = 200;
 
 function delay(ms = SIMULATED_DELAY_MS): Promise<void> {
@@ -92,12 +93,22 @@ export async function mockGetArticleById(
   return match;
 }
 
+export function mockGetArticleFeedback(
+  articleId: number,
+  userId = 0
+): { helpful: boolean; createdAt: string } | null {
+  return MOCK_ARTICLE_FEEDBACK.get(`${userId}:${articleId}`) ?? null;
+}
+
 export async function mockSubmitArticleFeedback(
-  _articleId: number,
-  _helpful: boolean
-): Promise<{ ok: boolean }> {
+  articleId: number,
+  helpful: boolean,
+  userId = 0
+): Promise<{ ok: boolean; helpful: boolean; createdAt: string }> {
   await delay(200);
-  return { ok: true };
+  const record = { helpful, createdAt: new Date().toISOString() };
+  MOCK_ARTICLE_FEEDBACK.set(`${userId}:${articleId}`, record);
+  return { ok: true, ...record };
 }
 
 export async function mockGetPortalMe(

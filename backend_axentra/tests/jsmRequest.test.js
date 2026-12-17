@@ -92,7 +92,8 @@ function createInMemoryRequestDb() {
     }
 
     if (sql.includes('INSERT INTO requests')) {
-      const [tenantId, clientUserId, conversationId, summary, details, jsmKey, status] = params;
+      const [tenantId, clientUserId, conversationId, summary, details, jsmKey, status, orgName, priority] =
+        params;
       const row = {
         id: ++reqSeq,
         tenant_id: tenantId,
@@ -102,6 +103,8 @@ function createInMemoryRequestDb() {
         details,
         jsm_request_key: jsmKey,
         status,
+        org_name: orgName ?? null,
+        priority: priority ?? null,
         created_at: new Date(Date.now() + reqSeq * 1000).toISOString(),
       };
       state.requests.push(row);
@@ -262,6 +265,7 @@ test('A05: POST & GET /portal/:slug/requests validates inputs, escalates to JSM 
     assert.equal(ciciReq.status, 201);
     assert.equal(ciciReq.body.usedFallback, true);
     assert.equal(ciciReq.body.orgName, 'PT Beta');
+    assert.equal(ciciReq.body.priority, 'High');
     assert.equal(ciciReq.body.jsmRequestKey, 'SUP-13');
     // Fallback call omitted raiseOnBehalfOf and prefixed reporter identity
     const lastCall = capturedJsmCalls[capturedJsmCalls.length - 1];
@@ -274,6 +278,8 @@ test('A05: POST & GET /portal/:slug/requests validates inputs, escalates to JSM 
     assert.equal(ciciList.status, 200);
     assert.equal(ciciList.body.requests.length, 1);
     assert.equal(ciciList.body.requests[0].jsmRequestKey, 'SUP-13');
+    assert.equal(ciciList.body.requests[0].orgName, 'PT Beta');
+    assert.equal(ciciList.body.requests[0].priority, 'High');
 
     activeUserRef.clientUser = { id: 101, email: 'bima@alfa.example', name: 'Bima Pratama', orgIds: [10] };
     const bimaList = await requestJson(baseUrl, '/portal/nusa/requests');

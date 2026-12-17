@@ -346,6 +346,7 @@ export function createPortalRouter({
         tenantId: req.tenant.id,
         clientUserId: req.clientUser.id,
         limit: req.query?.limit,
+        forceRefresh: req.query?.refresh === '1' || req.query?.refresh === 'true',
       });
       return res.status(200).json(payload);
     } catch (err) {

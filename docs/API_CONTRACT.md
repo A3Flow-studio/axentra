@@ -23,10 +23,11 @@ Semua endpoint `/forge/*` wajib melewati middleware `verifyFit` (validasi Bearer
 | `POST` | `/forge/admin/demo/clear` | Hapus data demo tanpa menyentuh data asli |
 
 ## 3. Portal Klien Endpoints (`/portal/:slug/*`)
-Endpoint selain `/auth/request-link` dan `/auth/verify` wajib melewati middleware `requireSession` (cookie `httpOnly`).
+Endpoint publik (`/public-info`, `/auth/request-link`, `/auth/verify`, `/auth/demo-personas`, `/auth/demo-login`, `/auth/logout`) dapat dipanggil tanpa cookie sesi; endpoint lainnya wajib melewati middleware `requireSession` (cookie `httpOnly`).
 
 | Method | Path | Deskripsi |
 |---|---|---|
+| `GET` | `/portal/:slug/public-info` | Metadata publik portal (slug, judul, bahasa default, status demo) atau `404` bila slug tidak terdaftar |
 | `POST` | `/portal/:slug/auth/request-link` | Kirim magic link (respons selalu netral untuk email dikenal/tidak dikenal) |
 | `GET` | `/portal/:slug/auth/verify` | Verifikasi token sekali pakai & set cookie sesi |
 | `GET` | `/portal/:slug/auth/demo-personas` | Daftar persona demo (kosong bila bukan tenant `demo_mode`) |
@@ -34,10 +35,10 @@ Endpoint selain `/auth/request-link` dan `/auth/verify` wajib melewati middlewar
 | `POST` | `/portal/:slug/auth/logout` | Hapus sesi & cookie |
 | `GET` | `/portal/:slug/me` | Data pengguna, daftar organisasi, & bahasa |
 | `GET` | `/portal/:slug/home` | Konten beranda (artikel organisasi, umum, permintaan terakhir) |
-| `GET` | `/portal/:slug/search?q=` | Pencarian artikel tersaring oleh `audienceFilter` |
-| `GET` | `/portal/:slug/articles/:id` | Detail artikel (mengembalikan `404` jika tidak berhak atau tidak ada) |
+| `GET` | `/portal/:slug/search?q=&limit=` | Pencarian artikel tersaring oleh `audienceFilter` (`limit` opsional) |
+| `GET` | `/portal/:slug/articles/:id` | Detail artikel + status feedback tersimpan (`404` jika tidak berhak atau tidak ada) |
 | `POST` | `/portal/:slug/articles/:id/feedback` | Kirim umpan balik `helpful: boolean` |
-| `POST` | `/portal/:slug/chat` | Kirim pertanyaan ke asisten AI (hanya konteks tersaring) |
-| `GET` | `/portal/:slug/conversations` | Riwayat percakapan klien |
-| `POST` | `/portal/:slug/requests` | Buat permintaan (eskalasi) ke JSM |
-| `GET` | `/portal/:slug/requests` | Daftar permintaan & statusnya |
+| `POST` | `/portal/:slug/chat` | Kirim pertanyaan ke asisten AI (mendukung `conversationId` multi-turn, konteks tersaring) |
+| `GET` | `/portal/:slug/conversations?limit=` | Riwayat percakapan klien (`limit` opsional) |
+| `POST` | `/portal/:slug/requests` | Buat permintaan (eskalasi) ke JSM (mendukung `conversationId`, `orgName`, `priority`) |
+| `GET` | `/portal/:slug/requests?limit=&refresh=1` | Daftar permintaan & statusnya (`refresh=1` menyegarkan status live dari JSM) |

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import type { ScopeFilter } from '../../context/PortalSessionContext';
+import { usePortalSession, type ScopeFilter } from '../../context/PortalSessionContext';
 import { usePortalUi } from '../../context/PortalUiContext';
 import type { PortalArticle, PortalRequest, PortalUser } from '../../types/portal';
 import { EASE_OUT_EXPO } from '../../utils/motionPresets';
@@ -23,10 +23,17 @@ const SHORT_CATEGORY_LABELS: Record<string, string> = {
   'Account access': 'Access',
   'Developer API': 'API',
   'SLA & Support': 'SLA',
+  'Knowledge Base': 'KB',
+  General: 'General',
 };
 
 function formatCategoryShortLabel(category: string): string {
-  return SHORT_CATEGORY_LABELS[category] ?? category.split('&')[0].trim().slice(0, 8);
+  const mapped = SHORT_CATEGORY_LABELS[category];
+  if (mapped) return mapped;
+  const primary = category.split('&')[0].trim();
+  if (primary.length <= 10) return primary;
+  const firstWord = primary.split(/\s+/)[0] || primary;
+  return firstWord.length <= 10 ? firstWord : `${firstWord.slice(0, 9)}…`;
 }
 
 interface PortalOverviewCardsProps {
@@ -57,6 +64,7 @@ export function PortalOverviewCards({
   onSelectCategory,
 }: PortalOverviewCardsProps) {
   const { t } = useTranslation();
+  const { assistantEnabled } = usePortalSession();
   const { openAssistant } = usePortalUi();
 
   const allArticles = useMemo(
@@ -390,14 +398,16 @@ export function PortalOverviewCards({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => openAssistant()}
-            className="ax-pressable mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#101C36] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1B2B4B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0]"
-          >
-            <IconSparkles size={13} className="text-[#37C9D0]" />
-            <span>{t('portal.overview.askAiNow')}</span>
-          </button>
+          {assistantEnabled && (
+            <button
+              type="button"
+              onClick={() => openAssistant()}
+              className="ax-pressable mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#101C36] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1B2B4B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#37C9D0]"
+            >
+              <IconSparkles size={13} className="text-[#37C9D0]" />
+              <span>{t('portal.overview.askAiNow')}</span>
+            </button>
+          )}
         </div>
       </div>
     </section>

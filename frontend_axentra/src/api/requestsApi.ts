@@ -1,9 +1,4 @@
-import {
-  mockCreateRequest,
-  mockGetUserRequests,
-  type CreateRequestInput as MockCreateRequestInput,
-} from '../mocks/handlers';
-import { apiFetch, USE_MOCK } from '../services/apiClient';
+import { apiFetch } from '../services/apiClient';
 import type { PortalRequest, PortalUser } from '../types/portal';
 
 export interface CreateRequestInput {
@@ -22,14 +17,19 @@ export interface CreateRequestInput {
 export async function getUserRequests(
   slug: string,
   user: PortalUser,
-  opts?: { signal?: AbortSignal }
+  opts?: { signal?: AbortSignal; refresh?: boolean; limit?: number }
 ): Promise<PortalRequest[]> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
     void opts?.signal;
+    const { mockGetUserRequests } = await import('../mocks/handlers');
     return mockGetUserRequests(user);
   }
+  const params = new URLSearchParams();
+  if (opts?.refresh) params.set('refresh', '1');
+  if (opts?.limit && opts.limit > 0) params.set('limit', String(opts.limit));
+  const qs = params.toString() ? `?${params.toString()}` : '';
   const res = await apiFetch<{ requests: PortalRequest[] }>(
-    `/portal/${encodeURIComponent(slug)}/requests`,
+    `/portal/${encodeURIComponent(slug)}/requests${qs}`,
     { signal: opts?.signal }
   );
   return res.requests;
@@ -41,14 +41,14 @@ export async function createRequest(
   input: CreateRequestInput
 ): Promise<PortalRequest> {
   const summary = input.summary.trim();
-  if (USE_MOCK) {
-    const payload: MockCreateRequestInput = {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
+    const { mockCreateRequest } = await import('../mocks/handlers');
+    return mockCreateRequest(user, {
       summary,
       description: input.details?.trim() || undefined,
       orgName: input.orgName,
       priority: input.priority ?? 'Normal',
-    };
-    return mockCreateRequest(user, payload);
+    });
   }
   const res = await apiFetch<PortalRequest | { request: PortalRequest }>(
     `/portal/${encodeURIComponent(slug)}/requests`,

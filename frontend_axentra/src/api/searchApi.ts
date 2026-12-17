@@ -1,7 +1,4 @@
-import {
-  mockSearchArticles,
-} from '../mocks/handlers';
-import { apiFetch, USE_MOCK } from '../services/apiClient';
+import { apiFetch } from '../services/apiClient';
 import type { PortalArticle, PortalUser } from '../types/portal';
 
 /**
@@ -14,7 +11,8 @@ export async function searchArticles(
   user: PortalUser,
   opts?: { signal?: AbortSignal }
 ): Promise<PortalArticle[]> {
-  if (USE_MOCK) {
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
+    const { mockSearchArticles } = await import('../mocks/handlers');
     return mockSearchArticles(query, user);
   }
   const res = await apiFetch<{ articles: PortalArticle[] }>(
