@@ -30,6 +30,7 @@ modules:
       resource: admin-ui
       title: Axentra Admin
       route: axentra-admin
+      icon: resource:admin-ui;Axentra.svg
       resolver:
         endpoint: kb-endpoint-admin
 

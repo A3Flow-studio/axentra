@@ -84,7 +84,7 @@ export function App() {
         <div className="w-full max-w-[1260px] px-4 pt-3.5 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <BrandMark size={22} />
+              <BrandMark size={26} />
               <span className="text-base font-semibold tracking-tight text-[#172B4D]">Axentra</span>
               <span className="rounded-[4px] bg-[#E9F2FF] px-2 py-0.5 text-[11px] font-medium text-[#0C66E4]">
                 Admin Console
