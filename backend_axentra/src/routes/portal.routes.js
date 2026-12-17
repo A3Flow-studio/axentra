@@ -63,6 +63,7 @@ function validateChatBody(req, res, next) {
         field === 'conversationId'
           ? 'conversationId must be a valid conversation id'
           : 'question must be between 2 and 1000 characters',
+      code: 'VALIDATION_ERROR',
     });
   }
   req.validatedChatBody = parsed.data;
@@ -139,7 +140,11 @@ export function createPortalRouter({
         token: req.query?.token,
       });
       if (!result.ok) {
-        return res.status(400).json({ ok: false, error: 'Sign-in link is invalid or has expired.' });
+        return res.status(400).json({
+          ok: false,
+          error: 'Sign-in link is invalid or has expired.',
+          code: 'INVALID_MAGIC_LINK',
+        });
       }
 
       const cookieOptions = {
@@ -173,7 +178,10 @@ export function createPortalRouter({
       const email = typeof req.body?.email === 'string' ? req.body.email : '';
       const result = await createDemoSessionFn({ tenantSlug: req.params.slug, email });
       if (!result.ok) {
-        return res.status(404).json({ error: 'Demo sign-in is not available for this portal.' });
+        return res.status(404).json({
+          error: 'Demo sign-in is not available for this portal.',
+          code: 'DEMO_UNAVAILABLE',
+        });
       }
 
       res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
@@ -222,7 +230,10 @@ export function createPortalRouter({
   router.patch('/me', async (req, res, next) => {
     const parsed = updateMeBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: 'preferredLanguage must be en or id' });
+      return res.status(400).json({
+        error: 'preferredLanguage must be en or id',
+        code: 'VALIDATION_ERROR',
+      });
     }
     try {
       const updated = await portalService.updateUserPreferences({
@@ -231,7 +242,7 @@ export function createPortalRouter({
         preferredLanguage: parsed.data.preferredLanguage,
       });
       if (!updated) {
-        return res.status(404).json({ error: 'User not found' });
+        return res.status(404).json({ error: 'User not found', code: 'USER_NOT_FOUND' });
       }
       return res.status(200).json(updated);
     } catch (err) {
@@ -275,7 +286,7 @@ export function createPortalRouter({
         articleId: req.params.id,
       });
       if (!detail) {
-        return res.status(404).json({ error: 'Article not found' });
+        return res.status(404).json({ error: 'Article not found', code: 'ARTICLE_NOT_FOUND' });
       }
       return res.status(200).json(detail);
     } catch (err) {
@@ -286,7 +297,7 @@ export function createPortalRouter({
   router.post('/articles/:id/feedback', async (req, res, next) => {
     const parsed = feedbackBodySchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: 'helpful must be a boolean' });
+      return res.status(400).json({ error: 'helpful must be a boolean', code: 'VALIDATION_ERROR' });
     }
 
     try {
@@ -298,7 +309,7 @@ export function createPortalRouter({
         helpful: parsed.data.helpful,
       });
       if (!result) {
-        return res.status(404).json({ error: 'Article not found' });
+        return res.status(404).json({ error: 'Article not found', code: 'ARTICLE_NOT_FOUND' });
       }
       return res.status(200).json(result);
     } catch (err) {
@@ -316,7 +327,7 @@ export function createPortalRouter({
         conversationId: req.validatedChatBody.conversationId ?? null,
       });
       if (!result) {
-        return res.status(404).json({ error: 'Conversation not found' });
+        return res.status(404).json({ error: 'Conversation not found', code: 'CONVERSATION_NOT_FOUND' });
       }
       return res.status(200).json(result);
     } catch (err) {
@@ -342,6 +353,7 @@ export function createPortalRouter({
     if (!parsed.success) {
       return res.status(400).json({
         error: describeRequestValidationError(parsed.error),
+        code: 'VALIDATION_ERROR',
       });
     }
 
@@ -356,7 +368,7 @@ export function createPortalRouter({
         priority: parsed.data.priority ?? null,
       });
       if (!created) {
-        return res.status(404).json({ error: 'Conversation not found' });
+        return res.status(404).json({ error: 'Conversation not found', code: 'CONVERSATION_NOT_FOUND' });
       }
       return res.status(201).json(created);
     } catch (err) {

@@ -21,6 +21,7 @@ import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { createRequest, getUserRequests } from '../../api/requestsApi';
 import { USE_MOCK } from '../../services/apiClient';
 import type { PortalRequest } from '../../types/portal';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 type RequestPriority = 'High' | 'Normal' | 'Low';
 const SUMMARY_MIN = 3;
@@ -182,9 +183,7 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
         `/portal/${encodeURIComponent(slug)}/requests/success${successQs ? `?${successQs}` : ''}`
       );
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : t('portal.requests.errorLoading')
-      );
+      setSubmitError(getFriendlyErrorMessage(err, t, { context: 'request' }));
     } finally {
       setSubmitting(false);
     }

@@ -18,9 +18,9 @@ export type AssistantQuotaErrorCode =
 
 export type AssistantConversationError =
   | { type: 'network' }
-  | { type: 'disabled'; message?: string }
-  | { type: 'validation'; reason: 'too_short' | 'too_long' | 'server'; message?: string }
-  | { type: 'quota'; code: AssistantQuotaErrorCode; retryAfterSec?: number; message?: string };
+  | { type: 'disabled' }
+  | { type: 'validation'; reason: 'too_short' | 'too_long' | 'server' }
+  | { type: 'quota'; code: AssistantQuotaErrorCode; retryAfterSec?: number };
 
 export function formatRetryDelay(t: TFunction, retryAfterSec?: number): string | null {
   if (!retryAfterSec || retryAfterSec <= 0) return null;
@@ -70,7 +70,7 @@ export function getValidationErrorMessage(
   if (error.reason === 'too_long') {
     return t('portal.assistant.validationTooLong', { max: MAX_QUESTION_LENGTH });
   }
-  return error.message || t('portal.assistant.validationInvalid');
+  return t('portal.assistant.validationInvalid');
 }
 
 interface UseAssistantConversationParams {
@@ -256,12 +256,12 @@ export function useAssistantConversation({
         }
 
         if (result.errorCode === 'ASSISTANT_DISABLED') {
-          setError({ type: 'disabled', message: result.errorMessage });
+          setError({ type: 'disabled' });
           return;
         }
 
         if (result.errorCode === 'VALIDATION_ERROR') {
-          setError({ type: 'validation', reason: 'server', message: result.errorMessage });
+          setError({ type: 'validation', reason: 'server' });
           return;
         }
 
@@ -282,7 +282,6 @@ export function useAssistantConversation({
             type: 'quota',
             code,
             retryAfterSec: result.quotaRetryAfterSec,
-            message: result.errorMessage,
           });
           setFailedQuestion(trimmed);
           return;

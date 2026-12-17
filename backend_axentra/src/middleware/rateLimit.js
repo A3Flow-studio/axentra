@@ -56,6 +56,7 @@ export function rateLimit({
   max = 20,
   keyGenerator = (req) => extractClientIp(req),
   message = 'Too many requests, please try again later.',
+  code = undefined,
   now = () => Date.now(),
   log = defaultLogger,
   pruneIntervalMs = windowMs,
@@ -77,7 +78,9 @@ export function rateLimit({
     if (entry.count > max) {
       res.setHeader('Retry-After', String(retryAfterSec));
       log.warn({ key: hashForLog(key), count: entry.count, max, retryAfterSec }, 'Rate limit exceeded');
-      return res.status(429).json({ error: message });
+      return res.status(429).json(
+        code ? { error: message, code, retryAfterSec } : { error: message }
+      );
     }
 
     return next();
@@ -166,5 +169,6 @@ export function createRequestRateLimiter({
     keyGenerator: (req) =>
       `req:${req.tenant?.id ?? 'unknown'}:${req.clientUser?.id ?? extractClientIp(req)}`,
     message: 'Hourly support request limit reached. Please wait before submitting another request.',
+    code: 'REQUEST_RATE_LIMITED',
   });
 }

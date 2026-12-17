@@ -16,6 +16,7 @@ import { usePortalSession } from '../../context/PortalSessionContext';
 import { usePortalSlug } from '../../hooks/usePortalSlug';
 import { requestMagicLink } from '../../api/authApi';
 import { ApiError } from '../../services/apiClient';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 import { isValidWorkEmail } from '../../utils/portalHelpers';
 
 export function InvalidLinkPage() {
@@ -59,9 +60,7 @@ export function InvalidLinkPage() {
       if (err instanceof ApiError && err.status === 429) {
         setCountdown(err.retryAfterSec ?? 60);
       } else {
-        setErrorMessage(
-          err instanceof Error && err.message ? err.message : t('portal.sendLinkError')
-        );
+        setErrorMessage(getFriendlyErrorMessage(err, t, { context: 'login' }));
       }
     } finally {
       setSubmitting(false);
