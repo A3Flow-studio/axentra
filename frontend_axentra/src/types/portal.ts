@@ -50,5 +50,21 @@ export interface AssistantMessage {
   citations?: PortalArticle[];
   kind?: 'answer' | 'fallback';
   answered?: boolean;
+  conversationId?: number;
   createdAt: string;
+}
+
+export interface PortalConversationEscalation {
+  id: number;
+  summary: string;
+  jsmRequestKey: string | null;
+  status: string;
+  createdAt: string;
+}
+
+export interface PortalConversation {
+  id: number;
+  createdAt: string;
+  messages: AssistantMessage[];
+  escalation: PortalConversationEscalation | null;
 }

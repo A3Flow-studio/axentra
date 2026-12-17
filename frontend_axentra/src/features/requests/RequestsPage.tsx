@@ -27,6 +27,9 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
   const initialTicketParam = Number(searchParams.get('ticket'));
   const initialSelectedId =
     Number.isFinite(initialTicketParam) && initialTicketParam > 0 ? initialTicketParam : null;
+  const rawConvId = Number(searchParams.get('conversationId'));
+  const presetConversationId =
+    Number.isInteger(rawConvId) && rawConvId > 0 ? rawConvId : undefined;
   const presetSummary = searchParams.get('summary') || searchParams.get('title') || '';
   const presetDetails = searchParams.get('details') || '';
   const openFormByDefault =
@@ -106,6 +109,7 @@ export function RequestsPage({ forceNew = false }: { forceNew?: boolean } = {}) 
       const created = await createRequest(slug, user, {
         summary,
         details,
+        conversationId: presetConversationId,
         orgName: selectedOrgName || user.orgs[0]?.name,
         priority,
       });

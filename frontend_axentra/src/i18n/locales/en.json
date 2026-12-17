@@ -196,7 +196,9 @@
       "limitBody": "Your organization has reached its AI assistant limit for today. You can still search guides or open a support request.",
       "limitRetryIn": "Try again in about {{seconds}} seconds.",
       "closePanel": "Close assistant",
-      "clearChat": "Clear",
+      "clearChat": "New chat",
+      "historyLabel": "History",
+      "escalatedTag": "Ticket {{key}}",
       "openLabel": "Open AI Assistant",
       "prompts": {
         "vpn": "How do I enable MFA for organization VPN?",

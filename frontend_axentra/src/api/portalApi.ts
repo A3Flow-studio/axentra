@@ -31,11 +31,18 @@ export interface PortalHomeResponse {
  * I05 portal data access behind stable functions.
  * UI components must call these instead of branching mock/real inline.
  */
-export async function getPortalMe(slug: string, user: PortalUser): Promise<PortalMeResponse> {
+export async function getPortalMe(
+  slug: string,
+  user: PortalUser,
+  opts?: { signal?: AbortSignal }
+): Promise<PortalMeResponse> {
   if (USE_MOCK) {
+    void opts?.signal;
     return mockGetPortalMe(user, slug);
   }
-  return apiFetch<PortalMeResponse>(`/portal/${encodeURIComponent(slug)}/me`);
+  return apiFetch<PortalMeResponse>(`/portal/${encodeURIComponent(slug)}/me`, {
+    signal: opts?.signal,
+  });
 }
 
 export async function getPortalHome(

@@ -196,7 +196,9 @@
       "limitBody": "Organisasi Anda telah mencapai batas asisten AI hari ini. Anda masih bisa mencari panduan atau membuat permintaan bantuan.",
       "limitRetryIn": "Coba lagi dalam sekitar {{seconds}} detik.",
       "closePanel": "Tutup asisten",
-      "clearChat": "Bersihkan",
+      "clearChat": "Chat baru",
+      "historyLabel": "Riwayat",
+      "escalatedTag": "Tiket {{key}}",
       "openLabel": "Buka Asisten AI",
       "prompts": {
         "vpn": "Bagaimana cara mengaktifkan MFA untuk VPN organisasi?",

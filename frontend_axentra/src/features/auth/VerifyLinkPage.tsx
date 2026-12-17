@@ -19,11 +19,18 @@ function verifyTokenOnce(slug: string, token: string): Promise<VerifyLinkResult>
     return existing;
   }
 
-  const request = verifyMagicLink(slug, token).finally(() => {
-    window.setTimeout(() => {
+  const request = verifyMagicLink(slug, token).then(
+    (res) => {
+      window.setTimeout(() => {
+        inFlightVerifications.delete(key);
+      }, 3000);
+      return res;
+    },
+    (err) => {
       inFlightVerifications.delete(key);
-    }, 3000);
-  });
+      throw err;
+    }
+  );
 
   inFlightVerifications.set(key, request);
   return request;
@@ -51,22 +58,25 @@ export function VerifyLinkPage() {
 
     let cancelled = false;
     verifyTokenOnce(slug, token)
-      .then((res) => {
+      .then(async (res) => {
         if (cancelled) return;
         if (res.ok) {
           setVerified(true);
-          setVerifiedSession({
+          const resolvedSlug = res.tenantSlug || slug;
+          await setVerifiedSession({
             email: res.email,
-            tenantSlug: res.tenantSlug || slug,
+            tenantSlug: resolvedSlug,
           });
-          navigate(`/portal/${slug}`, { replace: true });
+          if (!cancelled) {
+            navigate(`/portal/${encodeURIComponent(resolvedSlug)}`, { replace: true });
+          }
         } else {
-          navigate(`/portal/${slug}/invalid-link`, { replace: true });
+          navigate(`/portal/${encodeURIComponent(slug)}/invalid-link`, { replace: true });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          navigate(`/portal/${slug}/invalid-link`, { replace: true });
+          navigate(`/portal/${encodeURIComponent(slug)}/invalid-link`, { replace: true });
         }
       });
 

@@ -9,6 +9,7 @@ import type { PortalRequest, PortalUser } from '../types/portal';
 export interface CreateRequestInput {
   summary: string;
   details?: string;
+  conversationId?: number;
   orgName?: string;
   priority?: 'High' | 'Normal' | 'Low';
 }
@@ -56,6 +57,9 @@ export async function createRequest(
       body: JSON.stringify({
         summary,
         description: input.details?.trim() || undefined,
+        ...(input.conversationId && input.conversationId > 0
+          ? { conversationId: input.conversationId }
+          : {}),
         orgName: input.orgName || user.orgs[0]?.name,
         priority: input.priority ?? 'Normal',
       }),
