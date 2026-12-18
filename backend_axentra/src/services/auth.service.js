@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { EmailDeliveryError, sendMagicLinkEmail } from '../clients/email.client.js';
+import { logger } from '../config/logger.js';
 import { isValidEmailAddress, stripTrailingChar } from '../utils/stringSafety.js';
 
 export const SESSION_COOKIE_NAME = 'axentra_session';
@@ -158,14 +159,30 @@ export async function requestMagicLink(
       [clientUser.id, tokenHash, expiresAt.toISOString()],
     );
 
-    await sendEmailFn({
-      to: normalizedEmail,
-      portalTitle: tenant.portal_title || 'Axentra Client Portal',
-      magicLinkUrl,
-      expiresInMinutes: MAGIC_LINK_TTL_MINUTES,
-      locale,
-      idempotencyKey: `magic-${tokenHash.slice(0, 24)}`,
-    });
+    try {
+      await sendEmailFn({
+        to: normalizedEmail,
+        portalTitle: tenant.portal_title || 'Axentra Client Portal',
+        magicLinkUrl,
+        expiresInMinutes: MAGIC_LINK_TTL_MINUTES,
+        locale,
+        idempotencyKey: `magic-${tokenHash.slice(0, 24)}`,
+      });
+    } catch (err) {
+      // Only registered addresses reach this point, so passing the failure on would reveal who is registered,
+      // and the provider's message can name the sender's own account. Production logs it and stays neutral.
+      if (!isProd) throw err;
+      logger.error(
+        {
+          event: 'magic_link_delivery_failed',
+          tenantId: tenant.id,
+          code: err?.code || null,
+          providerStatus: err?.status || null,
+          errMessage: err?.message || 'Unknown error',
+        },
+        'Magic link email was not delivered'
+      );
+    }
 
     return {
       ok: true,

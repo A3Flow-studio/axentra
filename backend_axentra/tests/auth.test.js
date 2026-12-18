@@ -458,3 +458,21 @@ test('AUD-02: users without any organization cannot request a link, and lose liv
   assert.equal(res.ok, true, 'response stays neutral');
   assert.equal(sent.length, 1, 'no second email is sent');
 });
+
+test('production request-link stays neutral when the email provider rejects the message', async () => {
+  const queryFn = async (sql) => {
+    if (sql.includes('FROM tenants')) return { rows: [{ id: 1, slug: 'nusa', portal_title: 'Nusa' }] };
+    if (sql.includes('FROM client_users')) return { rows: [{ id: 7, email: 'ana@client.test' }] };
+    return { rows: [] };
+  };
+  const sendEmailFn = async () => {
+    throw Object.assign(new Error('You can only send testing emails to owner@example.com'), { status: 403 });
+  };
+  const input = { tenantSlug: 'nusa', email: 'ana@client.test' };
+
+  const res = await requestMagicLink(input, { queryFn, sendEmailFn, nodeEnv: 'production' });
+  assert.equal(res.ok, true);
+  assert.equal(res.message, NEUTRAL_RESPONSE_MESSAGE);
+
+  await assert.rejects(requestMagicLink(input, { queryFn, sendEmailFn, nodeEnv: 'development' }), /testing emails/);
+});
