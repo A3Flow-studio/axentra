@@ -2,19 +2,21 @@ import { useState, type FormEvent } from 'react';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button } from '../../components/ui/Button';
 import { IconCheck, IconRefresh } from '../../components/ui/Icons';
+import { InlineConfirmBar } from '../../components/ui/InlineConfirmBar';
 import type {
+  AdminNavigateFn,
   AdminOverview,
-  AdminTab,
   SyncSummary,
   WizardConfig,
 } from '../../types/admin';
 import { saveWizardSettings, triggerInitialSync } from '../../services/forgeRemote';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 interface WizardSectionProps {
   overview: AdminOverview;
   onConfigUpdated: (config: WizardConfig) => void;
   onSyncCompleted: (summary: SyncSummary) => void;
-  onNavigate: (tab: AdminTab) => void;
+  onNavigate: AdminNavigateFn;
 }
 
 const STEP_META = [
@@ -37,66 +39,83 @@ export function WizardSection({
   const [syncSummary, setSyncSummary] = useState<SyncSummary | null>(overview.lastSyncSummary);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
   const [slugError, setSlugError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
-  const [confirmedRisk, setConfirmedRisk] = useState<string | null>(null);
+  const [pendingRisk, setPendingRisk] = useState<{
+    message: string;
+    nextStep: number;
+    payload: WizardConfig;
+  } | null>(null);
 
   const currentMeta = STEP_META[step - 1];
   const progressPct = (step / STEP_META.length) * 100;
 
-  async function persistAndGo(nextStep: number, overrideConfig?: WizardConfig) {
-    const payload = overrideConfig ?? config;
+  function goToStep(nextStep: number) {
+    setPendingRisk(null);
+    setErrorMessage(null);
+    setTitleError(null);
+    setSlugError(null);
+    setStep(nextStep);
+  }
 
-    // After setup, changing the space or the slug has consequences: a new space removes every
-    // article of the old one on the next sync, and a new slug breaks every existing portal link.
-    // (Inline two-step confirmation: modal dialogs are blocked inside the Forge iframe.)
-    if (overview.setupCompleted) {
-      const spaceChanged = payload.kbSpaceId !== overview.config.kbSpaceId;
-      const slugChanged = payload.slug !== overview.config.slug;
-      if (spaceChanged || slugChanged) {
-        const riskKey = `${payload.kbSpaceId}|${payload.slug}`;
-        if (confirmedRisk !== riskKey) {
-          setConfirmedRisk(riskKey);
-          setErrorMessage(
-            [
-              spaceChanged
-                ? 'You are changing the Confluence space: on the next sync, articles from the previous space are removed from the portal.'
-                : null,
-              slugChanged
-                ? 'You are changing the portal slug: existing portal links and sign-in links stop working.'
-                : null,
-              'Press Continue again to confirm.',
-            ]
-              .filter(Boolean)
-              .join(' ')
-          );
-          return;
-        }
-      }
-    }
-
+  async function saveAndAdvance(nextStep: number, payload: WizardConfig) {
     setSaving(true);
+    setPendingRisk(null);
     setErrorMessage(null);
     try {
       const { data } = await saveWizardSettings(payload);
       setConfig(data);
       onConfigUpdated(data);
-      setStep(nextStep);
+      goToStep(nextStep);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to save configuration.');
+      setErrorMessage(getFriendlyErrorMessage(err, 'wizard'));
     } finally {
       setSaving(false);
     }
+  }
+
+  async function persistAndGo(nextStep: number, overrideConfig?: WizardConfig) {
+    const payload = overrideConfig ?? config;
+
+    if (overview.setupCompleted) {
+      const spaceChanged = payload.kbSpaceId !== overview.config.kbSpaceId;
+      const jsmChanged = payload.jsmProjectKey !== overview.config.jsmProjectKey;
+      const slugChanged = payload.slug !== overview.config.slug;
+      const warnings = [
+        spaceChanged
+          ? 'Changing the Confluence space removes articles from the previous space on the next sync.'
+          : null,
+        jsmChanged
+          ? 'Changing the JSM project updates synced client organizations on the next sync.'
+          : null,
+        slugChanged
+          ? 'Changing the portal slug stops existing portal links and sign-in links from working.'
+          : null,
+      ].filter((w): w is string => Boolean(w));
+
+      if (warnings.length > 0) {
+        setPendingRisk({
+          message: warnings.join(' '),
+          nextStep,
+          payload,
+        });
+        return;
+      }
+    }
+
+    await saveAndAdvance(nextStep, payload);
   }
 
   function handleStep3Submit(e: FormEvent) {
     e.preventDefault();
     const cleanedSlug = config.slug.trim().toLowerCase();
     if (!config.portalTitle.trim()) {
-      setSlugError('Enter a portal display name.');
+      setTitleError('Enter a portal display name.');
       return;
     }
+    setTitleError(null);
     if (!SLUG_PATTERN.test(cleanedSlug)) {
       setSlugError('Use lowercase letters, numbers, and hyphens only (for example: nusa).');
       return;
@@ -119,7 +138,7 @@ export function WizardSection({
       onSyncCompleted(data);
       setCompleted(true);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Synchronization failed. Try again.');
+      setErrorMessage(getFriendlyErrorMessage(err, 'sync'));
     } finally {
       setSyncing(false);
     }
@@ -132,13 +151,13 @@ export function WizardSection({
     <section aria-labelledby="wizard-heading" className="max-w-2xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-medium text-[#44546F]">
+          <p className="text-xs font-medium tabular-nums text-ax-text-subtle">
             Step {step} of {STEP_META.length}
           </p>
-          <h1 id="wizard-heading" className="mt-0.5 text-xl font-semibold text-[#172B4D]">
+          <h1 id="wizard-heading" className="mt-0.5 text-xl font-semibold text-ax-text">
             {currentMeta.title}
           </h1>
-          <p className="mt-1 text-sm text-[#44546F]">{currentMeta.description}</p>
+          <p className="mt-1 text-sm text-ax-text-subtle">{currentMeta.description}</p>
         </div>
         {overview.setupCompleted && (
           <Button variant="subtle" size="sm" onClick={() => onNavigate('overview')}>
@@ -154,10 +173,10 @@ export function WizardSection({
         aria-valuemin={1}
         aria-valuemax={STEP_META.length}
         aria-label={`Setup step ${step} of ${STEP_META.length}`}
-        className="h-1 w-full overflow-hidden rounded-full bg-[#DFE1E6]"
+        className="h-1 w-full overflow-hidden rounded-full bg-ax-border"
       >
         <div
-          className="h-full bg-[#0C66E4] transition-all duration-200"
+          className="h-full bg-ax-accent transition-[width] duration-200"
           style={{ width: `${progressPct}%` }}
         />
       </div>
@@ -165,10 +184,21 @@ export function WizardSection({
       {errorMessage && (
         <div
           role="alert"
-          className="rounded-[3px] border border-[#FFD5D2] bg-[#FFECEB] px-3.5 py-2.5 text-xs text-[#AE2E24]"
+          className="rounded-[4px] border border-ax-danger-border bg-ax-danger-bg px-3.5 py-2.5 text-xs text-ax-danger-text"
         >
           {errorMessage}
         </div>
+      )}
+
+      {pendingRisk && (
+        <InlineConfirmBar
+          title="Confirm workspace configuration change"
+          message={pendingRisk.message}
+          confirmLabel="Confirm & continue"
+          busy={saving}
+          onConfirm={() => void saveAndAdvance(pendingRisk.nextStep, pendingRisk.payload)}
+          onCancel={() => setPendingRisk(null)}
+        />
       )}
 
       {/* Step 1: Compact Confluence Space list */}
@@ -177,14 +207,14 @@ export function WizardSection({
           {overview.spaces.length > 0 ? (
             <fieldset>
               <legend className="sr-only">Confluence space</legend>
-              <div className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6] bg-white">
+              <div className="divide-y divide-ax-border rounded-[4px] border border-ax-border bg-ax-surface">
                 {overview.spaces.map((space) => {
                   const selected = config.kbSpaceId === space.id;
                   return (
                     <label
                       key={space.id}
                       className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${
-                        selected ? 'bg-[#E9F2FF]/60' : 'hover:bg-[#F7F8F9]'
+                        selected ? 'bg-ax-accent-subtle/60' : 'hover:bg-ax-subtle'
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
@@ -193,12 +223,15 @@ export function WizardSection({
                           name="kbSpaceId"
                           value={space.id}
                           checked={selected}
-                          onChange={() => setConfig({ ...config, kbSpaceId: space.id })}
-                          className="h-4 w-4 accent-[#0C66E4]"
+                          onChange={() => {
+                            setPendingRisk(null);
+                            setConfig({ ...config, kbSpaceId: space.id });
+                          }}
+                          className="h-4 w-4 accent-ax-accent"
                         />
-                        <span className="truncate font-medium text-[#172B4D]">{space.name}</span>
+                        <span className="truncate font-medium text-ax-text">{space.name}</span>
                       </span>
-                      <span className="shrink-0 text-xs text-[#44546F] tabular-nums">
+                      <span className="shrink-0 text-xs text-ax-text-subtle tabular-nums">
                         {space.key}{typeof space.pageCount === 'number' ? ` · ${space.pageCount} pages` : ''}
                       </span>
                     </label>
@@ -207,25 +240,37 @@ export function WizardSection({
               </div>
             </fieldset>
           ) : (
-            <div className="space-y-2 rounded-[3px] border border-[#DFE1E6] bg-white p-4">
-              <p className="text-xs text-[#44546F]">
+            <div className="space-y-2 rounded-[4px] border border-ax-border bg-ax-surface p-4">
+              <p className="text-xs text-ax-text-subtle">
                 No Confluence spaces were returned automatically. Enter the numeric Confluence space ID manually.
               </p>
-              <label htmlFor="manual-space-id" className="block text-xs font-semibold text-[#172B4D]">
-                Confluence Space ID
+              <label htmlFor="manual-space-id" className="block text-xs font-semibold text-ax-text">
+                Confluence Space ID <span className="text-ax-danger-text" aria-hidden="true">*</span>
               </label>
               <input
                 id="manual-space-id"
+                name="kbSpaceIdManual"
                 type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                required
+                aria-describedby="manual-space-id-help"
                 value={config.kbSpaceId}
-                onChange={(e) => setConfig({ ...config, kbSpaceId: e.target.value })}
+                onChange={(e) => {
+                  setPendingRisk(null);
+                  setConfig({ ...config, kbSpaceId: e.target.value });
+                }}
                 placeholder="e.g. 65538"
-                className="h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                className="h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-sm tabular-nums text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
               />
+              <p id="manual-space-id-help" className="text-xs text-ax-text-subtlest">
+                Numeric ID found in Confluence Space Settings → Space details or the Confluence REST URL.
+              </p>
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 border-t border-[#DFE1E6] pt-4">
+          <div className="flex items-center justify-end gap-2 border-t border-ax-border pt-4">
             <Button disabled={!config.kbSpaceId.trim() || saving} onClick={() => void persistAndGo(2)}>
               {saving ? 'Saving…' : 'Continue'}
             </Button>
@@ -239,14 +284,14 @@ export function WizardSection({
           {overview.jsmProjects.length > 0 ? (
             <fieldset>
               <legend className="sr-only">Jira Service Management project</legend>
-              <div className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6] bg-white">
+              <div className="divide-y divide-ax-border rounded-[4px] border border-ax-border bg-ax-surface">
                 {overview.jsmProjects.map((project) => {
                   const selected = config.jsmProjectKey === project.key;
                   return (
                     <label
                       key={project.id}
                       className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${
-                        selected ? 'bg-[#E9F2FF]/60' : 'hover:bg-[#F7F8F9]'
+                        selected ? 'bg-ax-accent-subtle/60' : 'hover:bg-ax-subtle'
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
@@ -255,18 +300,19 @@ export function WizardSection({
                           name="jsmProjectKey"
                           value={project.key}
                           checked={selected}
-                          onChange={() =>
+                          onChange={() => {
+                            setPendingRisk(null);
                             setConfig({
                               ...config,
                               jsmProjectKey: project.key,
                               jsmServiceDeskId: project.serviceDeskId,
-                            })
-                          }
-                          className="h-4 w-4 accent-[#0C66E4]"
+                            });
+                          }}
+                          className="h-4 w-4 accent-ax-accent"
                         />
-                        <span className="truncate font-medium text-[#172B4D]">{project.name}</span>
+                        <span className="truncate font-medium text-ax-text">{project.name}</span>
                       </span>
-                      <span className="shrink-0 text-xs text-[#44546F] tabular-nums">
+                      <span className="shrink-0 text-xs text-ax-text-subtle tabular-nums">
                         {project.key}{typeof project.orgCount === 'number' ? ` · ${project.orgCount} organizations` : ''}
                       </span>
                     </label>
@@ -275,28 +321,34 @@ export function WizardSection({
               </div>
             </fieldset>
           ) : (
-            <div className="space-y-3 rounded-[3px] border border-[#DFE1E6] bg-white p-4">
-              <p className="text-xs text-[#44546F]">
+            <div className="space-y-3 rounded-[4px] border border-ax-border bg-ax-surface p-4">
+              <p className="text-xs text-ax-text-subtle">
                 No Jira Service Management service desks were detected on this site. Enter a JSM project key manually or skip JSM setup for now.
               </p>
               <div>
-                <label htmlFor="manual-jsm-key" className="block text-xs font-semibold text-[#172B4D]">
+                <label htmlFor="manual-jsm-key" className="block text-xs font-semibold text-ax-text">
                   JSM Project Key (optional)
                 </label>
                 <input
                   id="manual-jsm-key"
+                  name="jsmProjectKeyManual"
                   type="text"
+                  autoComplete="off"
+                  spellCheck={false}
                   value={config.jsmProjectKey}
-                  onChange={(e) => setConfig({ ...config, jsmProjectKey: e.target.value })}
+                  onChange={(e) => {
+                    setPendingRisk(null);
+                    setConfig({ ...config, jsmProjectKey: e.target.value });
+                  }}
                   placeholder="e.g. SUP"
-                  className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                  className="mt-1 h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-sm text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
                 />
               </div>
             </div>
           )}
 
-          <div className="flex items-center justify-between border-t border-[#DFE1E6] pt-4">
-            <Button variant="subtle" onClick={() => setStep(1)}>
+          <div className="flex items-center justify-between border-t border-ax-border pt-4">
+            <Button variant="subtle" onClick={() => goToStep(1)}>
               Back
             </Button>
             <div className="flex items-center gap-2">
@@ -324,29 +376,40 @@ export function WizardSection({
       {/* Step 3: Compact Portal Identity form */}
       {step === 3 && (
         <form onSubmit={handleStep3Submit} className="space-y-4" noValidate>
-          <div className="space-y-4 rounded-[3px] border border-[#DFE1E6] bg-white p-4">
+          <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
             <div>
-              <label htmlFor="portal-title" className="block text-xs font-semibold text-[#172B4D]">
-                Portal display name
+              <label htmlFor="portal-title" className="block text-xs font-semibold text-ax-text">
+                Portal display name <span className="text-ax-danger-text" aria-hidden="true">*</span>
               </label>
               <input
                 id="portal-title"
                 name="portalTitle"
                 type="text"
+                autoComplete="off"
                 required
                 value={config.portalTitle}
-                onChange={(e) => setConfig({ ...config, portalTitle: e.target.value })}
-                placeholder="Nusa Support Portal"
-                className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                aria-invalid={Boolean(titleError)}
+                aria-describedby={titleError ? 'portal-title-error' : undefined}
+                onChange={(e) => {
+                  setTitleError(null);
+                  setConfig({ ...config, portalTitle: e.target.value });
+                }}
+                placeholder="Acme Support Portal"
+                className="mt-1 h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-sm text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
               />
+              {titleError && (
+                <p id="portal-title-error" role="alert" className="mt-1 text-xs text-ax-danger-text">
+                  {titleError}
+                </p>
+              )}
             </div>
 
             <div>
-              <label htmlFor="portal-slug" className="block text-xs font-semibold text-[#172B4D]">
-                Portal URL slug
+              <label htmlFor="portal-slug" className="block text-xs font-semibold text-ax-text">
+                Portal URL slug <span className="text-ax-danger-text" aria-hidden="true">*</span>
               </label>
-              <div className="mt-1 flex items-center rounded-[3px] border border-[#DFE1E6] focus-within:border-[#0C66E4] focus-within:ring-1 focus-within:ring-[#0C66E4]">
-                <span className="select-none border-r border-[#DFE1E6] bg-[#F7F8F9] px-2.5 py-1.5 text-xs text-[#44546F]">
+              <div className="mt-1 flex items-center rounded-[4px] border border-ax-border-control focus-within:border-ax-accent focus-within:ring-1 focus-within:ring-ax-accent">
+                <span className="select-none border-r border-ax-border-control bg-ax-subtle px-2.5 py-1.5 text-xs text-ax-text-subtle">
                   /portal/
                 </span>
                 <input
@@ -359,26 +422,28 @@ export function WizardSection({
                   value={config.slug}
                   onChange={(e) => {
                     setSlugError(null);
+                    setPendingRisk(null);
                     setConfig({ ...config, slug: e.target.value });
                   }}
                   placeholder="nusa"
                   aria-invalid={Boolean(slugError)}
-                  className="h-9 w-full min-w-0 px-2.5 text-sm text-[#172B4D] focus:outline-none"
+                  aria-describedby={slugError ? 'portal-slug-error' : 'portal-slug-help'}
+                  className="h-9 w-full min-w-0 px-2.5 text-sm text-ax-text focus:outline-none"
                 />
               </div>
               {slugError ? (
-                <p role="alert" className="mt-1 text-xs text-[#AE2E24]">
+                <p id="portal-slug-error" role="alert" className="mt-1 text-xs text-ax-danger-text">
                   {slugError}
                 </p>
               ) : (
-                <p className="mt-1 text-xs text-[#626F86]">
+                <p id="portal-slug-help" className="mt-1 text-xs text-ax-text-subtlest">
                   Client sign-in URL: <code className="font-mono">/portal/{config.slug || 'slug'}</code>
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="default-lang" className="block text-xs font-semibold text-[#172B4D]">
+              <label htmlFor="default-lang" className="block text-xs font-semibold text-ax-text">
                 Default language
               </label>
               <select
@@ -388,7 +453,7 @@ export function WizardSection({
                 onChange={(e) =>
                   setConfig({ ...config, defaultLanguage: e.target.value as 'en' | 'id' })
                 }
-                className="mt-1 h-9 w-full max-w-xs rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                className="mt-1 h-9 w-full max-w-xs rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-sm text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
               >
                 <option value="en">English</option>
                 <option value="id">Bahasa Indonesia</option>
@@ -396,8 +461,8 @@ export function WizardSection({
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-[#DFE1E6] pt-4">
-            <Button variant="subtle" onClick={() => setStep(2)}>
+          <div className="flex items-center justify-between border-t border-ax-border pt-4">
+            <Button variant="subtle" onClick={() => goToStep(2)}>
               Back
             </Button>
             <Button type="submit" disabled={saving}>
@@ -410,22 +475,26 @@ export function WizardSection({
       {/* Step 4: Compact Review & Initial Sync */}
       {step === 4 && (
         <div className="space-y-4">
-          <dl className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] text-sm">
-            <div className="flex items-center justify-between px-4 py-2.5">
-              <dt className="text-xs font-medium text-[#44546F]">Confluence space</dt>
-              <dd className="font-medium text-[#172B4D]">
+          <dl className="divide-y divide-ax-border rounded-[4px] border border-ax-border bg-ax-subtle text-sm">
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">Confluence space</dt>
+              <dd className="min-w-0 truncate text-right font-medium text-ax-text">
                 {selectedSpace ? `${selectedSpace.name} (${selectedSpace.key})` : config.kbSpaceId}
               </dd>
             </div>
-            <div className="flex items-center justify-between px-4 py-2.5">
-              <dt className="text-xs font-medium text-[#44546F]">JSM project</dt>
-              <dd className="font-medium text-[#172B4D]">
-                {selectedProject ? `${selectedProject.name} (${selectedProject.key})` : config.jsmProjectKey}
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">JSM project</dt>
+              <dd className="min-w-0 truncate text-right font-medium text-ax-text">
+                {selectedProject
+                  ? `${selectedProject.name} (${selectedProject.key})`
+                  : config.jsmProjectKey || 'Not configured'}
               </dd>
             </div>
-            <div className="flex items-center justify-between px-4 py-2.5">
-              <dt className="text-xs font-medium text-[#44546F]">Portal URL</dt>
-              <dd className="font-mono text-xs text-[#172B4D]">/portal/{config.slug}</dd>
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">Portal URL</dt>
+              <dd className="min-w-0 truncate text-right font-mono text-xs text-ax-text">
+                /portal/{config.slug}
+              </dd>
             </div>
           </dl>
 
@@ -433,13 +502,13 @@ export function WizardSection({
             <div
               role="status"
               aria-live="polite"
-              className="space-y-3 rounded-[3px] border border-[#BAF3DB] bg-[#DCFFF1] p-4 text-sm text-[#172B4D]"
+              className="space-y-3 rounded-[4px] border border-ax-success-border bg-ax-success-bg p-4 text-sm text-ax-text"
             >
-              <div className="flex items-center gap-2 font-semibold text-[#216E4E]">
+              <div className="flex items-center gap-2 font-semibold text-ax-success-text">
                 <IconCheck size={16} />
                 <span>Setup complete</span>
               </div>
-              <p className="text-xs text-[#172B4D]">
+              <p className="text-xs text-ax-text">
                 Synchronized <strong>{syncSummary.articlesFound} pages</strong> and{' '}
                 <strong>{syncSummary.orgsFound} organizations</strong>.{' '}
                 {syncSummary.unlabeledCount > 0 && (
@@ -457,8 +526,8 @@ export function WizardSection({
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between border-t border-[#DFE1E6] pt-4">
-              <Button variant="subtle" onClick={() => setStep(3)}>
+            <div className="flex items-center justify-between border-t border-ax-border pt-4">
+              <Button variant="subtle" onClick={() => goToStep(3)}>
                 Back
               </Button>
               <Button disabled={syncing} onClick={() => void handleRunSync()}>

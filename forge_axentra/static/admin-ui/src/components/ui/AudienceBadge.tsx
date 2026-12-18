@@ -2,7 +2,7 @@ export type LozengeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
 export function resolveLabelTone(label: string): LozengeTone {
   const lower = label.toLowerCase();
-  if (lower === 'aud-all' || lower === 'general' || lower === 'public') return 'success';
+  if (lower === 'aud-all' || lower === 'all clients' || lower === 'general' || lower === 'public') return 'success';
   if (lower === 'aud-internal' || lower === 'internal') return 'neutral';
   if (lower.startsWith('aud-org-') || lower.includes('only')) return 'info';
   return 'neutral';
@@ -27,16 +27,16 @@ export function AudienceBadge({
 }) {
   const resolved = tone ?? resolveLabelTone(label);
   const styles: Record<LozengeTone, string> = {
-    neutral: 'bg-[#F1F2F4] text-[#44546F]',
-    info: 'bg-[#E9F2FF] text-[#0055CC]',
-    success: 'bg-[#DCFFF1] text-[#216E4E]',
-    warning: 'bg-[#FFF7D6] text-[#974F0C]',
-    danger: 'bg-[#FFECEB] text-[#AE2E24]',
+    neutral: 'bg-ax-neutral-bg text-ax-text-subtle',
+    info: 'bg-ax-accent-subtle text-ax-info-text',
+    success: 'bg-ax-success-bg text-ax-success-text',
+    warning: 'bg-ax-warning-bg text-ax-warning-text',
+    danger: 'bg-ax-danger-bg text-ax-danger-text',
   };
 
   return (
     <span
-      className={`inline-flex items-center rounded-[3px] px-1.5 py-0.5 text-[11px] font-semibold leading-4 whitespace-nowrap ${styles[resolved]}`}
+      className={`inline-flex items-center rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold leading-4 whitespace-nowrap ${styles[resolved]}`}
     >
       {label}
     </span>

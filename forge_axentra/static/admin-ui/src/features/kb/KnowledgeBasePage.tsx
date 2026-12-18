@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AudienceBadge,
   formatAudienceDisplay,
@@ -7,12 +7,12 @@ import {
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import {
+  IconAlert,
   IconCheck,
   IconExternalLink,
   IconFileText,
   IconGrid,
   IconList,
-  IconLock,
   IconMinus,
   IconRefresh,
   IconSearch,
@@ -26,31 +26,36 @@ import {
 } from '../../services/forgeRemote';
 import type {
   AdminArticle,
+  AdminNavigateFn,
+  AdminNavigateOptions,
   AdminOverview,
-  AdminTab,
   ClientOrg,
+  KbStatusFilter,
   UnansweredQuestionGroup,
 } from '../../types/admin';
+import { canOrgReadArticle } from '../../utils/audienceFilter';
+import { formatDate, formatDateTime } from '../../utils/formatDate';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
+import { openExternalUrl, safeExternalUrl } from '../../utils/urlSafety';
 
-type StatusFilter = 'all' | 'unlabeled' | 'visible' | 'internal';
 type ViewMode = 'table' | 'matrix';
 
 interface KnowledgeBasePageProps {
   overview: AdminOverview;
   syncing: boolean;
+  syncVersion?: number;
+  initialNavOptions?: AdminNavigateOptions | null;
+  navNonce?: number;
   onSyncNow: () => void;
-  onNavigate: (tab: AdminTab) => void;
-}
-
-function canOrgReadArticle(article: AdminArticle, orgCode: string): boolean {
-  const labels = article.rawLabels.map((l) => l.toLowerCase());
-  if (labels.includes('aud-internal')) return false;
-  return labels.includes('aud-all') || labels.includes(`aud-org-${orgCode.toLowerCase()}`);
+  onNavigate: AdminNavigateFn;
 }
 
 export function KnowledgeBasePage({
   overview,
   syncing,
+  syncVersion = 0,
+  initialNavOptions,
+  navNonce = 0,
   onSyncNow,
   onNavigate,
 }: KnowledgeBasePageProps) {
@@ -58,14 +63,36 @@ export function KnowledgeBasePage({
   const [orgs, setOrgs] = useState<ClientOrg[]>([]);
   const [questions, setQuestions] = useState<UnansweredQuestionGroup[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<KbStatusFilter>(
+    initialNavOptions?.kbStatusFilter ?? 'all'
+  );
   const [orgFilter, setOrgFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('table');
-  const [showUnanswered, setShowUnanswered] = useState(false);
+  const [showUnanswered, setShowUnanswered] = useState(
+    Boolean(initialNavOptions?.kbExpandUnanswered)
+  );
+  const unansweredRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!navNonce || !initialNavOptions) return;
+    if (initialNavOptions.kbStatusFilter) {
+      setStatusFilter(initialNavOptions.kbStatusFilter);
+    }
+    if (initialNavOptions.kbExpandUnanswered) {
+      setShowUnanswered(true);
+      window.requestAnimationFrame(() => {
+        unansweredRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+  }, [navNonce, initialNavOptions]);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError(null);
     Promise.all([fetchAdminArticles(), fetchAdminOrgs(), fetchUnansweredQuestions()])
       .then(([articlesRes, orgsRes, questionsRes]) => {
         if (!active) return;
@@ -73,13 +100,18 @@ export function KnowledgeBasePage({
         setOrgs(orgsRes.data.orgs);
         setQuestions(questionsRes.data);
       })
+      .catch((err) => {
+        if (active) {
+          setLoadError(getFriendlyErrorMessage(err, 'kb'));
+        }
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey, syncVersion]);
 
   const selectedSpace = overview.spaces.find((s) => s.id === overview.config.kbSpaceId);
   const unlabeledCount = useMemo(
@@ -94,15 +126,20 @@ export function KnowledgeBasePage({
     () => articles.filter((a) => a.visibility === 'visible').length,
     [articles]
   );
+  const unmatchedCount = useMemo(
+    () => articles.filter((a) => a.visibility === 'hidden_unmatched').length,
+    [articles]
+  );
 
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return articles.filter((article) => {
       if (statusFilter === 'unlabeled' && article.visibility !== 'hidden_unlabeled') return false;
+      if (statusFilter === 'unmatched' && article.visibility !== 'hidden_unmatched') return false;
       if (statusFilter === 'visible' && article.visibility !== 'visible') return false;
       if (statusFilter === 'internal' && article.visibility !== 'hidden_internal') return false;
 
-      if (orgFilter !== 'all' && !canOrgReadArticle(article, orgFilter)) return false;
+      if (orgFilter !== 'all' && !canOrgReadArticle(article.rawLabels, orgFilter)) return false;
 
       if (q && !article.title.toLowerCase().includes(q)) return false;
       return true;
@@ -140,36 +177,36 @@ export function KnowledgeBasePage({
 
       {/* 3 Compact Summary Cards */}
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-[6px] border border-[#DFE1E6] bg-white px-4 py-3">
-          <div className="text-xs font-medium text-[#44546F]">Confluence space</div>
-          <div className="mt-1 truncate text-sm font-semibold text-[#172B4D]">
+        <div className="min-w-0 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3">
+          <div className="text-xs font-medium text-ax-text-subtle">Confluence space</div>
+          <div className="mt-1 truncate text-sm font-semibold text-ax-text">
             {selectedSpace ? selectedSpace.name : overview.config.kbSpaceId}
           </div>
-          <div className="mt-0.5 text-xs text-[#626F86] tabular-nums">
+          <div className="mt-0.5 text-xs text-ax-text-subtlest tabular-nums">
             {selectedSpace ? `${selectedSpace.key} · ${totalPages} pages` : `${totalPages} pages`}
           </div>
         </div>
 
-        <div className="rounded-[6px] border border-[#DFE1E6] bg-white px-4 py-3">
-          <div className="text-xs font-medium text-[#44546F]">Visible in portal</div>
-          <div className="mt-1 text-lg font-semibold tabular-nums text-[#172B4D]">
+        <div className="min-w-0 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3">
+          <div className="text-xs font-medium text-ax-text-subtle">Visible in portal</div>
+          <div className="mt-1 text-lg font-semibold tabular-nums text-ax-text">
             {visibleCount}{' '}
-            <span className="text-xs font-normal text-[#626F86]">of {articles.length} pages</span>
+            <span className="text-xs font-normal text-ax-text-subtlest">of {articles.length} pages</span>
           </div>
-          <div className="mt-0.5 text-xs text-[#626F86]">
+          <div className="mt-0.5 text-xs tabular-nums text-ax-text-subtlest">
             {overview.lastSyncAt
-              ? `Synced ${new Date(overview.lastSyncAt).toLocaleString()}`
+              ? `Synced ${formatDateTime(overview.lastSyncAt)}`
               : 'Not yet synced'}
           </div>
         </div>
 
-        <div className="rounded-[6px] border border-[#DFE1E6] bg-white px-4 py-3">
-          <div className="text-xs font-medium text-[#44546F]">Hidden (default deny)</div>
-          <div className="mt-1 text-lg font-semibold tabular-nums text-[#172B4D]">
-            {unlabeledCount + internalCount}
+        <div className="min-w-0 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3">
+          <div className="text-xs font-medium text-ax-text-subtle">Hidden (default deny)</div>
+          <div className="mt-1 text-lg font-semibold tabular-nums text-ax-text">
+            {unlabeledCount + internalCount + unmatchedCount}
           </div>
-          <div className="mt-0.5 text-xs text-[#626F86] tabular-nums">
-            {unlabeledCount} unlabeled · {internalCount} internal
+          <div className="mt-0.5 text-xs text-ax-text-subtlest tabular-nums">
+            {unlabeledCount} unlabeled · {internalCount} internal · {unmatchedCount} unmatched
           </div>
         </div>
       </div>
@@ -180,18 +217,20 @@ export function KnowledgeBasePage({
           <div className="relative">
             <IconSearch
               size={14}
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#626F86]"
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ax-text-subtlest"
             />
             <label htmlFor="kb-search" className="sr-only">
               Search pages
             </label>
             <input
               id="kb-search"
+              name="kbSearch"
               type="search"
+              autoComplete="off"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search pages"
-              className="h-8 w-48 rounded-[3px] border border-[#DFE1E6] bg-white pl-8 pr-2.5 text-xs text-[#172B4D] placeholder:text-[#626F86] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+              className="h-8 w-48 rounded-[4px] border border-ax-border-control bg-ax-surface pl-8 pr-2.5 text-xs text-ax-text placeholder:text-ax-text-subtlest focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
             />
           </div>
 
@@ -200,9 +239,10 @@ export function KnowledgeBasePage({
           </label>
           <select
             id="kb-org-filter"
+            name="kbOrgFilter"
             value={orgFilter}
             onChange={(e) => setOrgFilter(e.target.value)}
-            className="h-8 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+            className="h-8 rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-xs text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
           >
             <option value="all">All organizations</option>
             {orgs.map((org) => (
@@ -217,9 +257,10 @@ export function KnowledgeBasePage({
               [
                 { key: 'all', label: `All (${articles.length})` },
                 { key: 'unlabeled', label: `Unlabeled (${unlabeledCount})` },
+                { key: 'unmatched', label: `Unmatched (${unmatchedCount})` },
                 { key: 'visible', label: 'Visible' },
                 { key: 'internal', label: 'Internal' },
-              ] as { key: StatusFilter; label: string }[]
+              ] as { key: KbStatusFilter; label: string }[]
             ).map(({ key, label }) => {
               const active = statusFilter === key;
               return (
@@ -228,10 +269,10 @@ export function KnowledgeBasePage({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setStatusFilter(key)}
-                  className={`h-8 rounded-[3px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4] ${
+                  className={`h-8 rounded-[4px] px-2.5 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
                     active
-                      ? 'bg-[#E9F2FF] text-[#0055CC]'
-                      : 'text-[#44546F] hover:bg-[#091E420F] hover:text-[#172B4D]'
+                      ? 'bg-ax-accent-subtle text-ax-accent-hover'
+                      : 'text-ax-text-subtle hover:bg-ax-hover hover:text-ax-text'
                   }`}
                 >
                   {label}
@@ -245,16 +286,16 @@ export function KnowledgeBasePage({
         <div
           role="group"
           aria-label="Knowledge base view mode"
-          className="inline-flex rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] p-0.5"
+          className="inline-flex rounded-[4px] border border-ax-border bg-ax-subtle p-0.5"
         >
           <button
             type="button"
             aria-pressed={viewMode === 'table'}
             onClick={() => setViewMode('table')}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2.5 text-xs font-medium transition-colors ${
+            className={`inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
               viewMode === 'table'
-                ? 'bg-white text-[#0C66E4] shadow-2xs'
-                : 'text-[#44546F] hover:text-[#172B4D]'
+                ? 'bg-ax-surface text-ax-accent shadow-2xs'
+                : 'text-ax-text-subtle hover:text-ax-text'
             }`}
           >
             <IconList size={13} />
@@ -264,10 +305,10 @@ export function KnowledgeBasePage({
             type="button"
             aria-pressed={viewMode === 'matrix'}
             onClick={() => setViewMode('matrix')}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2.5 text-xs font-medium transition-colors ${
+            className={`inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
               viewMode === 'matrix'
-                ? 'bg-white text-[#0C66E4] shadow-2xs'
-                : 'text-[#44546F] hover:text-[#172B4D]'
+                ? 'bg-ax-surface text-ax-accent shadow-2xs'
+                : 'text-ax-text-subtle hover:text-ax-text'
             }`}
           >
             <IconGrid size={13} />
@@ -279,6 +320,20 @@ export function KnowledgeBasePage({
       {/* Synchronized Pages: Table OR Access Matrix */}
       {loading ? (
         <SkeletonList rows={5} />
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <IconAlert size={15} className="shrink-0" />
+            {loadError}
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+            <IconRefresh size={13} />
+            <span>Retry</span>
+          </Button>
+        </div>
       ) : filteredArticles.length === 0 ? (
         <EmptyState
           title="No pages match the current filters"
@@ -290,9 +345,9 @@ export function KnowledgeBasePage({
           }
         />
       ) : viewMode === 'table' ? (
-        <div className="overflow-x-auto rounded-[6px] border border-[#DFE1E6] bg-white">
-          <table className="min-w-full divide-y divide-[#DFE1E6] text-left text-sm">
-            <thead className="bg-[#F7F8F9] text-xs font-semibold text-[#44546F]">
+        <div className="overflow-x-auto rounded-[6px] border border-ax-border bg-ax-surface">
+          <table className="min-w-full divide-y divide-ax-border text-left text-sm">
+            <thead className="bg-ax-subtle text-xs font-semibold text-ax-text-subtle">
               <tr>
                 <th scope="col" className="px-4 py-2.5">
                   Page title
@@ -311,17 +366,17 @@ export function KnowledgeBasePage({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DFE1E6]">
+            <tbody className="divide-y divide-ax-border">
               {filteredArticles.map((article) => (
-                <tr key={article.id} className="hover:bg-[#F7F8F9]">
-                  <td className="max-w-xs px-4 py-2.5 font-medium text-[#172B4D]">
+                <tr key={article.id} className="hover:bg-ax-subtle">
+                  <td className="max-w-xs px-4 py-2.5 font-medium text-ax-text">
                     <div className="truncate" title={article.title}>
                       {article.title}
                     </div>
                   </td>
                   <td className="px-4 py-2.5">
                     {article.audiences.length === 0 ? (
-                      <span className="text-xs text-[#626F86]">None</span>
+                      <span className="text-xs text-ax-text-subtlest">None</span>
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {article.audiences.map((raw) => (
@@ -345,19 +400,27 @@ export function KnowledgeBasePage({
                       <AudienceBadge label="Hidden · Unmatched" tone="danger" />
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-[#626F86]">
-                    {new Date(article.syncedAt).toLocaleString()}
+                  <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-ax-text-subtlest">
+                    {formatDateTime(article.syncedAt)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                    <a
-                      href={article.confluenceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
-                    >
-                      <span>Open</span>
-                      <IconExternalLink size={12} />
-                    </a>
+                    {(() => {
+                      const safeUrl = safeExternalUrl(article.confluenceUrl);
+                      return safeUrl ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => openExternalUrl(e, safeUrl)}
+                          className="inline-flex min-h-6 items-center gap-1 rounded-[4px] px-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                        >
+                          <span>Open</span>
+                          <IconExternalLink size={12} />
+                        </a>
+                      ) : (
+                        <span className="text-xs text-ax-text-subtlest">Unavailable</span>
+                      );
+                    })()}
                   </td>
                 </tr>
               ))}
@@ -365,27 +428,30 @@ export function KnowledgeBasePage({
           </table>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-[6px] border border-[#DFE1E6] bg-white">
-          <table className="min-w-full divide-y divide-[#DFE1E6] text-left text-sm">
-            <thead className="bg-[#F7F8F9] text-xs font-semibold text-[#44546F]">
+        <div className="max-h-[540px] overflow-auto rounded-[6px] border border-ax-border bg-ax-surface">
+          <table className="min-w-full divide-y divide-ax-border text-left text-sm">
+            <thead className="bg-ax-subtle text-xs font-semibold text-ax-text-subtle">
               <tr>
-                <th scope="col" className="px-4 py-2.5">
+                <th
+                  scope="col"
+                  className="sticky left-0 top-0 z-20 border-r border-ax-border bg-ax-subtle px-4 py-2.5"
+                >
                   Page &amp; Confluence labels
                 </th>
                 {orgs.map((org) => (
-                  <th key={org.id} scope="col" className="px-4 py-2.5 text-center">
+                  <th key={org.id} scope="col" className="sticky top-0 z-10 bg-ax-subtle px-4 py-2.5 text-center">
                     <div>{org.name}</div>
-                    <div className="font-mono text-[10px] font-normal text-[#626F86]">
+                    <div className="font-mono text-[10px] font-normal text-ax-text-subtlest">
                       {org.code}
                     </div>
                   </th>
                 ))}
-                <th scope="col" className="px-4 py-2.5 text-right">
+                <th scope="col" className="sticky top-0 z-10 bg-ax-subtle px-4 py-2.5 text-right">
                   Source
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DFE1E6]">
+            <tbody className="divide-y divide-ax-border">
               {filteredArticles.map((article) => {
                 const isUnlabeled = article.visibility === 'hidden_unlabeled';
                 return (
@@ -393,12 +459,16 @@ export function KnowledgeBasePage({
                     key={article.id}
                     className={
                       isUnlabeled
-                        ? 'bg-[#FFF7D6]/40 hover:bg-[#FFF7D6]/60'
-                        : 'hover:bg-[#F7F8F9]'
+                        ? 'bg-ax-warning-bg/40 hover:bg-ax-warning-bg/60'
+                        : 'hover:bg-ax-subtle'
                     }
                   >
-                    <td className="max-w-sm px-4 py-2.5">
-                      <div className="truncate font-medium text-[#172B4D]" title={article.title}>
+                    <td
+                      className={`sticky left-0 z-[5] max-w-sm border-r border-ax-border px-4 py-2.5 ${
+                        isUnlabeled ? 'bg-ax-warning-bg' : 'bg-ax-surface'
+                      }`}
+                    >
+                      <div className="truncate font-medium text-ax-text" title={article.title}>
                         {article.title}
                       </div>
                       <div className="mt-1 flex flex-wrap gap-1">
@@ -417,13 +487,13 @@ export function KnowledgeBasePage({
                     </td>
 
                     {orgs.map((org) => {
-                      const allowed = canOrgReadArticle(article, org.code);
+                      const allowed = canOrgReadArticle(article.rawLabels, org.code);
                       return (
                         <td key={org.id} className="px-4 py-2.5 text-center">
                           {allowed ? (
                             <span
                               title={`Visible to ${org.name}`}
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#DCFFF1] text-[#216E4E]"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-ax-success-bg text-ax-success-text"
                             >
                               <IconCheck size={13} />
                               <span className="sr-only">Visible to {org.name}</span>
@@ -431,7 +501,7 @@ export function KnowledgeBasePage({
                           ) : (
                             <span
                               title={`Blocked (404) for ${org.name}`}
-                              className="inline-flex h-6 w-6 items-center justify-center text-[#8993A4]"
+                              className="inline-flex h-6 w-6 items-center justify-center text-ax-text-subtlest"
                             >
                               <IconMinus size={14} />
                               <span className="sr-only">Blocked (404) for {org.name}</span>
@@ -442,15 +512,23 @@ export function KnowledgeBasePage({
                     })}
 
                     <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                      <a
-                        href={article.confluenceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline"
-                      >
-                        <span>Open</span>
-                        <IconExternalLink size={12} />
-                      </a>
+                      {(() => {
+                        const safeUrl = safeExternalUrl(article.confluenceUrl);
+                        return safeUrl ? (
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => openExternalUrl(e, safeUrl)}
+                            className="inline-flex min-h-6 items-center gap-1 rounded-[4px] px-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                          >
+                            <span>Open</span>
+                            <IconExternalLink size={12} />
+                          </a>
+                        ) : (
+                          <span className="text-xs text-ax-text-subtlest">Unavailable</span>
+                        );
+                      })()}
                     </td>
                   </tr>
                 );
@@ -461,10 +539,10 @@ export function KnowledgeBasePage({
       )}
 
       {/* Unanswered Client Questions (K06 — integrated cleanly into Knowledge Base) */}
-      <div className="rounded-[6px] border border-[#DFE1E6] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F7F8F9] px-4 py-2.5">
+      <div ref={unansweredRef} className="rounded-[6px] border border-ax-border bg-ax-surface">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-ax-subtle px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <h2 className="text-xs font-semibold text-[#172B4D]">
+            <h2 className="text-xs font-semibold text-ax-text">
               Unanswered client questions
             </h2>
             <AudienceBadge label={`${questions.length} topics`} tone="neutral" />
@@ -472,6 +550,8 @@ export function KnowledgeBasePage({
           <Button
             variant="subtle"
             size="sm"
+            aria-expanded={showUnanswered}
+            aria-controls="unanswered-questions-panel"
             onClick={() => setShowUnanswered((prev) => !prev)}
           >
             {showUnanswered ? 'Hide' : 'Show details'}
@@ -479,9 +559,9 @@ export function KnowledgeBasePage({
         </div>
 
         {showUnanswered && (
-          <div className="divide-y divide-[#DFE1E6] border-t border-[#DFE1E6]">
+          <div id="unanswered-questions-panel" className="divide-y divide-ax-border border-t border-ax-border">
             {questions.length === 0 ? (
-              <p className="px-4 py-4 text-xs text-[#626F86]">
+              <p className="px-4 py-4 text-xs text-ax-text-subtlest">
                 No unanswered questions recorded.
               </p>
             ) : (
@@ -493,22 +573,30 @@ export function KnowledgeBasePage({
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <AudienceBadge label={`${item.count} asks`} tone="warning" />
-                      <span className="font-medium text-[#172B4D]">{item.normalizedQuestion}</span>
+                      <span className="font-medium text-ax-text">{item.normalizedQuestion}</span>
                     </div>
-                    <p className="text-xs text-[#626F86]">
+                    <p className="text-xs tabular-nums text-ax-text-subtlest">
                       Organizations: {item.orgs.join(', ')} · Last asked{' '}
-                      {new Date(item.lastAskedAt).toLocaleDateString()}
+                      {formatDate(item.lastAskedAt)}
                     </p>
                   </div>
-                  <a
-                    href={item.createArticleUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline"
-                  >
-                    <span>Write page in Confluence</span>
-                    <IconExternalLink size={12} />
-                  </a>
+                  {(() => {
+                    const safeUrl = safeExternalUrl(item.createArticleUrl);
+                    return safeUrl ? (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => openExternalUrl(e, safeUrl)}
+                        className="inline-flex min-h-6 items-center gap-1 rounded-[4px] px-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                      >
+                        <span>Write page in Confluence</span>
+                        <IconExternalLink size={12} />
+                      </a>
+                    ) : (
+                      <span className="text-xs text-ax-text-subtlest">Unavailable</span>
+                    );
+                  })()}
                 </div>
               ))
             )}

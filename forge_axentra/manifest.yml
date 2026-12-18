@@ -1,4 +1,4 @@
-# Acuan awal manifest.yml (sesuaikan app.id dari `forge register` / `forge create` dan cek dengan `forge lint`)
+# Initial manifest.yml reference (set app.id from 'forge register' / 'forge create' and verify with 'forge lint')
 modules:
   endpoint:
     - key: kb-endpoint-sync
@@ -19,6 +19,7 @@ modules:
     - key: kb-sync-hourly
       endpoint: kb-endpoint-sync
       interval: hour
+  # Requires AXENTRA_WEBTRIGGER_SECRET env var + x-axentra-sync-secret header
   webtrigger:
     - key: kb-sync-now
       function: kb-sync-now-fn
@@ -30,6 +31,7 @@ modules:
       resource: admin-ui
       title: Axentra Admin
       route: axentra-admin
+      icon: resource:admin-ui;Axentra.svg
       resolver:
         endpoint: kb-endpoint-admin
 

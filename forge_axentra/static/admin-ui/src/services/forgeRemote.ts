@@ -11,21 +11,20 @@ import type {
   UnansweredQuestionGroup,
   WizardConfig,
 } from '../types/admin';
-import {
-  mockClearDemoData,
-  mockGetAdminSettings,
-  mockGetArticles,
-  mockGetDashboardStats,
-  mockGetOrgs,
-  mockGetOverview,
-  mockGetUnansweredQuestions,
-  mockLoadDemoData,
-  mockPreviewSearch,
-  mockRunInitialSync,
-  mockSaveWizardConfig,
-  mockUpdateAdminSettings,
-  mockUpdateOrgCode,
-} from './mockAdminApi';
+
+type MockAdminApiModule = typeof import('./mockAdminApi');
+
+export class ForgeRemoteError extends Error {
+  status?: number;
+  code?: string;
+
+  constructor(message: string, { status, code }: { status?: number; code?: string } = {}) {
+    super(message);
+    this.name = 'ForgeRemoteError';
+    this.status = status;
+    this.code = code;
+  }
+}
 
 interface ForgeRemoteResponse<T> {
   ok?: boolean;
@@ -45,6 +44,13 @@ function isRunningInsideIframe(): boolean {
   }
 }
 
+function shouldUseMockFallback(): boolean {
+  return (
+    (import.meta.env.DEV || FORCE_MOCK) &&
+    (FORCE_MOCK || !isRunningInsideIframe())
+  );
+}
+
 function parseRemoteBody<T>(rawBody: T | string | undefined): T {
   if (typeof rawBody !== 'string') {
     return rawBody as T;
@@ -60,6 +66,16 @@ function parseRemoteBody<T>(rawBody: T | string | undefined): T {
   }
 }
 
+function extractErrorCode(parsedBody: unknown): string | undefined {
+  if (parsedBody && typeof parsedBody === 'object' && 'code' in parsedBody) {
+    const code = (parsedBody as { code?: unknown }).code;
+    if (typeof code === 'string' && code.trim()) {
+      return code.trim();
+    }
+  }
+  return undefined;
+}
+
 function extractErrorMessage(parsedBody: unknown, status: number | undefined): string {
   if (parsedBody && typeof parsedBody === 'object' && 'error' in parsedBody) {
     const msg = (parsedBody as { error?: unknown }).error;
@@ -71,10 +87,10 @@ function extractErrorMessage(parsedBody: unknown, status: number | undefined): s
     return parsedBody.trim().slice(0, 180);
   }
   if (status === 401) {
-    return 'Unauthorized Forge invocation token (verify FORGE_APP_ID on backend).';
+    return 'Unauthorized invocation token.';
   }
   if (status && TRANSIENT_STATUSES.has(status)) {
-    return 'Backend service temporarily unavailable (cold start or gateway timeout).';
+    return 'Remote service temporarily unavailable.';
   }
   return 'Request rejected by remote backend.';
 }
@@ -91,8 +107,10 @@ export async function callAdminRemote<T>(
   // Dynamically import @forge/bridge so standalone local preview (localhost:5173)
   // never crashes when the Atlassian Forge parent iframe is absent.
   const { invokeRemote } = await import('@forge/bridge');
+  const isIdempotent = method === 'GET';
+  const maxAttempts = isIdempotent ? 2 : 1;
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       const response = (await invokeRemote({
         path,
@@ -112,15 +130,16 @@ export async function callAdminRemote<T>(
         return parsedBody;
       }
 
-      if (attempt === 0 && (status === undefined || TRANSIENT_STATUSES.has(status))) {
+      if (isIdempotent && attempt === 0 && (status === undefined || TRANSIENT_STATUSES.has(status))) {
         await sleep(COLD_START_RETRY_DELAY_MS);
         continue;
       }
 
       const serverMessage = extractErrorMessage(parsedBody, status);
-      throw new Error(`Forge remote ${method} ${path} failed (${status ?? 'unknown'}): ${serverMessage}`);
+      const serverCode = extractErrorCode(parsedBody);
+      throw new ForgeRemoteError(serverMessage, { status, code: serverCode });
     } catch (err) {
-      if (attempt === 0 && !(err instanceof Error && err.message.startsWith('Forge remote '))) {
+      if (isIdempotent && attempt === 0 && !(err instanceof ForgeRemoteError)) {
         await sleep(COLD_START_RETRY_DELAY_MS);
         continue;
       }
@@ -128,15 +147,16 @@ export async function callAdminRemote<T>(
     }
   }
 
-  throw new Error(`Forge remote ${method} ${path} failed after retry.`);
+  throw new ForgeRemoteError('Remote request failed after retry.', { status: 503 });
 }
 
 async function withMockFallback<T>(
   remoteCall: () => Promise<T>,
-  mockCall: () => Promise<T>
+  mockCall: (mock: MockAdminApiModule) => Promise<T>
 ): Promise<RemoteResult<T>> {
-  if (FORCE_MOCK || !isRunningInsideIframe()) {
-    return { data: await mockCall(), source: 'mock' };
+  if (shouldUseMockFallback()) {
+    const mock = await import('./mockAdminApi');
+    return { data: await mockCall(mock), source: 'mock' };
   }
 
   try {
@@ -174,7 +194,7 @@ function normalizeOverview(raw: Partial<AdminOverview> & { slug?: string | null 
 export async function fetchAdminOverview(): Promise<RemoteResult<AdminOverview>> {
   const result = await withMockFallback(
     async () => normalizeOverview(await callAdminRemote<AdminOverview>('/forge/admin/overview', 'GET')),
-    () => mockGetOverview()
+    (mock) => mock.mockGetOverview()
   );
   return result;
 }
@@ -184,21 +204,21 @@ export function saveWizardSettings(
 ): Promise<RemoteResult<WizardConfig>> {
   return withMockFallback(
     () => callAdminRemote<WizardConfig>('/forge/admin/settings', 'PUT', config),
-    () => mockSaveWizardConfig(config)
+    (mock) => mock.mockSaveWizardConfig(config)
   );
 }
 
 export function triggerInitialSync(): Promise<RemoteResult<SyncSummary>> {
   return withMockFallback(
     () => callAdminRemote<SyncSummary>('/forge/sync', 'POST'),
-    () => mockRunInitialSync()
+    (mock) => mock.mockRunInitialSync()
   );
 }
 
 export function fetchAdminOrgs(): Promise<RemoteResult<OrgsResponse>> {
   return withMockFallback(
     () => callAdminRemote<OrgsResponse>('/forge/admin/orgs', 'GET'),
-    () => mockGetOrgs()
+    (mock) => mock.mockGetOrgs()
   );
 }
 
@@ -208,14 +228,14 @@ export function updateAdminOrgCode(
 ): Promise<RemoteResult<OrgsResponse>> {
   return withMockFallback(
     () => callAdminRemote<OrgsResponse>('/forge/admin/orgs', 'PUT', { orgId, code }),
-    () => mockUpdateOrgCode(orgId, code)
+    (mock) => mock.mockUpdateOrgCode(orgId, code)
   );
 }
 
 export function fetchAdminArticles(): Promise<RemoteResult<AdminArticle[]>> {
   return withMockFallback(
     () => callAdminRemote<AdminArticle[]>('/forge/admin/articles', 'GET'),
-    () => mockGetArticles()
+    (mock) => mock.mockGetArticles()
   );
 }
 
@@ -230,28 +250,28 @@ export function fetchPreviewSearch(
 
   return withMockFallback(
     () => callAdminRemote<PreviewSearchResponse>(`/forge/admin/preview/search${queryStr}`, 'GET'),
-    () => mockPreviewSearch(orgCodes, q)
+    (mock) => mock.mockPreviewSearch(orgCodes, q)
   );
 }
 
 export function fetchUnansweredQuestions(): Promise<RemoteResult<UnansweredQuestionGroup[]>> {
   return withMockFallback(
     () => callAdminRemote<UnansweredQuestionGroup[]>('/forge/admin/questions', 'GET'),
-    () => mockGetUnansweredQuestions()
+    (mock) => mock.mockGetUnansweredQuestions()
   );
 }
 
 export function fetchDashboardStats(): Promise<RemoteResult<DashboardStats>> {
   return withMockFallback(
     () => callAdminRemote<DashboardStats>('/forge/admin/stats', 'GET'),
-    () => mockGetDashboardStats()
+    (mock) => mock.mockGetDashboardStats()
   );
 }
 
 export function fetchAdminSettings(): Promise<RemoteResult<AdminSettings>> {
   return withMockFallback(
     () => callAdminRemote<AdminSettings>('/forge/admin/settings', 'GET'),
-    () => mockGetAdminSettings()
+    (mock) => mock.mockGetAdminSettings()
   );
 }
 
@@ -260,21 +280,21 @@ export function updateAdminSettings(
 ): Promise<RemoteResult<AdminSettings>> {
   return withMockFallback(
     () => callAdminRemote<AdminSettings>('/forge/admin/settings', 'PUT', partial),
-    () => mockUpdateAdminSettings(partial)
+    (mock) => mock.mockUpdateAdminSettings(partial)
   );
 }
 
 export function loadDemoDataRemote(): Promise<RemoteResult<DemoActionResult>> {
   return withMockFallback(
     () => callAdminRemote<DemoActionResult>('/forge/admin/demo/load', 'POST'),
-    () => mockLoadDemoData()
+    (mock) => mock.mockLoadDemoData()
   );
 }
 
 export function clearDemoDataRemote(): Promise<RemoteResult<DemoActionResult>> {
   return withMockFallback(
     () => callAdminRemote<DemoActionResult>('/forge/admin/demo/clear', 'POST'),
-    () => mockClearDemoData()
+    (mock) => mock.mockClearDemoData()
   );
 }
 
@@ -296,7 +316,7 @@ export interface AiUsageSummary {
 
 /** Sync history and AI usage have no mock data: outside Forge they simply come back empty. */
 export async function fetchSyncRuns(limit = 5): Promise<SyncRunRecord[]> {
-  if (FORCE_MOCK || !isRunningInsideIframe()) return [];
+  if (shouldUseMockFallback()) return [];
   const res = await callAdminRemote<{ runs?: SyncRunRecord[] }>(
     `/forge/admin/sync-runs?limit=${limit}`,
     'GET'
@@ -305,6 +325,6 @@ export async function fetchSyncRuns(limit = 5): Promise<SyncRunRecord[]> {
 }
 
 export async function fetchAiUsage(): Promise<AiUsageSummary | null> {
-  if (FORCE_MOCK || !isRunningInsideIframe()) return null;
+  if (shouldUseMockFallback()) return null;
   return callAdminRemote<AiUsageSummary>('/forge/admin/budget', 'GET');
 }

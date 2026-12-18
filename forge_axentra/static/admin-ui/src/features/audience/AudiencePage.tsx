@@ -1,20 +1,19 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { PreviewModeBanner } from '../../components/PreviewModeBanner';
-import { AudienceBadge, resolveLabelTone } from '../../components/ui/AudienceBadge';
+import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import {
   IconAlert,
   IconBuilding,
-  IconCheck,
   IconChevronRight,
   IconFileText,
-  IconLock,
   IconRefresh,
   IconSearch,
   IconShield,
   IconUsers,
 } from '../../components/ui/Icons';
+import { InlineConfirmBar } from '../../components/ui/InlineConfirmBar';
 import { PageHeroBanner } from '../../components/ui/PageHeroBanner';
 import { SkeletonList } from '../../components/ui/Skeleton';
 import {
@@ -25,11 +24,16 @@ import {
 } from '../../services/forgeRemote';
 import type {
   AdminArticle,
-  AdminTab,
+  AdminNavigateFn,
+  AdminNavigateOptions,
   ClientOrg,
   PreviewArticleItem,
   PreviewUserOption,
 } from '../../types/admin';
+import { canOrgReadArticle } from '../../utils/audienceFilter';
+import { formatDate } from '../../utils/formatDate';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
+import { ScopeInspector } from './ScopeInspector';
 
 type AudienceSubTab = 'rules' | 'preview';
 type PreviewScopeMode = 'org' | 'user';
@@ -38,38 +42,44 @@ type PreviewTestType = 'search' | 'url';
 interface AudiencePageProps {
   portalSlug?: string;
   syncing: boolean;
+  syncVersion?: number;
+  initialNavOptions?: AdminNavigateOptions | null;
+  navNonce?: number;
   onSyncNow: () => void;
-  onNavigate: (tab: AdminTab) => void;
+  onNavigate: AdminNavigateFn;
 }
 
 const ORG_CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const QUICK_QUERIES = ['VPN', 'maintenance', 'SLA', 'reset password', 'gudang'];
+const QUICK_QUERIES = ['VPN', 'maintenance', 'SLA', 'reset password'];
 
-function isArticleVisibleToOrg(article: AdminArticle, orgCode: string): boolean {
-  const labels = article.rawLabels.map((l) => l.toLowerCase());
-  if (labels.includes('aud-internal')) return false;
-  return labels.includes('aud-all') || labels.includes(`aud-org-${orgCode.toLowerCase()}`);
-}
-
-function getBlockedReason(article: AdminArticle): { label: string; tone: 'neutral' | 'warning' | 'info' } {
-  const labels = article.rawLabels.map((l) => l.toLowerCase());
-  if (labels.includes('aud-internal')) {
-    return { label: 'Internal only', tone: 'neutral' };
-  }
-  if (labels.some((l) => l.startsWith('aud-org-'))) {
-    return { label: 'Other org', tone: 'info' };
-  }
-  return { label: 'Unlabeled', tone: 'warning' };
-}
-
-export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: AudiencePageProps) {
+export function AudiencePage({
+  portalSlug,
+  syncing,
+  syncVersion = 0,
+  initialNavOptions,
+  navNonce = 0,
+  onSyncNow,
+  onNavigate,
+}: AudiencePageProps) {
   const effectiveSlug = (portalSlug || 'portal').trim() || 'portal';
-  const [subTab, setSubTab] = useState<AudienceSubTab>('rules');
+  const [subTab, setSubTab] = useState<AudienceSubTab>(
+    initialNavOptions?.audienceSubTab ?? 'rules'
+  );
+  const rulesTabRef = useRef<HTMLButtonElement>(null);
+  const previewTabRef = useRef<HTMLButtonElement>(null);
+  const inspectorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!navNonce || !initialNavOptions?.audienceSubTab) return;
+    setSubTab(initialNavOptions.audienceSubTab);
+  }, [navNonce, initialNavOptions]);
   const [orgs, setOrgs] = useState<ClientOrg[]>([]);
   const [previewUsers, setPreviewUsers] = useState<PreviewUserOption[]>([]);
   const [articles, setArticles] = useState<AdminArticle[]>([]);
   const [orphanLabels, setOrphanLabels] = useState<string[]>([]);
   const [loadingOrgs, setLoadingOrgs] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [orgSearch, setOrgSearch] = useState('');
   const [selectedOrgId, setSelectedOrgId] = useState<number | null>(null);
   const [showLeakSim, setShowLeakSim] = useState(false);
@@ -80,6 +90,11 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
   const [savingCode, setSavingCode] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [codeFeedback, setCodeFeedback] = useState<string | null>(null);
+  const [pendingRenameOrg, setPendingRenameOrg] = useState<{
+    org: ClientOrg;
+    nextCode: string;
+    affectedCount: number;
+  } | null>(null);
 
   // Preview state (K05)
   const [scopeMode, setScopeMode] = useState<PreviewScopeMode>('org');
@@ -87,13 +102,18 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
   const [selectedOrgCode, setSelectedOrgCode] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [testUrl, setTestUrl] = useState('');
   const [previewArticles, setPreviewArticles] = useState<PreviewArticleItem[]>([]);
   const [activeArticle, setActiveArticle] = useState<PreviewArticleItem | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewReloadKey, setPreviewReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoadingOrgs(true);
+    setLoadError(null);
     Promise.all([fetchAdminOrgs(), fetchAdminArticles()])
       .then(([orgsRes, articlesRes]) => {
         if (!active) return;
@@ -123,22 +143,30 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
           setTestUrl((prev) => prev || `/portal/${effectiveSlug}/articles/${loadedArticles[0].id}`);
         }
       })
+      .catch((err) => {
+        if (active) {
+          setLoadError(getFriendlyErrorMessage(err, 'audience'));
+        }
+      })
       .finally(() => {
         if (active) setLoadingOrgs(false);
       });
     return () => {
       active = false;
     };
-  }, [effectiveSlug]);
+  }, [effectiveSlug, reloadKey, syncVersion]);
 
   const selectedUser = previewUsers.find((u) => u.id === selectedUserId) || previewUsers[0] || null;
   const selectedOrg = orgs.find((o) => o.code === selectedOrgCode) || orgs[0] || null;
-  const activeOrgCodes =
-    scopeMode === 'org'
-      ? selectedOrg?.code
-        ? [selectedOrg.code]
-        : []
-      : selectedUser?.orgCodes ?? [];
+  const activeOrgCodes = useMemo(
+    () =>
+      scopeMode === 'org'
+        ? selectedOrg?.code
+          ? [selectedOrg.code]
+          : []
+        : selectedUser?.orgCodes ?? [],
+    [scopeMode, selectedOrg?.code, selectedUser?.orgCodes]
+  );
   const activeLabel =
     scopeMode === 'org'
       ? selectedOrg
@@ -149,10 +177,23 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
         : 'No synced client user';
 
   useEffect(() => {
+    const clean = query;
+    if (!clean.trim()) {
+      setDebouncedQuery(clean);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(clean);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
     if (subTab !== 'preview') return;
     let active = true;
     setLoadingPreview(true);
-    fetchPreviewSearch(activeOrgCodes, query)
+    setPreviewError(null);
+    fetchPreviewSearch(activeOrgCodes, debouncedQuery)
       .then(({ data }) => {
         if (!active) return;
         setPreviewArticles(data.articles);
@@ -160,13 +201,37 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
           prev && data.articles.some((a) => a.id === prev.id) ? prev : null
         );
       })
+      .catch((err) => {
+        if (active) {
+          setPreviewError(getFriendlyErrorMessage(err, 'preview'));
+        }
+      })
       .finally(() => {
         if (active) setLoadingPreview(false);
       });
     return () => {
       active = false;
     };
-  }, [subTab, scopeMode, selectedOrgCode, selectedUserId, query, orgs.length, previewUsers.length]);
+  }, [subTab, activeOrgCodes, debouncedQuery, previewReloadKey, syncVersion]);
+
+  async function performSaveCode(org: ClientOrg, cleaned: string) {
+    setSavingCode(true);
+    setPendingRenameOrg(null);
+    setCodeError(null);
+    try {
+      const { data: orgData } = await updateAdminOrgCode(org.id, cleaned);
+      const { data: articleData } = await fetchAdminArticles();
+      setOrgs(orgData.orgs);
+      setOrphanLabels(orgData.orphanOrgLabels);
+      setArticles(articleData);
+      setEditingId(null);
+      setCodeFeedback(`Updated organization code for ${org.name} to “${cleaned}”.`);
+    } catch (err) {
+      setCodeError(getFriendlyErrorMessage(err, 'orgCode'));
+    } finally {
+      setSavingCode(false);
+    }
+  }
 
   async function handleSaveCode(e: FormEvent, org: ClientOrg) {
     e.preventDefault();
@@ -175,23 +240,17 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
       setCodeError('Use lowercase letters, numbers, and hyphens only.');
       return;
     }
-    setSavingCode(true);
-    setCodeError(null);
-    try {
-      const [{ data: orgData }, { data: articleData }] = await Promise.all([
-        updateAdminOrgCode(org.id, cleaned),
-        fetchAdminArticles(),
-      ]);
-      setOrgs(orgData.orgs);
-      setOrphanLabels(orgData.orphanOrgLabels);
-      setArticles(articleData);
+    if (cleaned === org.code.toLowerCase()) {
       setEditingId(null);
-      setCodeFeedback(`Updated organization code for ${org.name} to "${cleaned}".`);
-    } catch (err) {
-      setCodeError(err instanceof Error ? err.message : 'Unable to save code.');
-    } finally {
-      setSavingCode(false);
+      setPendingRenameOrg(null);
+      return;
     }
+    const targetLabel = `aud-org-${org.code.toLowerCase()}`;
+    const affectedCount = articles.filter((a) =>
+      a.rawLabels.some((l) => l.toLowerCase() === targetLabel)
+    ).length;
+    setCodeError(null);
+    setPendingRenameOrg({ org, nextCode: cleaned, affectedCount });
   }
 
   const filteredOrgs = useMemo(() => {
@@ -212,12 +271,12 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
 
   const visibleForInspected = useMemo(() => {
     if (!inspectedOrg) return [];
-    return articles.filter((a) => isArticleVisibleToOrg(a, inspectedOrg.code));
+    return articles.filter((a) => canOrgReadArticle(a.rawLabels, inspectedOrg.code));
   }, [articles, inspectedOrg]);
 
   const blockedForInspected = useMemo(() => {
     if (!inspectedOrg) return [];
-    return articles.filter((a) => !isArticleVisibleToOrg(a, inspectedOrg.code));
+    return articles.filter((a) => !canOrgReadArticle(a.rawLabels, inspectedOrg.code));
   }, [articles, inspectedOrg]);
 
   const visibleArticlesCount = useMemo(
@@ -258,42 +317,78 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
     );
   }, [articles, testUrl]);
 
+  const hasValidPreviewTarget =
+    scopeMode === 'org' ? Boolean(selectedOrg) : Boolean(selectedUser);
+
   const urlAllowed = useMemo(() => {
-    if (!matchedArticleForUrl) return false;
+    if (!matchedArticleForUrl || !hasValidPreviewTarget) return false;
     return activeOrgCodes.length > 0
-      ? activeOrgCodes.some((code) => isArticleVisibleToOrg(matchedArticleForUrl, code))
+      ? activeOrgCodes.some((code) => canOrgReadArticle(matchedArticleForUrl.rawLabels, code))
       : matchedArticleForUrl.rawLabels.map((l) => l.toLowerCase()).includes('aud-all') &&
           !matchedArticleForUrl.rawLabels.map((l) => l.toLowerCase()).includes('aud-internal');
-  }, [matchedArticleForUrl, activeOrgCodes]);
+  }, [matchedArticleForUrl, hasValidPreviewTarget, activeOrgCodes]);
+
+  function handleSubTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, current: AudienceSubTab) {
+    let next: AudienceSubTab | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      next = current === 'rules' ? 'preview' : 'rules';
+    } else if (e.key === 'Home') {
+      next = 'rules';
+    } else if (e.key === 'End') {
+      next = 'preview';
+    }
+    if (!next) return;
+    e.preventDefault();
+    setSubTab(next);
+    (next === 'rules' ? rulesTabRef : previewTabRef).current?.focus();
+  }
+
+  function handleInspectOrg(orgId: number) {
+    setSelectedOrgId(orgId);
+    setShowLeakSim(false);
+    window.requestAnimationFrame(() => {
+      inspectorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
 
   const subTabSwitcher = (
     <div
       role="tablist"
       aria-label="Audience views"
-      className="inline-flex rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] p-0.5"
+      className="inline-flex rounded-[4px] border border-ax-border bg-ax-subtle p-0.5"
     >
       <button
+        ref={rulesTabRef}
+        id="audience-tab-rules"
         type="button"
         role="tab"
+        tabIndex={subTab === 'rules' ? 0 : -1}
         aria-selected={subTab === 'rules'}
+        aria-controls="audience-tabpanel"
         onClick={() => setSubTab('rules')}
-        className={`h-8 rounded-[3px] px-3 text-xs font-medium transition-colors ${
+        onKeyDown={(e) => handleSubTabKeyDown(e, 'rules')}
+        className={`h-8 rounded-[4px] px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
           subTab === 'rules'
-            ? 'bg-white text-[#0C66E4] shadow-2xs'
-            : 'text-[#44546F] hover:text-[#172B4D]'
+            ? 'bg-ax-surface text-ax-accent shadow-2xs'
+            : 'text-ax-text-subtle hover:text-ax-text'
         }`}
       >
         Organizations &amp; rules
       </button>
       <button
+        ref={previewTabRef}
+        id="audience-tab-preview"
         type="button"
         role="tab"
+        tabIndex={subTab === 'preview' ? 0 : -1}
         aria-selected={subTab === 'preview'}
+        aria-controls="audience-tabpanel"
         onClick={() => setSubTab('preview')}
-        className={`h-8 rounded-[3px] px-3 text-xs font-medium transition-colors ${
+        onKeyDown={(e) => handleSubTabKeyDown(e, 'preview')}
+        className={`h-8 rounded-[4px] px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
           subTab === 'preview'
-            ? 'bg-white text-[#0C66E4] shadow-2xs'
-            : 'text-[#44546F] hover:text-[#172B4D]'
+            ? 'bg-ax-surface text-ax-accent shadow-2xs'
+            : 'text-ax-text-subtle hover:text-ax-text'
         }`}
       >
         Preview as client
@@ -317,66 +412,71 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
         <button
           type="button"
           onClick={() => setSubTab('rules')}
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-[#DFE1E6] bg-white px-4 py-3.5 text-left transition-colors hover:border-[#0C66E4]/60 hover:bg-[#F7FAFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+          className="flex items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-[#E9F2FF] text-[#0C66E4]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
               <IconBuilding size={18} />
             </div>
             <div>
-              <div className="text-xs font-medium text-[#44546F]">Organizations</div>
-              <div className="mt-0.5 text-lg font-semibold tabular-nums text-[#172B4D]">
+              <div className="text-xs font-medium text-ax-text-subtle">Organizations</div>
+              <div className="mt-0.5 text-lg font-semibold tabular-nums text-ax-text">
                 {orgs.length}
               </div>
             </div>
           </div>
-          <IconChevronRight size={16} className="text-[#626F86]" />
+          <IconChevronRight size={16} className="text-ax-text-subtlest" />
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('kb')}
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-[#DFE1E6] bg-white px-4 py-3.5 text-left transition-colors hover:border-[#0C66E4]/60 hover:bg-[#F7FAFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+          className="flex items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-[#E9F2FF] text-[#0C66E4]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
               <IconFileText size={18} />
             </div>
             <div>
-              <div className="text-xs font-medium text-[#44546F]">Pages with access rules</div>
-              <div className="mt-0.5 text-lg font-semibold tabular-nums text-[#172B4D]">
+              <div className="text-xs font-medium text-ax-text-subtle">Pages with access rules</div>
+              <div className="mt-0.5 text-lg font-semibold tabular-nums text-ax-text">
                 {visibleArticlesCount}{' '}
-                <span className="text-xs font-normal text-[#626F86]">of {articles.length}</span>
+                <span className="text-xs font-normal text-ax-text-subtlest">of {articles.length}</span>
               </div>
             </div>
           </div>
-          <IconChevronRight size={16} className="text-[#626F86]" />
+          <IconChevronRight size={16} className="text-ax-text-subtlest" />
         </button>
 
         <button
           type="button"
           onClick={() => setSubTab('preview')}
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-[#DFE1E6] bg-white px-4 py-3.5 text-left transition-colors hover:border-[#0C66E4]/60 hover:bg-[#F7FAFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+          className="flex items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-[#E9F2FF] text-[#0C66E4]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
               <IconShield size={18} />
             </div>
             <div>
-              <div className="text-xs font-medium text-[#44546F]">Default visibility</div>
-              <div className="mt-0.5 text-lg font-semibold text-[#172B4D]">Restricted</div>
+              <div className="text-xs font-medium text-ax-text-subtle">Default visibility</div>
+              <div className="mt-0.5 text-lg font-semibold text-ax-text">Restricted</div>
             </div>
           </div>
-          <IconChevronRight size={16} className="text-[#626F86]" />
+          <IconChevronRight size={16} className="text-ax-text-subtlest" />
         </button>
       </div>
 
       {subTab === 'rules' ? (
-        <div className="space-y-5">
+        <div
+          id="audience-tabpanel"
+          role="tabpanel"
+          aria-labelledby="audience-tab-rules"
+          className="space-y-5"
+        >
           {orphanLabels.length > 0 && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-[4px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+              className="flex items-start gap-2.5 rounded-[4px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
             >
               <IconAlert size={15} className="mt-0.5 shrink-0" />
               <div>
@@ -394,19 +494,36 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
             <div
               role="status"
               aria-live="polite"
-              className="rounded-[4px] border border-[#BAF3DB] bg-[#DCFFF1] px-3.5 py-2 text-xs text-[#216E4E]"
+              className="rounded-[4px] border border-ax-success-border bg-ax-success-bg px-3.5 py-2 text-xs text-ax-success-text"
             >
               {codeFeedback}
             </div>
           )}
 
+          {pendingRenameOrg && (
+            <InlineConfirmBar
+              title={`Rename organization code for ${pendingRenameOrg.org.name}?`}
+              message={
+                pendingRenameOrg.affectedCount > 0
+                  ? `${pendingRenameOrg.affectedCount} synced page(s) tagged aud-org-${pendingRenameOrg.org.code} will be hidden until their Confluence labels are updated to aud-org-${pendingRenameOrg.nextCode}.`
+                  : `Changing this code from aud-org-${pendingRenameOrg.org.code} to aud-org-${pendingRenameOrg.nextCode} requires matching Confluence labels for restricted pages.`
+              }
+              confirmLabel="Save organization code"
+              busy={savingCode}
+              onConfirm={() =>
+                void performSaveCode(pendingRenameOrg.org, pendingRenameOrg.nextCode)
+              }
+              onCancel={() => setPendingRenameOrg(null)}
+            />
+          )}
+
           {/* Table Toolbar */}
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-[#172B4D]">
+              <h2 className="text-base font-semibold text-ax-text">
                 Organizations
               </h2>
-              <p className="mt-0.5 text-xs text-[#44546F]">
+              <p className="mt-0.5 text-xs text-ax-text-subtle">
                 Select an organization row to inspect its exact visible and blocked pages below.
               </p>
             </div>
@@ -415,18 +532,20 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
               <div className="relative">
                 <IconSearch
                   size={14}
-                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#626F86]"
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ax-text-subtlest"
                 />
                 <label htmlFor="org-search" className="sr-only">
                   Search organizations
                 </label>
                 <input
                   id="org-search"
+                  name="orgSearch"
                   type="search"
+                  autoComplete="off"
                   value={orgSearch}
                   onChange={(e) => setOrgSearch(e.target.value)}
                   placeholder="Search organizations"
-                  className="h-8 w-52 rounded-[3px] border border-[#DFE1E6] bg-white pl-8 pr-2.5 text-xs text-[#172B4D] placeholder:text-[#626F86] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                  className="h-8 w-52 rounded-[4px] border border-ax-border-control bg-ax-surface pl-8 pr-2.5 text-xs text-ax-text placeholder:text-ax-text-subtlest focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
                 />
               </div>
               <Button variant="primary" size="sm" disabled={syncing} onClick={onSyncNow}>
@@ -438,6 +557,20 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
 
           {loadingOrgs ? (
             <SkeletonList rows={3} />
+          ) : loadError ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
+            >
+              <span className="flex items-center gap-2 font-medium">
+                <IconAlert size={15} className="shrink-0" />
+                {loadError}
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+                <IconRefresh size={13} />
+                <span>Retry</span>
+              </Button>
+            </div>
           ) : filteredOrgs.length === 0 ? (
             <EmptyState
               title={orgs.length === 0 ? 'No JSM organizations synced' : 'No matching organizations'}
@@ -448,9 +581,9 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
               }
             />
           ) : (
-            <div className="overflow-x-auto rounded-[6px] border border-[#DFE1E6] bg-white">
-              <table className="min-w-full divide-y divide-[#DFE1E6] text-left text-sm">
-                <thead className="bg-[#F7F8F9] text-xs font-semibold text-[#44546F]">
+            <div className="overflow-x-auto rounded-[6px] border border-ax-border bg-ax-surface">
+              <table className="min-w-full divide-y divide-ax-border text-left text-sm">
+                <thead className="bg-ax-subtle text-xs font-semibold text-ax-text-subtle">
                   <tr>
                     <th scope="col" className="px-4 py-2.5">
                       Organization
@@ -472,31 +605,40 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#DFE1E6]">
+                <tbody className="divide-y divide-ax-border">
                   {filteredOrgs.map((org) => {
                     const isEditing = editingId === org.id;
                     const isSelected = inspectedOrg?.id === org.id;
                     return (
                       <tr
                         key={org.id}
+                        tabIndex={0}
+                        aria-selected={isSelected}
                         onClick={() => {
                           if (!isEditing) {
                             setSelectedOrgId(org.id);
                             setShowLeakSim(false);
                           }
                         }}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected ? 'bg-[#E9F2FF]/45' : 'hover:bg-[#F7F8F9]'
+                        onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget || isEditing) return;
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleInspectOrg(org.id);
+                          }
+                        }}
+                        className={`cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ax-accent ${
+                          isSelected ? 'bg-ax-accent-subtle/45' : 'hover:bg-ax-subtle'
                         }`}
                       >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2.5">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] text-[#44546F]">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-ax-border bg-ax-subtle text-ax-text-subtle">
                               <IconBuilding size={15} />
                             </span>
                             <div>
-                              <div className="font-medium text-[#172B4D]">{org.name}</div>
-                              <div className="text-[11px] text-[#626F86]">
+                              <div className="font-medium text-ax-text">{org.name}</div>
+                              <div className="text-[11px] text-ax-text-subtlest">
                                 JSM · <span className="font-mono">{org.jsmOrgId}</span>
                               </div>
                             </div>
@@ -515,17 +657,25 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                                 </label>
                                 <input
                                   id={`code-${org.id}`}
+                                  name="orgCode"
                                   type="text"
+                                  autoComplete="off"
                                   spellCheck={false}
+                                  aria-invalid={Boolean(codeError)}
+                                  aria-describedby={codeError ? `code-error-${org.id}` : undefined}
                                   value={draftCode}
                                   onChange={(e) => {
                                     setCodeError(null);
+                                    setPendingRenameOrg(null);
                                     setDraftCode(e.target.value);
                                   }}
                                   onKeyDown={(e) => {
-                                    if (e.key === 'Escape') setEditingId(null);
+                                    if (e.key === 'Escape') {
+                                      setEditingId(null);
+                                      setPendingRenameOrg(null);
+                                    }
                                   }}
-                                  className="h-8 w-32 rounded-[3px] border border-[#0C66E4] px-2 font-mono text-xs text-[#172B4D] focus:outline-none"
+                                  className="h-8 w-32 rounded-[4px] border border-ax-accent px-2 font-mono text-xs text-ax-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                                 />
                                 <Button type="submit" size="sm" disabled={savingCode}>
                                   {savingCode ? 'Saving…' : 'Save'}
@@ -533,13 +683,16 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                                 <Button
                                   variant="subtle"
                                   size="sm"
-                                  onClick={() => setEditingId(null)}
+                                  onClick={() => {
+                                    setEditingId(null);
+                                    setPendingRenameOrg(null);
+                                  }}
                                 >
                                   Cancel
                                 </Button>
                               </div>
                               {codeError && (
-                                <p role="alert" className="text-xs text-[#AE2E24]">
+                                <p id={`code-error-${org.id}`} role="alert" className="text-xs text-ax-danger-text">
                                   {codeError}
                                 </p>
                               )}
@@ -548,23 +701,23 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                             <AudienceBadge label={`aud-org-${org.code}`} tone="info" />
                           )}
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[#44546F]">
+                        <td className="px-4 py-3 tabular-nums text-ax-text-subtle">
                           <span className="inline-flex items-center gap-1.5 text-xs">
-                            <IconUsers size={13} className="text-[#626F86]" />
+                            <IconUsers size={13} className="text-ax-text-subtlest" />
                             {org.memberCount}
                           </span>
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[#172B4D]">
+                        <td className="px-4 py-3 tabular-nums text-ax-text">
                           <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                            <IconFileText size={13} className="text-[#626F86]" />
+                            <IconFileText size={13} className="text-ax-text-subtlest" />
                             {org.visibleArticleCount}
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#172B4D]">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ax-text">
                             <span
                               aria-hidden="true"
-                              className="h-2 w-2 rounded-full bg-[#1F845A]"
+                              className="h-2 w-2 rounded-full bg-ax-success-text"
                             />
                             Active
                           </span>
@@ -578,10 +731,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                               <Button
                                 variant="subtle"
                                 size="sm"
-                                onClick={() => {
-                                  setSelectedOrgId(org.id);
-                                  setShowLeakSim(false);
-                                }}
+                                onClick={() => handleInspectOrg(org.id)}
                               >
                                 Inspect
                               </Button>
@@ -610,140 +760,28 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
 
           {/* Signature Innovation #1 — Interactive Scope Inspector */}
           {inspectedOrg && (
-            <div className="rounded-[6px] border border-[#DFE1E6] bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DFE1E6] bg-[#F7F8F9] px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <IconShield size={16} className="text-[#0C66E4]" />
-                  <h3 className="text-sm font-semibold text-[#172B4D]">
-                    Scope inspector — {inspectedOrg.name}
-                  </h3>
-                  <AudienceBadge label={`aud-org-${inspectedOrg.code}`} tone="info" />
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={blockedForInspected.length === 0}
-                    onClick={() => setShowLeakSim((prev) => !prev)}
-                  >
-                    <IconLock size={13} />
-                    {showLeakSim ? 'Hide leak test' : 'Simulate leak test (404)'}
-                  </Button>
-                </div>
-              </div>
-
-              {showLeakSim && blockedForInspected.length > 0 && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="flex flex-wrap items-center justify-between gap-3 border-b border-[#CCE0FF] bg-[#E9F2FF] px-4 py-3 text-xs text-[#172B4D]"
-                >
-                  <div>
-                    <p className="font-semibold text-[#0055CC]">
-                      Zero-leakage test passed (404 Not Found)
-                    </p>
-                    <p className="mt-0.5 text-[#44546F]">
-                      If a user from <strong>{inspectedOrg.name}</strong> opens{' '}
-                      <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[#172B4D]">
-                        /portal/{effectiveSlug}/articles/{blockedForInspected[0].id}
-                      </code>{' '}
-                      (&ldquo;{blockedForInspected[0].title}&rdquo;), Axentra returns the exact
-                      same <code className="font-mono font-semibold">404 Article not found</code>{' '}
-                      screen as a nonexistent page.
-                    </p>
-                  </div>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setSelectedOrgCode(inspectedOrg.code);
-                      setScopeMode('org');
-                      setPreviewTestType('url');
-                      setSubTab('preview');
-                    }}
-                  >
-                    Open full preview
-                  </Button>
-                </div>
-              )}
-
-              <div className="grid divide-y divide-[#DFE1E6] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-                {/* Allowed Column */}
-                <div className="p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#216E4E]">
-                      <IconCheck size={14} />
-                      Visible to {inspectedOrg.name} ({visibleForInspected.length})
-                    </span>
-                    <span className="text-[11px] text-[#626F86]">
-                      aud-all + aud-org-{inspectedOrg.code}
-                    </span>
-                  </div>
-                  {visibleForInspected.length === 0 ? (
-                    <p className="text-xs text-[#626F86]">No articles currently visible.</p>
-                  ) : (
-                    <ul className="divide-y divide-[#DFE1E6] rounded-[4px] border border-[#DFE1E6]">
-                      {visibleForInspected.map((article) => {
-                        const isOrgSpecific = article.rawLabels
-                          .map((l) => l.toLowerCase())
-                          .includes(`aud-org-${inspectedOrg.code.toLowerCase()}`);
-                        return (
-                          <li
-                            key={article.id}
-                            className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                          >
-                            <span className="truncate font-medium text-[#172B4D]" title={article.title}>
-                              {article.title}
-                            </span>
-                            <AudienceBadge
-                              label={isOrgSpecific ? 'Exclusive' : 'All clients'}
-                              tone={isOrgSpecific ? 'info' : 'success'}
-                            />
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-
-                {/* Blocked Column */}
-                <div className="bg-[#F7F8F9]/60 p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#44546F]">
-                      <IconLock size={14} />
-                      Blocked · 404 enforced ({blockedForInspected.length})
-                    </span>
-                    <span className="text-[11px] text-[#626F86]">Never sent to portal or AI</span>
-                  </div>
-                  {blockedForInspected.length === 0 ? (
-                    <p className="text-xs text-[#626F86]">No blocked pages.</p>
-                  ) : (
-                    <ul className="divide-y divide-[#DFE1E6] rounded-[4px] border border-[#DFE1E6] bg-white">
-                      {blockedForInspected.map((article) => {
-                        const reason = getBlockedReason(article);
-                        return (
-                          <li
-                            key={article.id}
-                            className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                          >
-                            <span className="truncate text-[#44546F]" title={article.title}>
-                              {article.title}
-                            </span>
-                            <AudienceBadge label={reason.label} tone={reason.tone} />
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            </div>
+            <ScopeInspector
+              inspectorRef={inspectorRef}
+              inspectedOrg={inspectedOrg}
+              effectiveSlug={effectiveSlug}
+              visibleForInspected={visibleForInspected}
+              blockedForInspected={blockedForInspected}
+              showLeakSim={showLeakSim}
+              onToggleLeakSim={() => setShowLeakSim((prev) => !prev)}
+              onOpenFullPreview={(url, orgCode) => {
+                setSelectedOrgCode(orgCode);
+                setScopeMode('org');
+                setTestUrl(url);
+                setPreviewTestType('url');
+                setSubTab('preview');
+              }}
+            />
           )}
 
           {/* Compact Default-Deny Rule Summary */}
-          <div className="rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] p-3.5 text-xs text-[#44546F]">
+          <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <span className="font-semibold text-[#172B4D]">Default-deny rules:</span>
+              <span className="font-semibold text-ax-text">Default-deny rules:</span>
               <span className="inline-flex items-center gap-1.5">
                 <AudienceBadge label="aud-all" tone="success" /> All clients
               </span>
@@ -751,7 +789,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                 <AudienceBadge label="aud-org-CODE" tone="info" /> Matching org only
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <AudienceBadge label="aud-internal" tone="neutral" /> Always hidden
+                <AudienceBadge label="aud-internal" tone="neutral" /> Always hidden (overrides all allow labels)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <AudienceBadge label="No label" tone="warning" /> Hidden by default
@@ -760,27 +798,40 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div
+          id="audience-tabpanel"
+          role="tabpanel"
+          aria-labelledby="audience-tab-preview"
+          className="space-y-4"
+        >
           {/* Compact Preview Controls */}
-          <div className="flex flex-wrap items-end justify-between gap-3 rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] p-3.5">
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-[4px] border border-ax-border bg-ax-subtle p-3.5">
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <span className="block text-xs font-medium text-[#44546F]">Preview scope</span>
-                <div className="mt-1 inline-flex rounded-[3px] border border-[#DFE1E6] bg-white p-0.5">
+                <span id="preview-scope-label" className="block text-xs font-medium text-ax-text-subtle">
+                  Preview scope
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="preview-scope-label"
+                  className="mt-1 inline-flex rounded-[4px] border border-ax-border bg-ax-surface p-0.5"
+                >
                   <button
                     type="button"
+                    aria-pressed={scopeMode === 'org'}
                     onClick={() => setScopeMode('org')}
-                    className={`h-7 rounded-[2px] px-2.5 text-xs font-medium ${
-                      scopeMode === 'org' ? 'bg-[#E9F2FF] text-[#0055CC]' : 'text-[#44546F]'
+                    className={`min-h-7 rounded-[4px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+                      scopeMode === 'org' ? 'bg-ax-accent-subtle text-ax-accent-hover' : 'text-ax-text-subtle hover:text-ax-text'
                     }`}
                   >
                     Organization
                   </button>
                   <button
                     type="button"
+                    aria-pressed={scopeMode === 'user'}
                     onClick={() => setScopeMode('user')}
-                    className={`h-7 rounded-[2px] px-2.5 text-xs font-medium ${
-                      scopeMode === 'user' ? 'bg-[#E9F2FF] text-[#0055CC]' : 'text-[#44546F]'
+                    className={`min-h-7 rounded-[4px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+                      scopeMode === 'user' ? 'bg-ax-accent-subtle text-ax-accent-hover' : 'text-ax-text-subtle hover:text-ax-text'
                     }`}
                   >
                     Client user
@@ -790,15 +841,16 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
 
               {scopeMode === 'org' ? (
                 <div>
-                  <label htmlFor="aud-org-select" className="block text-xs font-medium text-[#44546F]">
+                  <label htmlFor="aud-org-select" className="block text-xs font-medium text-ax-text-subtle">
                     Organization
                   </label>
                   {orgs.length > 0 ? (
                     <select
                       id="aud-org-select"
+                      name="previewOrgCode"
                       value={selectedOrg?.code || ''}
                       onChange={(e) => setSelectedOrgCode(e.target.value)}
-                      className="mt-1 h-8 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs text-[#172B4D]"
+                      className="mt-1 h-8 rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-xs text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
                     >
                       {orgs.map((org) => (
                         <option key={org.id} value={org.code}>
@@ -807,22 +859,23 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                       ))}
                     </select>
                   ) : (
-                    <p className="mt-1.5 text-xs text-[#626F86]">
+                    <p className="mt-1.5 text-xs text-ax-text-subtlest">
                       No organizations synced yet.
                     </p>
                   )}
                 </div>
               ) : (
                 <div>
-                  <label htmlFor="aud-user-select" className="block text-xs font-medium text-[#44546F]">
+                  <label htmlFor="aud-user-select" className="block text-xs font-medium text-ax-text-subtle">
                     Client user (multi-org)
                   </label>
                   {previewUsers.length > 0 ? (
                     <select
                       id="aud-user-select"
+                      name="previewUserId"
                       value={selectedUser?.id ?? ''}
                       onChange={(e) => setSelectedUserId(Number(e.target.value))}
-                      className="mt-1 h-8 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs text-[#172B4D]"
+                      className="mt-1 h-8 rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-xs text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
                     >
                       {previewUsers.map((u) => (
                         <option key={u.id} value={u.id}>
@@ -831,7 +884,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                       ))}
                     </select>
                   ) : (
-                    <p className="mt-1.5 text-xs text-[#626F86]">
+                    <p className="mt-1.5 text-xs text-ax-text-subtlest">
                       No client users synced yet. Run Sync now to import JSM organization members.
                     </p>
                   )}
@@ -839,21 +892,27 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
               )}
             </div>
 
-            <div className="inline-flex rounded-[3px] border border-[#DFE1E6] bg-white p-0.5">
+            <div
+              role="group"
+              aria-label="Preview check mode"
+              className="inline-flex rounded-[4px] border border-ax-border bg-ax-surface p-0.5"
+            >
               <button
                 type="button"
+                aria-pressed={previewTestType === 'search'}
                 onClick={() => setPreviewTestType('search')}
-                className={`h-7 rounded-[2px] px-2.5 text-xs font-medium ${
-                  previewTestType === 'search' ? 'bg-[#E9F2FF] text-[#0055CC]' : 'text-[#44546F]'
+                className={`min-h-7 rounded-[4px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+                  previewTestType === 'search' ? 'bg-ax-accent-subtle text-ax-accent-hover' : 'text-ax-text-subtle hover:text-ax-text'
                 }`}
               >
                 Search preview
               </button>
               <button
                 type="button"
+                aria-pressed={previewTestType === 'url'}
                 onClick={() => setPreviewTestType('url')}
-                className={`h-7 rounded-[2px] px-2.5 text-xs font-medium ${
-                  previewTestType === 'url' ? 'bg-[#E9F2FF] text-[#0055CC]' : 'text-[#44546F]'
+                className={`min-h-7 rounded-[4px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+                  previewTestType === 'url' ? 'bg-ax-accent-subtle text-ax-accent-hover' : 'text-ax-text-subtle hover:text-ax-text'
                 }`}
               >
                 Direct URL check
@@ -861,21 +920,23 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
             </div>
           </div>
 
-          <PreviewModeBanner orgName={activeLabel} />
+          <PreviewModeBanner orgName={activeLabel} mode={previewTestType} />
 
           {previewTestType === 'url' ? (
-            <div className="space-y-4 rounded-[4px] border border-[#DFE1E6] bg-white p-4">
+            <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
               <div>
-                <label htmlFor="direct-url-input" className="block text-xs font-semibold text-[#172B4D]">
+                <label htmlFor="direct-url-input" className="block text-xs font-semibold text-ax-text">
                   Test direct portal URL
                 </label>
                 <input
                   id="direct-url-input"
+                  name="directUrl"
                   type="text"
+                  autoComplete="off"
                   spellCheck={false}
                   value={testUrl}
                   onChange={(e) => setTestUrl(e.target.value)}
-                  className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] px-2.5 font-mono text-xs text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                  className="mt-1 h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 font-mono text-xs text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {sampleUrls.map((s) => (
@@ -883,7 +944,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                       key={s.path}
                       type="button"
                       onClick={() => setTestUrl(s.path)}
-                      className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] px-2 py-0.5 text-xs text-[#44546F] hover:text-[#172B4D]"
+                      className="min-h-6 rounded-[4px] border border-ax-border bg-ax-subtle px-2 py-0.5 text-xs text-ax-text-subtle hover:text-ax-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                     >
                       {s.label}
                     </button>
@@ -891,39 +952,55 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                 </div>
               </div>
 
-              {urlAllowed ? (
-                <div className="rounded-[3px] border border-[#BAF3DB] bg-[#DCFFF1] p-3.5 text-xs text-[#216E4E]">
-                  <strong>200 OK — Accessible:</strong> This page is visible to {activeLabel}.
-                </div>
-              ) : (
-                <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] p-4">
-                  <p className="font-mono text-xs font-semibold text-[#44546F]">404 Not Found</p>
-                  <p className="mt-1 text-sm font-semibold text-[#172B4D]">Article not found</p>
-                  <p className="mt-1 text-xs text-[#44546F]">
-                    Out-of-scope, internal, and nonexistent articles return the exact same 404
-                    response without leaking title or audience metadata.
-                  </p>
-                </div>
-              )}
+              <div aria-live="polite">
+                {!testUrl.trim() ? (
+                  <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
+                    Enter a portal article URL or pick a sample above to check access.
+                  </div>
+                ) : !hasValidPreviewTarget ? (
+                  <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
+                    {scopeMode === 'user'
+                      ? 'No synced client user is available to preview. Sync organizations from JSM first.'
+                      : 'No organization is selected. Sync organizations from JSM first.'}
+                  </div>
+                ) : urlAllowed ? (
+                  <div className="rounded-[4px] border border-ax-success-border bg-ax-success-bg p-3.5 text-xs text-ax-success-text">
+                    <strong>200 OK — Accessible:</strong> This page is visible to {activeLabel}{' '}
+                    (simulated from last sync).
+                  </div>
+                ) : (
+                  <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-4">
+                    <p className="font-mono text-xs font-semibold text-ax-text-subtle">404 Not Found</p>
+                    <p className="mt-1 text-sm font-semibold text-ax-text">Article not found</p>
+                    <p className="mt-1 text-xs text-ax-text-subtle">
+                      Simulated from last synced audience rules: out-of-scope, internal, and
+                      nonexistent articles return the exact same 404 response without leaking title
+                      or audience metadata.
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
-            <div className="space-y-4 rounded-[4px] border border-[#DFE1E6] bg-white p-4">
+            <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[200px] flex-1">
                   <IconSearch
                     size={14}
-                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#626F86]"
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ax-text-subtlest"
                   />
                   <label htmlFor="preview-search-box" className="sr-only">
                     Search as client
                   </label>
                   <input
                     id="preview-search-box"
+                    name="previewSearch"
                     type="search"
+                    autoComplete="off"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search articles as client"
-                    className="h-9 w-full rounded-[3px] border border-[#DFE1E6] pl-8 pr-3 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                    className="h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface pl-8 pr-3 text-sm text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
                   />
                 </div>
                 {query && (
@@ -933,14 +1010,14 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#626F86]">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-ax-text-subtlest">
                 <span>Quick test:</span>
                 {QUICK_QUERIES.map((term) => (
                   <button
                     key={term}
                     type="button"
                     onClick={() => setQuery(term)}
-                    className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] px-2 py-0.5 text-xs text-[#172B4D] hover:border-[#0C66E4]"
+                    className="min-h-6 rounded-[4px] border border-ax-border bg-ax-subtle px-2 py-0.5 text-xs text-ax-text hover:border-ax-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                   >
                     {term}
                   </button>
@@ -949,39 +1026,68 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
 
               {loadingPreview ? (
                 <SkeletonList rows={3} />
+              ) : previewError ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
+                >
+                  <span className="flex items-center gap-2 font-medium">
+                    <IconAlert size={15} className="shrink-0" />
+                    {previewError}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setPreviewReloadKey((k) => k + 1)}
+                  >
+                    <IconRefresh size={13} />
+                    <span>Retry</span>
+                  </Button>
+                </div>
               ) : previewArticles.length === 0 ? (
                 <EmptyState
-                  title={`No visible articles for "${query}"`}
+                  title={
+                    query.trim()
+                      ? `No visible articles for “${query.trim()}”`
+                      : 'No visible articles for this audience'
+                  }
                   description="Either no article matches this search or matching pages belong to another organization or internal audience."
                 />
               ) : (
                 <div className="grid gap-4 lg:grid-cols-2">
-                  <div className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6]">
+                  <div className="min-w-0 divide-y divide-ax-border rounded-[4px] border border-ax-border">
                     {previewArticles.map((article) => {
                       const selected = activeArticle?.id === article.id;
-                      const badgeLabel =
-                        article.audienceBadge === 'org'
-                          ? `aud-org-${article.matchedOrgCodes.join(', ')}`
-                          : 'All clients';
                       return (
                         <button
                           key={article.id}
                           type="button"
+                          aria-pressed={selected}
                           onClick={() => setActiveArticle(article)}
-                          className={`block w-full px-3.5 py-3 text-left transition-colors ${
-                            selected ? 'bg-[#E9F2FF]/70' : 'bg-white hover:bg-[#F7F8F9]'
+                          className={`block w-full px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ax-accent ${
+                            selected ? 'bg-ax-accent-subtle/70' : 'bg-ax-surface hover:bg-ax-subtle'
                           }`}
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="truncate text-sm font-medium text-[#0C66E4]">
+                          <div className="flex min-w-0 items-start justify-between gap-2">
+                            <span className="min-w-0 truncate text-sm font-medium text-ax-accent">
                               {article.title}
                             </span>
-                            <AudienceBadge
-                              label={badgeLabel}
-                              tone={resolveLabelTone(badgeLabel)}
-                            />
+                            {article.audienceBadge === 'org' &&
+                            article.matchedOrgCodes.length > 0 ? (
+                              <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                                {article.matchedOrgCodes.map((code) => (
+                                  <AudienceBadge
+                                    key={code}
+                                    label={`aud-org-${code}`}
+                                    tone="info"
+                                  />
+                                ))}
+                              </div>
+                            ) : (
+                              <AudienceBadge label="All clients" tone="success" />
+                            )}
                           </div>
-                          <p className="mt-1 line-clamp-2 text-xs text-[#44546F]">
+                          <p className="mt-1 line-clamp-2 text-xs text-ax-text-subtle">
                             {article.excerpt}
                           </p>
                         </button>
@@ -989,21 +1095,21 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                     })}
                   </div>
 
-                  <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] p-4">
+                  <div className="min-w-0 rounded-[4px] border border-ax-border bg-ax-subtle p-4">
                     {activeArticle ? (
                       <article className="space-y-2">
-                        <h3 className="text-sm font-semibold text-[#172B4D]">
+                        <h2 className="text-sm font-semibold text-ax-text">
                           {activeArticle.title}
-                        </h3>
-                        <p className="text-xs text-[#626F86]">
-                          Updated {new Date(activeArticle.updatedAt).toLocaleDateString()}
+                        </h2>
+                        <p className="text-xs tabular-nums text-ax-text-subtlest">
+                          Updated {formatDate(activeArticle.updatedAt)}
                         </p>
-                        <p className="pt-1 text-sm leading-relaxed text-[#172B4D]">
+                        <p className="pt-1 text-sm leading-relaxed text-ax-text">
                           {activeArticle.bodyText}
                         </p>
                       </article>
                     ) : (
-                      <p className="text-xs text-[#626F86]">
+                      <p className="text-xs text-ax-text-subtlest">
                         Select a page on the left to inspect its portal content.
                       </p>
                     )}

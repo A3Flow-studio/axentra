@@ -16,6 +16,7 @@ import type {
   UnansweredQuestionGroup,
   WizardConfig,
 } from '../types/admin';
+import { canOrgReadArticle } from '../utils/audienceFilter';
 
 const STORAGE_KEY = 'axentra_admin_wizard_mock_v1';
 const ORGS_STORAGE_KEY = 'axentra_admin_orgs_mock_v1';
@@ -255,7 +256,7 @@ function computeArticleMeta(seed: MockArticleSeed, validOrgCodes: Set<string>): 
     audiences,
     visibility,
     syncedAt: seed.syncedAt,
-    confluenceUrl: `https://agungnugrohodev.atlassian.net/wiki/spaces/KB/pages/${seed.confluencePageId}`,
+    confluenceUrl: `https://example.atlassian.net/wiki/spaces/KB/pages/${seed.confluencePageId}`,
   };
 }
 
@@ -265,11 +266,9 @@ export async function mockGetOrgs(): Promise<OrgsResponse> {
   const validCodes = new Set(orgSeeds.map((o) => o.code.toLowerCase()));
 
   const orgs: ClientOrg[] = orgSeeds.map((org) => {
-    const visibleArticleCount = MOCK_ARTICLE_SEEDS.filter((article) => {
-      const labels = article.rawLabels.map((l) => l.toLowerCase());
-      if (labels.includes('aud-internal')) return false;
-      return labels.includes('aud-all') || labels.includes(`aud-org-${org.code.toLowerCase()}`);
-    }).length;
+    const visibleArticleCount = MOCK_ARTICLE_SEEDS.filter((article) =>
+      canOrgReadArticle(article.rawLabels, org.code)
+    ).length;
     return { ...org, visibleArticleCount };
   });
 
@@ -286,7 +285,7 @@ export async function mockGetOrgs(): Promise<OrgsResponse> {
     }
   }
 
-  return { orgs, orphanOrgLabels: [...orphanSet] };
+  return { orgs, orphanOrgLabels: [...orphanSet], previewUsers: MOCK_PREVIEW_USERS };
 }
 
 export async function mockUpdateOrgCode(orgId: number, newCode: string): Promise<OrgsResponse> {
@@ -430,7 +429,7 @@ const MOCK_UNANSWERED_QUESTIONS: UnansweredQuestionGroup[] = [
     orgs: ['PT Alfa', 'PT Beta'],
     lastAskedAt: '2026-12-08T05:10:00Z',
     createArticleUrl:
-      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=SSO%20and%20SAML%20Login%20Guide',
+      'https://example.atlassian.net/wiki/create-content/page?title=SSO%20and%20SAML%20Login%20Guide',
   },
   {
     id: 'q-2',
@@ -443,7 +442,7 @@ const MOCK_UNANSWERED_QUESTIONS: UnansweredQuestionGroup[] = [
     orgs: ['PT Alfa'],
     lastAskedAt: '2026-12-08T02:45:00Z',
     createArticleUrl:
-      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=Webhook%20IP%20Allowlist',
+      'https://example.atlassian.net/wiki/create-content/page?title=Webhook%20IP%20Allowlist',
   },
   {
     id: 'q-3',
@@ -453,7 +452,7 @@ const MOCK_UNANSWERED_QUESTIONS: UnansweredQuestionGroup[] = [
     orgs: ['PT Gamma'],
     lastAskedAt: '2026-12-07T14:20:00Z',
     createArticleUrl:
-      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=Monthly%20SLA%20and%20Uptime%20Reports',
+      'https://example.atlassian.net/wiki/create-content/page?title=Monthly%20SLA%20and%20Uptime%20Reports',
   },
   {
     id: 'q-4',
@@ -463,7 +462,7 @@ const MOCK_UNANSWERED_QUESTIONS: UnansweredQuestionGroup[] = [
     orgs: ['PT Beta', 'PT Gamma'],
     lastAskedAt: '2026-12-06T09:15:00Z',
     createArticleUrl:
-      'https://agungnugrohodev.atlassian.net/wiki/create-content/page?title=Zero-Downtime%20API%20Key%20Rotation',
+      'https://example.atlassian.net/wiki/create-content/page?title=Zero-Downtime%20API%20Key%20Rotation',
   },
 ];
 
@@ -567,6 +566,6 @@ export async function mockClearDemoData(): Promise<DemoActionResult> {
     action: 'cleared',
     orgsAffected: 3,
     articlesAffected: 8,
-    message: 'Cleared all demo rows (is_demo = true). Real customer data was not touched.',
+    message: 'Cleared all sample organizations and pages. Real customer data was not touched.',
   };
 }
