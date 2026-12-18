@@ -254,7 +254,7 @@ export function SettingsSection({
     return (
       <section aria-labelledby="settings-heading" className="max-w-3xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 id="settings-heading" className="text-lg font-semibold text-ax-text">
+          <h1 id="settings-heading" className="text-balance text-lg font-semibold text-ax-text">
             Settings
           </h1>
           <Button variant="subtle" size="sm" onClick={handleBackClick}>
@@ -282,11 +282,11 @@ export function SettingsSection({
     <section aria-labelledby="settings-heading" className="max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 id="settings-heading" className="text-lg font-semibold text-ax-text">
+          <h1 id="settings-heading" className="text-balance text-lg font-semibold text-ax-text">
             Settings
           </h1>
           <p className="mt-0.5 text-sm text-ax-text-subtle">
-            Configure assistant behavior, portal defaults, synchronization, and demo data.
+            Configure assistant behavior, portal defaults, synchronization, and demo data
           </p>
         </div>
         <Button variant="subtle" size="sm" onClick={handleBackClick}>
@@ -298,7 +298,7 @@ export function SettingsSection({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-[6px] border border-ax-success-border bg-ax-success-bg px-3.5 py-2.5 text-xs text-ax-success-text"
+          className="rounded-[6px] border border-ax-success-border bg-ax-success-bg px-4 py-3 text-xs text-ax-success-text"
         >
           {statusMessage}
         </div>
@@ -307,7 +307,7 @@ export function SettingsSection({
       {errorMessage && (
         <div
           role="alert"
-          className="rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-3.5 py-2.5 text-xs text-ax-danger-text"
+          className="rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
         >
           {errorMessage}
         </div>
@@ -386,16 +386,20 @@ export function SettingsSection({
               max={5000}
               value={dailyAiLimitInput}
               aria-invalid={Boolean(limitError)}
-              aria-describedby={limitError ? 'settings-limit-error' : undefined}
+              aria-describedby={limitError ? 'settings-limit-error' : 'settings-limit-help'}
               onChange={(e) => {
                 setDailyAiLimitInput(e.target.value);
                 if (limitError) setLimitError(null);
               }}
               className="mt-1 h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-sm tabular-nums text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
             />
-            {limitError && (
+            {limitError ? (
               <p id="settings-limit-error" role="alert" className="mt-1 text-xs text-ax-danger-text">
                 {limitError}
+              </p>
+            ) : (
+              <p id="settings-limit-help" className="mt-1 text-xs text-ax-text-subtlest">
+                Applies across this workspace (10–5,000 questions per day).
               </p>
             )}
           </div>
@@ -411,6 +415,9 @@ export function SettingsSection({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+          {!hasUnsavedChanges && statusMessage === 'Settings saved.' && (
+            <span className="text-xs font-medium text-ax-success-text">Settings saved.</span>
+          )}
           {hasUnsavedChanges && (
             <>
               <span className="text-xs font-medium text-ax-warning-text">Unsaved changes</span>
@@ -427,11 +434,11 @@ export function SettingsSection({
 
       {/* Setup, Sync & Demo Data Rows */}
       <div className="divide-y divide-ax-border rounded-[6px] border border-ax-border bg-ax-surface text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <p className="font-medium text-ax-text">Setup configuration</p>
             <p className="text-xs text-ax-text-subtle">
-              Change the connected Confluence space, JSM project, or portal slug.
+              Change the connected Confluence space, JSM project, or portal slug
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => onNavigate('wizard')}>
@@ -439,7 +446,7 @@ export function SettingsSection({
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <p className="font-medium text-ax-text">Synchronization</p>
             <p className="text-xs tabular-nums text-ax-text-subtle">
@@ -454,12 +461,12 @@ export function SettingsSection({
           </Button>
         </div>
 
-        <div className="space-y-3 px-4 py-3.5">
+        <div className="space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-medium text-ax-text">Demo dataset</p>
               <p className="text-xs text-ax-text-subtle">
-                Load or clear sample organizations and pages for testing.
+                Adds isolated sample organizations and pages for testing without altering real Confluence or JSM data.
               </p>
             </div>
             <div className="flex items-center gap-2">

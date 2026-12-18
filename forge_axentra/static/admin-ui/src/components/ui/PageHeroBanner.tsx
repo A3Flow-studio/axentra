@@ -18,15 +18,15 @@ export function PageHeroBanner({
   badges,
 }: PageHeroBannerProps) {
   return (
-    <div className="rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5">
+    <div className="rounded-xl border border-ax-border bg-ax-surface p-5 shadow-ax-card">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] bg-ax-accent-subtle text-ax-accent">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ax-subtle text-ax-text-subtle">
             {icon}
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 id={headingId} className="text-lg font-semibold tracking-tight text-ax-text">
+              <h1 id={headingId} className="text-balance text-lg font-semibold tracking-tight text-ax-text">
                 {title}
               </h1>
               {badges}

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button } from '../../components/ui/Button';
-import { IconCheck, IconRefresh } from '../../components/ui/Icons';
+import { IconCheck, IconRefresh, IconSearch } from '../../components/ui/Icons';
 import { InlineConfirmBar } from '../../components/ui/InlineConfirmBar';
 import type {
   AdminNavigateFn,
@@ -17,13 +17,14 @@ interface WizardSectionProps {
   onConfigUpdated: (config: WizardConfig) => void;
   onSyncCompleted: (summary: SyncSummary) => void;
   onNavigate: AdminNavigateFn;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const STEP_META = [
-  { id: 1, shortLabel: '1. Space', title: 'Select Confluence space', description: 'Choose the space containing client-facing documentation.' },
-  { id: 2, shortLabel: '2. JSM', title: 'Select JSM project', description: 'Choose the Jira Service Management project for client organizations and escalations.' },
-  { id: 3, shortLabel: '3. Portal', title: 'Configure portal identity', description: 'Set the portal display name, URL slug, and default language.' },
-  { id: 4, shortLabel: '4. Sync', title: 'Run initial synchronization', description: 'Import Confluence pages and JSM organizations into Axentra.' },
+  { id: 1, shortLabel: '1. Space', title: 'Select Confluence space', description: 'Choose the space containing client-facing documentation' },
+  { id: 2, shortLabel: '2. JSM', title: 'Select JSM project', description: 'Choose the Jira Service Management project for client organizations and escalations' },
+  { id: 3, shortLabel: '3. Portal', title: 'Configure portal identity', description: 'Set the portal display name, URL slug, and default language' },
+  { id: 4, shortLabel: '4. Sync', title: 'Run initial synchronization', description: 'Import Confluence pages and JSM organizations into Axentra' },
 ] as const;
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -34,9 +35,12 @@ export function WizardSection({
   onConfigUpdated,
   onSyncCompleted,
   onNavigate,
+  onDirtyChange,
 }: WizardSectionProps) {
   const [step, setStep] = useState<number>(1);
   const [config, setConfig] = useState<WizardConfig>(overview.config);
+  const [spaceQuery, setSpaceQuery] = useState('');
+  const [jsmQuery, setJsmQuery] = useState('');
   const [syncSummary, setSyncSummary] = useState<SyncSummary | null>(overview.lastSyncSummary);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -49,15 +53,47 @@ export function WizardSection({
     message: string;
     nextStep: number | null;
     payload: WizardConfig;
+    syncAfterSave?: boolean;
   } | null>(null);
 
   const mountedRef = useRef(true);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const isDirty = Boolean(
+    config.kbSpaceId !== overview.config.kbSpaceId ||
+      config.jsmProjectKey !== overview.config.jsmProjectKey ||
+      config.portalTitle.trim() !== overview.config.portalTitle ||
+      config.slug.trim().toLowerCase() !== overview.config.slug ||
+      config.defaultLanguage !== overview.config.defaultLanguage
+  );
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      onDirtyChange?.(false);
     };
-  }, []);
+  }, [onDirtyChange]);
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  const filteredSpaces = useMemo(() => {
+    const q = spaceQuery.trim().toLowerCase();
+    if (!q) return overview.spaces;
+    return overview.spaces.filter(
+      (s) => s.name.toLowerCase().includes(q) || s.key.toLowerCase().includes(q)
+    );
+  }, [overview.spaces, spaceQuery]);
+
+  const filteredProjects = useMemo(() => {
+    const q = jsmQuery.trim().toLowerCase();
+    if (!q) return overview.jsmProjects;
+    return overview.jsmProjects.filter(
+      (p) => p.name.toLowerCase().includes(q) || p.key.toLowerCase().includes(q)
+    );
+  }, [overview.jsmProjects, jsmQuery]);
 
   const currentMeta = STEP_META[step - 1];
   const progressPct = (step / STEP_META.length) * 100;
@@ -69,9 +105,40 @@ export function WizardSection({
     setTitleError(null);
     setSlugError(null);
     setStep(nextStep);
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      headingRef.current?.focus({ preventScroll: true });
+    });
   }
 
-  async function saveAndAdvance(nextStep: number | null, payload: WizardConfig) {
+  async function runSyncRequest() {
+    setSyncing(true);
+    setErrorMessage(null);
+    try {
+      const { data } = await triggerInitialSync();
+      if (!mountedRef.current) return;
+      setSyncSummary(data);
+      const completedConfig = { ...config, setupCompleted: true };
+      setConfig(completedConfig);
+      onConfigUpdated(completedConfig);
+      onSyncCompleted(data);
+      setCompleted(true);
+    } catch (err) {
+      if (mountedRef.current) {
+        setErrorMessage(getFriendlyErrorMessage(err, 'sync'));
+      }
+    } finally {
+      if (mountedRef.current) {
+        setSyncing(false);
+      }
+    }
+  }
+
+  async function saveAndAdvance(
+    nextStep: number | null,
+    payload: WizardConfig,
+    syncAfterSave = false
+  ) {
     setSaving(true);
     setPendingRisk(null);
     setErrorMessage(null);
@@ -80,6 +147,11 @@ export function WizardSection({
       if (!mountedRef.current) return;
       setConfig(data);
       onConfigUpdated(data);
+      if (syncAfterSave) {
+        setSaving(false);
+        await runSyncRequest();
+        return;
+      }
       if (nextStep === null) {
         onNavigate('overview');
       } else {
@@ -96,7 +168,11 @@ export function WizardSection({
     }
   }
 
-  async function persistAndGo(nextStep: number | null, overrideConfig?: WizardConfig) {
+  async function persistAndGo(
+    nextStep: number | null,
+    overrideConfig?: WizardConfig,
+    syncAfterSave = false
+  ) {
     const payload = overrideConfig ?? config;
 
     if (overview.setupCompleted) {
@@ -120,23 +196,29 @@ export function WizardSection({
           message: warnings.join(' '),
           nextStep,
           payload,
+          syncAfterSave,
         });
         return;
       }
     }
 
-    await saveAndAdvance(nextStep, payload);
+    await saveAndAdvance(nextStep, payload, syncAfterSave);
   }
 
-  function handleStep1Continue() {
+  function validateStep1(): boolean {
     if (overview.spaces.length === 0) {
       const trimmedSpace = config.kbSpaceId.trim();
       if (!NUMERIC_SPACE_ID_PATTERN.test(trimmedSpace)) {
         setSpaceError('Enter the numeric Confluence Space ID (digits only).');
-        return;
+        return false;
       }
     }
     setSpaceError(null);
+    return true;
+  }
+
+  function handleStep1Continue() {
+    if (!validateStep1()) return;
     void persistAndGo(2);
   }
 
@@ -170,27 +252,48 @@ export function WizardSection({
     void persistAndGo(null, updated);
   }
 
-  async function handleRunSync() {
-    setSyncing(true);
-    setErrorMessage(null);
-    try {
-      const { data } = await triggerInitialSync();
-      if (!mountedRef.current) return;
-      setSyncSummary(data);
-      const completedConfig = { ...config, setupCompleted: true };
-      setConfig(completedConfig);
-      onConfigUpdated(completedConfig);
-      onSyncCompleted(data);
-      setCompleted(true);
-    } catch (err) {
-      if (mountedRef.current) {
-        setErrorMessage(getFriendlyErrorMessage(err, 'sync'));
-      }
-    } finally {
-      if (mountedRef.current) {
-        setSyncing(false);
-      }
+  function handleStepperClick(targetStep: number) {
+    if (targetStep === step || saving || syncing) return;
+    if (!isDirty) {
+      goToStep(targetStep);
+      return;
     }
+    const movingForward = targetStep > step;
+    if (step === 1 && movingForward && !validateStep1()) {
+      return;
+    }
+    if (step === 3 && movingForward) {
+      const validated = validateStep3();
+      if (!validated) return;
+      void persistAndGo(targetStep, validated);
+      return;
+    }
+    // Clean normalized config when jumping directly with changes from Step 2 or backward from Step 3
+    const normalized: WizardConfig = {
+      ...config,
+      portalTitle: config.portalTitle.trim() || overview.config.portalTitle,
+      slug: SLUG_PATTERN.test(config.slug.trim().toLowerCase())
+        ? config.slug.trim().toLowerCase()
+        : overview.config.slug,
+    };
+    void persistAndGo(targetStep, normalized);
+  }
+
+  async function handleRunSync() {
+    if (isDirty) {
+      if (!validateStep1()) {
+        setStep(1);
+        return;
+      }
+      const validated = validateStep3();
+      if (!validated) {
+        setStep(3);
+        return;
+      }
+      await persistAndGo(4, validated, true);
+      return;
+    }
+    await runSyncRequest();
   }
 
   const selectedSpace = overview.spaces.find((s) => s.id === config.kbSpaceId);
@@ -200,10 +303,22 @@ export function WizardSection({
     <section aria-labelledby="wizard-heading" className="max-w-2xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-medium tabular-nums text-ax-text-subtle">
-            Step {step} of {STEP_META.length}
-          </p>
-          <h1 id="wizard-heading" className="mt-0.5 text-lg font-semibold text-ax-text">
+          <div className="flex items-center gap-2">
+            <p className="text-xs font-medium tabular-nums text-ax-text-subtle">
+              Step {step} of {STEP_META.length}
+            </p>
+            {isDirty && (
+              <span className="rounded-[4px] bg-ax-warning-bg px-1.5 py-0.5 text-[11px] font-medium text-ax-warning-text">
+                Unsaved
+              </span>
+            )}
+          </div>
+          <h1
+            ref={headingRef}
+            id="wizard-heading"
+            tabIndex={-1}
+            className="mt-0.5 text-balance text-lg font-semibold text-ax-text focus-visible:outline-none"
+          >
             {currentMeta.title}
           </h1>
           <p className="mt-1 text-sm text-ax-text-subtle">{currentMeta.description}</p>
@@ -215,7 +330,7 @@ export function WizardSection({
         )}
       </div>
 
-      {/* Clickable 4-step stepper once setup is completed; linear progress bar during first run */}
+      {/* Clickable 4-step stepper once setup is completed (auto-saves edits on jump) */}
       {overview.setupCompleted ? (
         <nav aria-label="Setup steps" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {STEP_META.map((item) => {
@@ -224,9 +339,10 @@ export function WizardSection({
               <button
                 key={item.id}
                 type="button"
+                disabled={saving || syncing}
                 aria-current={active ? 'step' : undefined}
-                onClick={() => goToStep(item.id)}
-                className={`min-h-8 rounded-[4px] border px-2.5 py-1.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+                onClick={() => handleStepperClick(item.id)}
+                className={`min-h-8 cursor-pointer rounded-[4px] border px-3 py-1.5 text-left text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent disabled:opacity-60 ${
                   active
                     ? 'border-ax-accent bg-ax-accent-subtle text-ax-accent-hover'
                     : 'border-ax-border bg-ax-surface text-ax-text-subtle hover:bg-ax-subtle hover:text-ax-text'
@@ -247,8 +363,8 @@ export function WizardSection({
           className="h-1 w-full overflow-hidden rounded-full bg-ax-border"
         >
           <div
-            className="h-full bg-ax-accent transition-[width] duration-200"
-            style={{ width: `${progressPct}%` }}
+            className="h-full w-full origin-left bg-ax-accent transition-transform duration-200 ease-[var(--ax-ease)]"
+            style={{ transform: `scaleX(${progressPct / 100})` }}
           />
         </div>
       )}
@@ -256,7 +372,7 @@ export function WizardSection({
       {errorMessage && (
         <div
           role="alert"
-          className="rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-3.5 py-2.5 text-xs text-ax-danger-text"
+          className="rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
         >
           {errorMessage}
         </div>
@@ -266,9 +382,15 @@ export function WizardSection({
         <InlineConfirmBar
           title="Confirm workspace configuration change"
           message={pendingRisk.message}
-          confirmLabel="Confirm & continue"
+          confirmLabel={pendingRisk.syncAfterSave ? 'Save & sync' : 'Confirm & continue'}
           busy={saving}
-          onConfirm={() => void saveAndAdvance(pendingRisk.nextStep, pendingRisk.payload)}
+          onConfirm={() =>
+            void saveAndAdvance(
+              pendingRisk.nextStep,
+              pendingRisk.payload,
+              pendingRisk.syncAfterSave
+            )
+          }
           onCancel={() => setPendingRisk(null)}
         />
       )}
@@ -277,41 +399,70 @@ export function WizardSection({
       {step === 1 && (
         <div className="space-y-4">
           {overview.spaces.length > 0 ? (
-            <fieldset>
-              <legend className="sr-only">Confluence space</legend>
-              <div className="divide-y divide-ax-border rounded-[6px] border border-ax-border bg-ax-surface">
-                {overview.spaces.map((space) => {
-                  const selected = config.kbSpaceId === space.id;
-                  return (
-                    <label
-                      key={space.id}
-                      className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${
-                        selected ? 'bg-ax-accent-subtle/60' : 'hover:bg-ax-subtle'
-                      }`}
-                    >
-                      <span className="flex min-w-0 items-center gap-3">
-                        <input
-                          type="radio"
-                          name="kbSpaceId"
-                          value={space.id}
-                          checked={selected}
-                          onChange={() => {
-                            setPendingRisk(null);
-                            setSpaceError(null);
-                            setConfig({ ...config, kbSpaceId: space.id });
-                          }}
-                          className="h-4 w-4 accent-ax-accent"
-                        />
-                        <span className="truncate font-medium text-ax-text">{space.name}</span>
-                      </span>
-                      <span className="shrink-0 text-xs tabular-nums text-ax-text-subtle">
-                        {space.key}{typeof space.pageCount === 'number' ? ` · ${space.pageCount} pages` : ''}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            <div className="space-y-2">
+              {overview.spaces.length > 6 && (
+                <div className="relative max-w-xs">
+                  <IconSearch
+                    size={14}
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ax-text-subtlest"
+                  />
+                  <label htmlFor="wizard-space-search" className="sr-only">
+                    Filter Confluence spaces
+                  </label>
+                  <input
+                    id="wizard-space-search"
+                    name="wizardSpaceSearch"
+                    type="search"
+                    autoComplete="off"
+                    value={spaceQuery}
+                    onChange={(e) => setSpaceQuery(e.target.value)}
+                    placeholder="Filter spaces"
+                    className="h-8 w-full rounded-[4px] border border-ax-border-control bg-ax-surface pl-8 pr-2.5 text-xs text-ax-text placeholder:text-ax-text-subtlest focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
+                  />
+                </div>
+              )}
+              <fieldset>
+                <legend className="sr-only">Confluence space</legend>
+                <div className="max-h-72 divide-y divide-ax-border overflow-y-auto rounded-[6px] border border-ax-border bg-ax-surface">
+                  {filteredSpaces.length === 0 ? (
+                    <p className="px-4 py-3 text-xs text-ax-text-subtlest">
+                      No Confluence spaces match “{spaceQuery.trim()}”.
+                    </p>
+                  ) : (
+                    filteredSpaces.map((space) => {
+                      const selected = config.kbSpaceId === space.id;
+                      return (
+                        <label
+                          key={space.id}
+                          className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${
+                            selected ? 'bg-ax-accent-subtle/60' : 'hover:bg-ax-subtle'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-3">
+                            <input
+                              type="radio"
+                              name="kbSpaceId"
+                              value={space.id}
+                              checked={selected}
+                              onChange={() => {
+                                setPendingRisk(null);
+                                setSpaceError(null);
+                                setConfig({ ...config, kbSpaceId: space.id });
+                              }}
+                              className="h-4 w-4 accent-ax-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent focus-visible:ring-offset-1 focus-visible:ring-offset-ax-surface"
+                            />
+                            <span className="truncate font-medium text-ax-text">{space.name}</span>
+                          </span>
+                          <span className="shrink-0 text-xs tabular-nums text-ax-text-subtle">
+                            {space.key}{typeof space.pageCount === 'number' ? ` · ${space.pageCount} pages` : ''}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              </fieldset>
+            </div>
           ) : (
             <div className="space-y-2 rounded-[6px] border border-ax-border bg-ax-surface p-4">
               <p className="text-xs text-ax-text-subtle">
@@ -363,44 +514,73 @@ export function WizardSection({
       {step === 2 && (
         <div className="space-y-4">
           {overview.jsmProjects.length > 0 ? (
-            <fieldset>
-              <legend className="sr-only">Jira Service Management project</legend>
-              <div className="divide-y divide-ax-border rounded-[6px] border border-ax-border bg-ax-surface">
-                {overview.jsmProjects.map((project) => {
-                  const selected = config.jsmProjectKey === project.key;
-                  return (
-                    <label
-                      key={project.id}
-                      className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${
-                        selected ? 'bg-ax-accent-subtle/60' : 'hover:bg-ax-subtle'
-                      }`}
-                    >
-                      <span className="flex min-w-0 items-center gap-3">
-                        <input
-                          type="radio"
-                          name="jsmProjectKey"
-                          value={project.key}
-                          checked={selected}
-                          onChange={() => {
-                            setPendingRisk(null);
-                            setConfig({
-                              ...config,
-                              jsmProjectKey: project.key,
-                              jsmServiceDeskId: project.serviceDeskId,
-                            });
-                          }}
-                          className="h-4 w-4 accent-ax-accent"
-                        />
-                        <span className="truncate font-medium text-ax-text">{project.name}</span>
-                      </span>
-                      <span className="shrink-0 text-xs tabular-nums text-ax-text-subtle">
-                        {project.key}{typeof project.orgCount === 'number' ? ` · ${project.orgCount} organizations` : ''}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            <div className="space-y-2">
+              {overview.jsmProjects.length > 6 && (
+                <div className="relative max-w-xs">
+                  <IconSearch
+                    size={14}
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ax-text-subtlest"
+                  />
+                  <label htmlFor="wizard-jsm-search" className="sr-only">
+                    Filter JSM projects
+                  </label>
+                  <input
+                    id="wizard-jsm-search"
+                    name="wizardJsmSearch"
+                    type="search"
+                    autoComplete="off"
+                    value={jsmQuery}
+                    onChange={(e) => setJsmQuery(e.target.value)}
+                    placeholder="Filter JSM projects"
+                    className="h-8 w-full rounded-[4px] border border-ax-border-control bg-ax-surface pl-8 pr-2.5 text-xs text-ax-text placeholder:text-ax-text-subtlest focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
+                  />
+                </div>
+              )}
+              <fieldset>
+                <legend className="sr-only">Jira Service Management project</legend>
+                <div className="max-h-72 divide-y divide-ax-border overflow-y-auto rounded-[6px] border border-ax-border bg-ax-surface">
+                  {filteredProjects.length === 0 ? (
+                    <p className="px-4 py-3 text-xs text-ax-text-subtlest">
+                      No JSM projects match “{jsmQuery.trim()}”.
+                    </p>
+                  ) : (
+                    filteredProjects.map((project) => {
+                      const selected = config.jsmProjectKey === project.key;
+                      return (
+                        <label
+                          key={project.id}
+                          className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${
+                            selected ? 'bg-ax-accent-subtle/60' : 'hover:bg-ax-subtle'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-3">
+                            <input
+                              type="radio"
+                              name="jsmProjectKey"
+                              value={project.key}
+                              checked={selected}
+                              onChange={() => {
+                                setPendingRisk(null);
+                                setConfig({
+                                  ...config,
+                                  jsmProjectKey: project.key,
+                                  jsmServiceDeskId: project.serviceDeskId,
+                                });
+                              }}
+                              className="h-4 w-4 accent-ax-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent focus-visible:ring-offset-1 focus-visible:ring-offset-ax-surface"
+                            />
+                            <span className="truncate font-medium text-ax-text">{project.name}</span>
+                          </span>
+                          <span className="shrink-0 text-xs tabular-nums text-ax-text-subtle">
+                            {project.key}{typeof project.orgCount === 'number' ? ` · ${project.orgCount} organizations` : ''}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              </fieldset>
+            </div>
           ) : (
             <div className="space-y-3 rounded-[6px] border border-ax-border bg-ax-surface p-4">
               <p className="text-xs text-ax-text-subtle">
@@ -569,13 +749,13 @@ export function WizardSection({
       {step === 4 && (
         <div className="space-y-4">
           <dl className="divide-y divide-ax-border rounded-[6px] border border-ax-border bg-ax-subtle text-sm">
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">Confluence space</dt>
               <dd className="min-w-0 truncate text-right font-medium text-ax-text">
                 {selectedSpace ? `${selectedSpace.name} (${selectedSpace.key})` : config.kbSpaceId}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">JSM project</dt>
               <dd className="min-w-0 truncate text-right font-medium text-ax-text">
                 {selectedProject
@@ -583,19 +763,19 @@ export function WizardSection({
                   : config.jsmProjectKey || 'Not configured'}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">Portal display name</dt>
               <dd className="min-w-0 truncate text-right font-medium text-ax-text">
                 {config.portalTitle || 'Untitled portal'}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">Default language</dt>
               <dd className="min-w-0 truncate text-right font-medium text-ax-text">
                 {config.defaultLanguage === 'id' ? 'Bahasa Indonesia' : 'English'}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">Portal URL</dt>
               <dd className="min-w-0 truncate text-right font-mono text-xs text-ax-text">
                 /portal/{config.slug}
@@ -647,9 +827,9 @@ export function WizardSection({
               <Button variant="subtle" onClick={() => goToStep(3)}>
                 Back
               </Button>
-              <Button disabled={syncing} onClick={() => void handleRunSync()}>
+              <Button disabled={saving || syncing} onClick={() => void handleRunSync()}>
                 <IconRefresh size={14} className={syncing ? 'animate-spin' : ''} />
-                {syncing ? 'Synchronizing…' : 'Run initial sync'}
+                {saving ? 'Saving…' : syncing ? 'Synchronizing…' : 'Run initial sync'}
               </Button>
             </div>
           )}

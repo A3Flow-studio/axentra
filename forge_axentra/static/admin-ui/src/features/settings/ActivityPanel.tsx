@@ -32,8 +32,8 @@ function UsageBar({ label, used, limit, percent }: { label: string; used: number
         className="mt-1 h-1.5 overflow-hidden rounded-full bg-ax-border"
       >
         <div
-          className={`h-full ${pct >= 90 ? 'bg-ax-danger' : pct >= 70 ? 'bg-ax-chart-warning' : 'bg-ax-success-text'}`}
-          style={{ width: `${pct}%` }}
+          className={`h-full w-full origin-left transition-transform duration-200 ease-[var(--ax-ease)] ${pct >= 90 ? 'bg-ax-danger' : pct >= 70 ? 'bg-ax-chart-warning' : 'bg-ax-success-text'}`}
+          style={{ transform: `scaleX(${pct / 100})` }}
         />
       </div>
     </div>
@@ -96,25 +96,15 @@ export function ActivityPanel({ syncVersion = 0 }: { syncVersion?: number } = {}
 
   return (
     <div className="space-y-4 rounded-[6px] border border-ax-border bg-ax-surface p-4">
-      {usage && (usage.tenantDaily || usage.globalMonthly) && (
+      {usage && usage.tenantDaily && (
         <div className="space-y-3">
           <h2 className="text-sm font-semibold text-ax-text">AI assistant usage</h2>
-          {usage.tenantDaily && (
-            <UsageBar
-              label="Today (this portal)"
-              used={usage.tenantDaily.questionsUsed}
-              limit={usage.tenantDaily.dailyLimit}
-              percent={usage.tenantDaily.percentUsed}
-            />
-          )}
-          {usage.globalMonthly && (
-            <UsageBar
-              label="This month (whole service)"
-              used={usage.globalMonthly.questionsUsed}
-              limit={usage.globalMonthly.questionLimit}
-              percent={usage.globalMonthly.percentUsed}
-            />
-          )}
+          <UsageBar
+            label="Today (this portal)"
+            used={usage.tenantDaily.questionsUsed}
+            limit={usage.tenantDaily.dailyLimit}
+            percent={usage.tenantDaily.percentUsed}
+          />
         </div>
       )}
 

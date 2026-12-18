@@ -1,11 +1,18 @@
-export type AdminTab = 'overview' | 'kb' | 'audience' | 'settings' | 'wizard';
+export type AdminTab = 'overview' | 'kb' | 'audience' | 'questions' | 'settings' | 'wizard';
 
 export type KbStatusFilter = 'all' | 'unlabeled' | 'unmatched' | 'visible' | 'internal';
 
 export interface AdminNavigateOptions {
   audienceSubTab?: 'rules' | 'preview';
+  audienceOrgCode?: string;
   kbStatusFilter?: KbStatusFilter;
   kbExpandUnanswered?: boolean;
+}
+
+export interface NavBadgeCounts {
+  kbAttention: number;
+  orgs: number;
+  questions: number;
 }
 
 export type AdminNavigateFn = (tab: AdminTab, options?: AdminNavigateOptions) => void;

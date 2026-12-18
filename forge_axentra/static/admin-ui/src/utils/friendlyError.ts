@@ -5,6 +5,7 @@ export type AdminErrorContext =
   | 'dashboard'
   | 'kb'
   | 'audience'
+  | 'questions'
   | 'preview'
   | 'settings'
   | 'wizard'
@@ -18,6 +19,7 @@ const CONTEXT_FALLBACKS: Record<AdminErrorContext, string> = {
   dashboard: 'Unable to load overview statistics right now. Please try again.',
   kb: 'Unable to load knowledge base pages right now. Please try again.',
   audience: 'Unable to load organizations and access rules right now. Please try again.',
+  questions: 'Unable to load unanswered client questions right now. Please try again.',
   preview: 'Unable to run the preview search right now. Please try again.',
   settings: 'Unable to load or save settings right now. Please try again.',
   wizard: 'Unable to save your setup configuration right now. Please try again.',

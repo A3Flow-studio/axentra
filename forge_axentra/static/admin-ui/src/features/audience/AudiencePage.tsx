@@ -23,7 +23,6 @@ import {
 } from '../../services/forgeRemote';
 import type {
   AdminArticle,
-  AdminNavigateFn,
   AdminNavigateOptions,
   ClientOrg,
   PreviewArticleItem,
@@ -45,11 +44,28 @@ interface AudiencePageProps {
   initialNavOptions?: AdminNavigateOptions | null;
   navNonce?: number;
   onSyncNow: () => void;
-  onNavigate: AdminNavigateFn;
 }
 
 const ORG_CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const QUICK_QUERIES = ['VPN', 'maintenance', 'SLA', 'reset password'];
+const STOP_WORDS = new Set(['for', 'and', 'the', 'with', 'from', 'into', 'guide', 'dan', 'untuk', 'yang', 'dari']);
+
+function extractQuickQueries(articles: AdminArticle[]): string[] {
+  const seen = new Set<string>();
+  const terms: string[] = [];
+  for (const article of articles) {
+    if (article.visibility === 'hidden_internal' || article.visibility === 'hidden_unlabeled') continue;
+    const words = article.title.split(/[^a-zA-Z0-9]+/);
+    for (const raw of words) {
+      const cleaned = raw.trim();
+      const lower = cleaned.toLowerCase();
+      if (cleaned.length < 3 || STOP_WORDS.has(lower) || seen.has(lower)) continue;
+      seen.add(lower);
+      terms.push(cleaned);
+      if (terms.length >= 4) return terms;
+    }
+  }
+  return terms;
+}
 
 export function AudiencePage({
   portalSlug,
@@ -58,7 +74,6 @@ export function AudiencePage({
   initialNavOptions,
   navNonce = 0,
   onSyncNow,
-  onNavigate: _onNavigate,
 }: AudiencePageProps) {
   const effectiveSlug = (portalSlug || 'portal').trim() || 'portal';
   const [subTab, setSubTab] = useState<AudienceSubTab>(
@@ -68,6 +83,7 @@ export function AudiencePage({
   const previewTabRef = useRef<HTMLButtonElement>(null);
   const inspectorRef = useRef<HTMLDivElement>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
+  const editTriggerRefs = useRef<Map<number, HTMLButtonElement | null>>(new Map());
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -78,8 +94,14 @@ export function AudiencePage({
   }, []);
 
   useEffect(() => {
-    if (!navNonce || !initialNavOptions?.audienceSubTab) return;
-    setSubTab(initialNavOptions.audienceSubTab);
+    if (!navNonce || !initialNavOptions) return;
+    if (initialNavOptions.audienceSubTab) {
+      setSubTab(initialNavOptions.audienceSubTab);
+    }
+    if (initialNavOptions.audienceOrgCode) {
+      setSelectedOrgCode(initialNavOptions.audienceOrgCode);
+      setScopeMode('org');
+    }
   }, [navNonce, initialNavOptions]);
 
   const [orgs, setOrgs] = useState<ClientOrg[]>([]);
@@ -108,7 +130,9 @@ export function AudiencePage({
   // Preview state (K05)
   const [scopeMode, setScopeMode] = useState<PreviewScopeMode>('org');
   const [previewTestType, setPreviewTestType] = useState<PreviewTestType>('search');
-  const [selectedOrgCode, setSelectedOrgCode] = useState('');
+  const [selectedOrgCode, setSelectedOrgCode] = useState(
+    initialNavOptions?.audienceOrgCode ?? ''
+  );
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -239,6 +263,14 @@ export function AudiencePage({
     };
   }, [subTab, loadingOrgs, activeOrgCodes, debouncedQuery, previewReloadKey, syncVersion]);
 
+  function closeEditAndRestoreFocus(orgId: number) {
+    setEditingId(null);
+    setPendingRenameOrg(null);
+    window.requestAnimationFrame(() => {
+      editTriggerRefs.current.get(orgId)?.focus();
+    });
+  }
+
   async function performSaveCode(org: ClientOrg, cleaned: string) {
     setSavingCode(true);
     setPendingRenameOrg(null);
@@ -250,7 +282,7 @@ export function AudiencePage({
       setOrgs(orgData.orgs);
       setOrphanLabels(orgData.orphanOrgLabels);
       setArticles(articleData);
-      setEditingId(null);
+      closeEditAndRestoreFocus(org.id);
       setCodeFeedback(`Updated organization code for ${org.name} to “${cleaned}”.`);
     } catch (err) {
       if (mountedRef.current) {
@@ -318,6 +350,8 @@ export function AudiencePage({
     [articles]
   );
 
+  const quickQueries = useMemo(() => extractQuickQueries(articles), [articles]);
+
   const sampleUrls = useMemo(() => {
     const picked: AdminArticle[] = [];
     const seenIds = new Set<number>();
@@ -382,6 +416,7 @@ export function AudiencePage({
     setShowLeakSim(false);
     window.requestAnimationFrame(() => {
       inspectorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      inspectorRef.current?.focus({ preventScroll: true });
     });
   }
 
@@ -401,7 +436,7 @@ export function AudiencePage({
         aria-controls="audience-tabpanel"
         onClick={() => setSubTab('rules')}
         onKeyDown={(e) => handleSubTabKeyDown(e, 'rules')}
-        className={`h-8 rounded-[4px] px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+        className={`h-8 cursor-pointer rounded-[4px] px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
           subTab === 'rules'
             ? 'bg-ax-surface text-ax-accent shadow-[var(--ax-shadow-control)]'
             : 'text-ax-text-subtle hover:text-ax-text'
@@ -419,7 +454,7 @@ export function AudiencePage({
         aria-controls="audience-tabpanel"
         onClick={() => setSubTab('preview')}
         onKeyDown={(e) => handleSubTabKeyDown(e, 'preview')}
-        className={`h-8 rounded-[4px] px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+        className={`h-8 cursor-pointer rounded-[4px] px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
           subTab === 'preview'
             ? 'bg-ax-surface text-ax-accent shadow-[var(--ax-shadow-control)]'
             : 'text-ax-text-subtle hover:text-ax-text'
@@ -436,7 +471,7 @@ export function AudiencePage({
         headingId="audience-heading"
         icon={<IconUsers size={22} />}
         title="Audience"
-        description="Manage who can access your client documentation."
+        description="Manage who can access your client documentation"
         actions={subTabSwitcher}
       />
 
@@ -506,7 +541,7 @@ export function AudiencePage({
             <div
               role="status"
               aria-live="polite"
-              className="rounded-[6px] border border-ax-success-border bg-ax-success-bg px-3.5 py-2 text-xs text-ax-success-text"
+              className="rounded-[6px] border border-ax-success-border bg-ax-success-bg px-4 py-3 text-xs text-ax-success-text"
             >
               {codeFeedback}
             </div>
@@ -519,7 +554,7 @@ export function AudiencePage({
                 Organizations
               </h2>
               <p className="mt-0.5 text-xs text-ax-text-subtle">
-                Inspect an organization to verify its visible and blocked pages below.
+                Inspect an organization to verify its visible and blocked pages below
               </p>
             </div>
 
@@ -545,7 +580,7 @@ export function AudiencePage({
               </div>
               <Button variant="primary" size="sm" disabled={syncing} onClick={onSyncNow}>
                 <IconRefresh size={13} className={syncing ? 'animate-spin' : ''} />
-                {syncing ? 'Syncing…' : 'Sync from JSM'}
+                {syncing ? 'Syncing…' : 'Sync workspace'}
               </Button>
             </div>
           </div>
@@ -587,19 +622,19 @@ export function AudiencePage({
               <table className="min-w-full divide-y divide-ax-border text-left text-sm">
                 <thead className="bg-ax-subtle text-xs font-semibold text-ax-text-subtle">
                   <tr>
-                    <th scope="col" className="px-4 py-2.5">
+                    <th scope="col" className="px-4 py-3">
                       Organization
                     </th>
-                    <th scope="col" className="px-4 py-2.5">
+                    <th scope="col" className="px-4 py-3">
                       Access label
                     </th>
-                    <th scope="col" className="px-4 py-2.5">
+                    <th scope="col" className="px-4 py-3">
                       Members
                     </th>
-                    <th scope="col" className="px-4 py-2.5">
+                    <th scope="col" className="px-4 py-3">
                       Visible pages
                     </th>
-                    <th scope="col" className="px-4 py-2.5 text-right">
+                    <th scope="col" className="px-4 py-3 text-right">
                       Actions
                     </th>
                   </tr>
@@ -625,7 +660,7 @@ export function AudiencePage({
                                 <button
                                   type="button"
                                   onClick={() => handleInspectOrg(org.id)}
-                                  className="rounded-[4px] text-left font-medium text-ax-text hover:text-ax-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                                  className="inline-flex min-h-6 cursor-pointer items-center rounded-[4px] py-0.5 text-left font-medium text-ax-text hover:text-ax-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                                 >
                                   {org.name}
                                 </button>
@@ -667,8 +702,7 @@ export function AudiencePage({
                                       }}
                                       onKeyDown={(e) => {
                                         if (e.key === 'Escape') {
-                                          setEditingId(null);
-                                          setPendingRenameOrg(null);
+                                          closeEditAndRestoreFocus(org.id);
                                         }
                                       }}
                                       className="h-8 w-28 bg-ax-surface px-2 font-mono text-xs text-ax-text focus:outline-none"
@@ -680,10 +714,7 @@ export function AudiencePage({
                                   <Button
                                     variant="subtle"
                                     size="sm"
-                                    onClick={() => {
-                                      setEditingId(null);
-                                      setPendingRenameOrg(null);
-                                    }}
+                                    onClick={() => closeEditAndRestoreFocus(org.id)}
                                   >
                                     Cancel
                                   </Button>
@@ -722,6 +753,13 @@ export function AudiencePage({
                                   Inspect
                                 </Button>
                                 <Button
+                                  ref={(el) => {
+                                    if (el) {
+                                      editTriggerRefs.current.set(org.id, el);
+                                    } else {
+                                      editTriggerRefs.current.delete(org.id);
+                                    }
+                                  }}
                                   variant="secondary"
                                   size="sm"
                                   onClick={() => {
@@ -740,7 +778,7 @@ export function AudiencePage({
                         </tr>
                         {showInlineConfirm && pendingRenameOrg && (
                           <tr className="bg-ax-subtle">
-                            <td colSpan={5} className="px-4 py-2.5">
+                            <td colSpan={5} className="px-4 py-3">
                               <InlineConfirmBar
                                 title={`Rename organization code for ${pendingRenameOrg.org.name}?`}
                                 message={
@@ -787,7 +825,7 @@ export function AudiencePage({
           )}
 
           {/* Compact Default-Deny Rule Summary */}
-          <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
+          <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-4 text-xs text-ax-text-subtle">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <span className="font-semibold text-ax-text">Default-deny rules:</span>
               <span className="inline-flex items-center gap-1.5">
@@ -813,7 +851,7 @@ export function AudiencePage({
           className="space-y-4"
         >
           {/* Compact Preview Controls */}
-          <div className="flex flex-wrap items-end justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-subtle p-3.5">
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-subtle p-4">
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <span id="preview-scope-label" className="block text-xs font-medium text-ax-text-subtle">
@@ -951,8 +989,9 @@ export function AudiencePage({
                     <button
                       key={s.path}
                       type="button"
+                      title={s.label}
                       onClick={() => setTestUrl(s.path)}
-                      className="min-h-6 rounded-[4px] border border-ax-border-control bg-ax-subtle px-2 py-0.5 text-xs text-ax-text-subtle hover:text-ax-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                      className="min-h-6 max-w-[240px] cursor-pointer truncate rounded-[4px] border border-ax-border-control bg-ax-subtle px-2 py-0.5 text-xs text-ax-text-subtle hover:text-ax-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                     >
                       {s.label}
                     </button>
@@ -962,28 +1001,30 @@ export function AudiencePage({
 
               <div aria-live="polite">
                 {!testUrl.trim() ? (
-                  <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
-                    Enter a portal article URL or pick a sample above to check access.
+                  <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-4 text-xs text-ax-text-subtle">
+                    Enter a portal article URL or pick a sample above to check access
                   </div>
                 ) : !hasValidPreviewTarget ? (
-                  <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
+                  <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-4 text-xs text-ax-text-subtle">
                     {scopeMode === 'user'
                       ? 'No synced client user is available to preview. Sync organizations from JSM first.'
                       : 'No organization is selected. Sync organizations from JSM first.'}
                   </div>
                 ) : urlAllowed ? (
-                  <div className="rounded-[6px] border border-ax-success-border bg-ax-success-bg p-3.5 text-xs text-ax-success-text">
-                    <strong>200 OK — Accessible:</strong> This page is visible to {activeLabel}{' '}
+                  <div className="rounded-[6px] border border-ax-success-border bg-ax-success-bg p-4 text-xs text-ax-success-text">
+                    <strong>Visible to client:</strong> This page is accessible to {activeLabel}{' '}
                     (simulated from last sync).
                   </div>
                 ) : (
                   <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-4">
-                    <p className="font-mono text-xs font-semibold text-ax-text-subtle">404 Not Found</p>
+                    <p className="text-xs font-semibold text-ax-text-subtle">
+                      Hidden from client — appears unavailable
+                    </p>
                     <p className="mt-1 text-sm font-semibold text-ax-text">Article not found</p>
                     <p className="mt-1 text-xs text-ax-text-subtle">
                       Simulated from last synced audience rules: out-of-scope, internal, and
-                      nonexistent articles return the exact same 404 response without leaking title
-                      or audience metadata.
+                      nonexistent articles show the exact same unavailable screen without leaking
+                      title or audience metadata.
                     </p>
                   </div>
                 )}
@@ -1018,19 +1059,21 @@ export function AudiencePage({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-ax-text-subtlest">
-                <span>Quick test:</span>
-                {QUICK_QUERIES.map((term) => (
-                  <button
-                    key={term}
-                    type="button"
-                    onClick={() => setQuery(term)}
-                    className="min-h-6 rounded-[4px] border border-ax-border-control bg-ax-subtle px-2 py-0.5 text-xs text-ax-text hover:border-ax-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
+              {quickQueries.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-ax-text-subtlest">
+                  <span>Quick test:</span>
+                  {quickQueries.map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      onClick={() => setQuery(term)}
+                      className="min-h-6 rounded-[4px] border border-ax-border-control bg-ax-subtle px-2 py-0.5 text-xs text-ax-text hover:border-ax-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {loadingPreview ? (
                 <SkeletonList rows={3} />
@@ -1069,7 +1112,7 @@ export function AudiencePage({
                   }
                 />
               ) : (
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-2">
                   <div className="min-w-0 divide-y divide-ax-border rounded-[6px] border border-ax-border">
                     {previewArticles.map((article) => {
                       const selected = activeArticle?.id === article.id;
@@ -1079,7 +1122,7 @@ export function AudiencePage({
                           type="button"
                           aria-pressed={selected}
                           onClick={() => setActiveArticle(article)}
-                          className={`block w-full px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ax-accent ${
+                          className={`block w-full cursor-pointer px-4 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ax-accent ${
                             selected ? 'bg-ax-accent-subtle/70' : 'bg-ax-surface hover:bg-ax-subtle'
                           }`}
                         >

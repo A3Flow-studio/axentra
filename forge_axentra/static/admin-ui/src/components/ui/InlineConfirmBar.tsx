@@ -40,7 +40,7 @@ export function InlineConfirmBar({
       ref={containerRef}
       tabIndex={-1}
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-warning-border bg-ax-warning-bg px-3.5 py-2.5 text-xs text-ax-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ax-warning-border bg-ax-warning-bg px-4 py-3 text-xs text-ax-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
     >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
         <IconAlert size={16} className="mt-0.5 shrink-0 text-ax-warning-text" />

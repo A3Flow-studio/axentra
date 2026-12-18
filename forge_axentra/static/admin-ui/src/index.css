@@ -2,41 +2,44 @@
 
 :root {
   --ax-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
-  --ax-canvas: #F7F8F9;
+  --ax-canvas: #F5F6F8;
   --ax-surface: #FFFFFF;
-  --ax-subtle: #F7F8F9;
-  --ax-sunken: #EBECF0;
-  --ax-hover: #F1F2F4;
-  --ax-neutral-bg: #F1F2F4;
-  --ax-disabled-bg: #F4F5F7;
-  --ax-disabled-text: #626F86;
+  --ax-subtle: #F4F6F9;
+  --ax-sunken: #E5E7EB;
+  --ax-hover: #F3F4F6;
+  --ax-neutral-bg: #F1F5F9;
+  --ax-disabled-bg: #F3F4F6;
+  --ax-disabled-text: #6B7280;
 
-  --ax-border: #DFE1E6;
-  --ax-border-control: #758195;
+  --ax-border: #E5E7EB;
+  --ax-border-control: #D1D5DB;
 
-  --ax-text: #172B4D;
-  --ax-text-subtle: #44546F;
-  --ax-text-subtlest: #5B687E;
+  --ax-text: #111827;
+  --ax-text-subtle: #6B7280;
+  --ax-text-subtlest: #64748B;
 
-  --ax-accent: #0C66E4;
-  --ax-accent-hover: #0055CC;
-  --ax-accent-active: #09326C;
-  --ax-accent-subtle: #E9F2FF;
-  --ax-accent-border: #CCE0FF;
-  --ax-info-text: #0055CC;
+  --ax-accent: #1D5BFF;
+  --ax-accent-hover: #1749CC;
+  --ax-accent-active: #123AA3;
+  --ax-accent-subtle: #EEF4FF;
+  --ax-accent-border: #CFE0FF;
+  --ax-info-text: #1D5BFF;
   --ax-on-accent: #FFFFFF;
+  --ax-emerald: #0E835C;
 
   --ax-brand-mark: #051B3E;
   --ax-brand-cyan: #06BBD6;
-  --ax-shadow-control: 0 1px 2px rgba(9, 30, 66, 0.08);
+  --ax-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --ax-shadow-control: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --ax-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --ax-success-bg: #DCFFF1;
-  --ax-success-text: #216E4E;
-  --ax-success-border: #BAF3DB;
+  --ax-success-bg: #ECFDF5;
+  --ax-success-text: #047857;
+  --ax-success-border: #A7F3D0;
 
-  --ax-warning-bg: #FFF7D6;
-  --ax-warning-text: #974F0C;
-  --ax-warning-border: #F5CD47;
+  --ax-warning-bg: #FFFBEB;
+  --ax-warning-text: #92400E;
+  --ax-warning-border: #FDE68A;
 
   --ax-danger: #CA3521;
   --ax-danger-hover: #AE2E24;
@@ -46,10 +49,10 @@
   --ax-danger-border: #FFD5D2;
   --ax-on-danger: #FFFFFF;
 
-  --ax-chart-unresolved: #758195;
-  --ax-chart-jsm: #B65C02;
-  --ax-chart-unlabeled: #946F00;
-  --ax-chart-warning: #C25100;
+  --ax-chart-unresolved: #CBD5E1;
+  --ax-chart-jsm: #F59E0B;
+  --ax-chart-unlabeled: #E59A24;
+  --ax-chart-warning: #D97706;
 }
 
 :root[data-color-mode="dark"],
@@ -78,9 +81,11 @@ html.dark {
   --ax-accent-border: #09326C;
   --ax-info-text: #85B8FF;
   --ax-on-accent: #1D2125;
+  --ax-emerald: #34D399;
 
   --ax-brand-mark: #DEE4EA;
   --ax-brand-cyan: #06BBD6;
+  --ax-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
   --ax-shadow-control: 0 1px 2px rgba(0, 0, 0, 0.35);
 
   --ax-success-bg: #1C3329;
@@ -127,7 +132,9 @@ html.dark {
   --color-ax-accent-border: var(--ax-accent-border);
   --color-ax-info-text: var(--ax-info-text);
   --color-ax-on-accent: var(--ax-on-accent);
+  --color-ax-emerald: var(--ax-emerald);
   --color-ax-brand-mark: var(--ax-brand-mark);
+  --shadow-ax-card: var(--ax-shadow-card);
   --color-ax-success-bg: var(--ax-success-bg);
   --color-ax-success-text: var(--ax-success-text);
   --color-ax-success-border: var(--ax-success-border);
