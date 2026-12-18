@@ -54,8 +54,10 @@ permissions:
     - read:space:confluence
     - read:label:confluence
     - read:servicedesk:jira-service-management
+    - read:organization:jira-service-management
     - read:servicedesk.organization:jira-service-management
     - read:organization.user:jira-service-management
+    - read:user:jira
     - read:servicedesk.customer:jira-service-management
     - read:customer:jira-service-management
     - read:request:jira-service-management
@@ -65,3 +67,8 @@ app:
   runtime:
     name: nodejs22.x
   id: ari:cloud:ecosystem::app/39d2f04c-e6bd-4595-a961-0b8ac388d611
+  compatibility:
+    confluence:
+      required: true
+    jira:
+      required: false

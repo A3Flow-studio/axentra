@@ -467,7 +467,7 @@ export async function syncJsmOrganizationsAndUsers({
     const jsmFallbackStatuses = new Set([401, 403, 404]);
     if (jsmFallbackStatuses.has(status)) {
       log.warn(
-        { tenantId, cloudId: tenant.cloud_id, status },
+        { tenantId, cloudId: tenant.cloud_id, status, reason: err?.message ?? null },
         'JSM API unavailable or unauthorized on this installation; falling back to manual org/member mapping'
       );
       return {
