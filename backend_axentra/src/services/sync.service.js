@@ -562,10 +562,16 @@ export async function syncJsmOrganizationsAndUsers({
       }
     }
 
-    // If every organization came back with zero members while memberships exist, treat it as a
-    // partial/failed read instead of mass-revoking everybody's access.
+    // If every organization came back with zero members (or zero members with a readable email
+    // due to Atlassian GDPR privacy) while memberships exist, keep existing memberships instead
+    // of mass-revoking everybody's access.
     let skipMembershipPrune = false;
-    if (syncedOrgs.length > 0 && syncedOrgs.every((o) => (o.members ?? []).length === 0)) {
+    const hasAnySyncedEmail = syncedOrgs.some((o) =>
+      (o.members ?? []).some(
+        (m) => typeof m?.emailAddress === 'string' && m.emailAddress.trim().length > 0
+      )
+    );
+    if (syncedOrgs.length > 0 && !hasAnySyncedEmail) {
       const existingMembers = await txQuery(
         `SELECT 1
          FROM client_user_orgs cuo
@@ -578,7 +584,7 @@ export async function syncJsmOrganizationsAndUsers({
       if (skipMembershipPrune) {
         log.warn(
           { tenantId, orgs: syncedOrgs.length },
-          'JSM returned no members for any organization; keeping existing memberships'
+          'JSM returned no members with readable emails for any organization; keeping existing memberships'
         );
       }
     }
