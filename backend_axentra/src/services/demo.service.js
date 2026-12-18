@@ -22,56 +22,56 @@ export const DEMO_SEED_USERS = [
 export const DEMO_SEED_ARTICLES = [
   {
     confluencePageId: 'demo-page-10001',
-    title: 'Cara reset password',
+    title: 'How to reset your password and log in',
     bodyText:
-      'Buka halaman login portal, masukkan email kantor Anda, lalu klik Send magic link. Tautan berlaku 15 menit dan hanya dapat dipakai sekali.',
+      'Forgot your password or cannot log in? Open the portal login page, enter your work email, then click Send magic link. The link is valid for 15 minutes and can only be used once.',
     rawLabels: ['aud-all'],
   },
   {
     confluencePageId: 'demo-page-10002',
-    title: 'Panduan integrasi API v2',
+    title: 'API v2 integration guide',
     bodyText:
-      'Gunakan Bearer token pada header Authorization. Endpoint v2 mendukung JSON UTF-8 dengan batas 120 request per menit.',
+      'Use a Bearer token in the Authorization header. The v2 endpoints accept UTF-8 JSON with a limit of 120 requests per minute.',
     rawLabels: ['aud-all'],
   },
   {
     confluencePageId: 'demo-page-10003',
-    title: 'Konfigurasi VPN kantor Alfa',
+    title: 'Alfa office VPN setup',
     bodyText:
-      'Unduh profil vpn-alfa.conf dari IT Alfa, arahkan endpoint ke vpn.alfa.internal:51820, lalu aktifkan MFA sebelum terhubung.',
+      'Download the vpn-alfa.conf profile from Alfa IT, point the endpoint to vpn.alfa.internal:51820, then turn on MFA before you connect.',
     rawLabels: ['aud-org-alfa'],
   },
   {
     confluencePageId: 'demo-page-10004',
-    title: 'Jadwal maintenance Beta',
+    title: 'Beta maintenance schedule',
     bodyText:
-      'Selama jendela maintenance setiap hari Minggu pukul 01.00-03.00 WIB, sinkronisasi ERP PT Beta dijeda sementara.',
+      'During the maintenance window every Sunday from 01:00 to 03:00 WIB, PT Beta ERP synchronization is paused.',
     rawLabels: ['aud-org-beta'],
   },
   {
     confluencePageId: 'demo-page-10005',
-    title: 'Perjanjian layanan khusus Gamma',
+    title: 'Gamma premium service agreement',
     bodyText:
-      'Tiket severity-1 dari PT Gamma ditargetkan mendapat respons pertama dalam 15 menit dengan eskalasi langsung ke on-call engineer.',
+      'Severity-1 tickets from PT Gamma target a first response within 15 minutes, with direct escalation to the on-call engineer.',
     rawLabels: ['aud-org-gamma'],
   },
   {
     confluencePageId: 'demo-page-10006',
-    title: 'Integrasi gudang Alfa dan Beta',
+    title: 'Alfa and Beta warehouse integration',
     bodyText:
-      'Webhook stok dikirim setiap 5 menit ke endpoint gudang bersama. Pastikan header X-Partner-Org sesuai kode organisasi masing-masing.',
+      'The stock webhook is sent every 5 minutes to the shared warehouse endpoint. Make sure the X-Partner-Org header matches your organization code.',
     rawLabels: ['aud-org-alfa', 'aud-org-beta'],
   },
   {
     confluencePageId: 'demo-page-10007',
-    title: 'Catatan eskalasi internal',
-    bodyText: 'Runbook internal tim engineering support. Tidak boleh muncul di portal klien.',
+    title: 'Internal escalation notes',
+    bodyText: 'Internal runbook for the support engineering team. It must never appear in the client portal.',
     rawLabels: ['aud-internal'],
   },
   {
     confluencePageId: 'demo-page-10008',
-    title: 'Draf panduan baru',
-    bodyText: 'Halaman draf tanpa label audiens. Disembunyikan otomatis oleh default-deny guard.',
+    title: 'New guide draft',
+    bodyText: 'Draft page without an audience label. The default-deny guard hides it automatically.',
     rawLabels: [],
   },
 ];

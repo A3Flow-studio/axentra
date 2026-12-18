@@ -191,7 +191,8 @@ export function createChatService({
       role: 'assistant',
       content: aiResult.answer,
       sourceArticleIds: aiResult.sourceIds || [],
-      answered: Boolean(aiResult.answered),
+      // Stored as neither answered nor unanswered, so greetings stay out of the admin's question statistics.
+      answered: aiResult.clarification ? null : Boolean(aiResult.answered),
       language: aiResult.language || detectedLang,
     });
 

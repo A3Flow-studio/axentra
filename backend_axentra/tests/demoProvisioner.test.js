@@ -172,7 +172,7 @@ test('J01 CSV fixtures: all 4 CSV files exist and match demo seed counts', () =>
 
 test('BKS-04: a real page with the same title is never relabeled; the demo copy gets its own title', async () => {
   const { state, client } = createFakeAtlassianClient();
-  const realTitle = 'Cara reset password';
+  const realTitle = 'How to reset your password and log in';
   state.pages.push({ id: '9001', title: realTitle, bodyStorage: '<p>Internal HR procedure</p>', status: 'current' });
   state.labelsByPageId.set('9001', []);
 

@@ -9,6 +9,7 @@ import {
 import {
   buildAssistantPrompts,
   detectQuestionLanguage,
+  isVagueOpener,
   createAssistantService,
   MAX_ARTICLE_CHARS,
   MAX_CONTEXT_ARTICLES,
@@ -494,4 +495,25 @@ test('assistant answers in English unless the question is Indonesian or asks for
   for (const [question, expected] of cases) {
     assert.equal(detectQuestionLanguage(question), expected, question);
   }
+});
+
+test('greetings and bare help requests get a clarifying question without searching or calling the model', async () => {
+  for (const q of ['hi', 'Hello there!', 'i need help', 'Can you help me?', 'halo', 'saya butuh bantuan', 'tolong bantu saya']) {
+    assert.equal(isVagueOpener(q), true, q);
+  }
+  for (const q of ['i need help with VPN', 'hi, how do I reset my password?', 'help me log in', '']) {
+    assert.equal(isVagueOpener(q), false, q);
+  }
+
+  const forbidden = async () => assert.fail('must not be called');
+  const service = createAssistantService({
+    audienceFilter: { getContextArticlesForAssistant: forbidden },
+    generateCompletionFn: forbidden,
+  });
+  const en = await service.answerClientQuestion({ tenantId: 1, question: 'i need help' });
+  assert.equal(en.clarification, true);
+  assert.equal(en.usedLlm, false);
+  assert.match(en.answer, /What would you like to know/);
+  const id = await service.answerClientQuestion({ tenantId: 1, question: 'halo' });
+  assert.match(id.answer, /Apa yang ingin Anda tanyakan/);
 });

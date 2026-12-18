@@ -135,7 +135,7 @@ test('DB Leakage Suite (Task B11): verifies every user x article pair across sea
       'demo-page-10005': 'Gamma',
       'demo-page-10006': 'Webhook',
       'demo-page-10007': 'Runbook',
-      'demo-page-10008': 'Draf',
+      'demo-page-10008': 'Draft',
     };
 
     const corpus = [

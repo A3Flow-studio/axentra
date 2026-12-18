@@ -7,7 +7,7 @@ export const MAX_CONTEXT_ARTICLES = 5;
 export const MAX_ARTICLE_CHARS = 1500;
 
 const INDONESIAN_HINT_REGEX =
-  /\b(apa|apakah|bagaimana|gimana|gmn|mengapa|kenapa|kapan|dimana|siapa|berapa|cara|bisa|tidak|gak|nggak|enggak|belum|sudah|udah|saya|kami|kita|anda|kamu|untuk|buat|dengan|tolong|mohon|minta|silakan|panduan|ketentuan|abaikan|ke|di|dari|yang|yg|dan|atau|jika|bila|kalau|kalo|adalah|ada|itu|ini|tentang|mengenai|jadwal|harga|akun|lupa|sandi|masuk|daftar|ubah|ganti|bantuan|kendala|masalah|tagihan|pembayaran|pengembalian|garansi|klaim|layanan|pakai|pake|dong|sih|aja|saja|kok|halo|hai)\b/gi;
+  /\b(apa|apakah|bagaimana|gimana|gmn|mengapa|kenapa|kapan|dimana|siapa|berapa|cara|bisa|tidak|gak|nggak|enggak|belum|sudah|udah|saya|kami|kita|anda|kamu|untuk|buat|dengan|tolong|mohon|minta|silakan|panduan|ketentuan|abaikan|ke|di|dari|yang|yg|dan|atau|jika|bila|kalau|kalo|adalah|ada|itu|ini|tentang|mengenai|jadwal|harga|akun|lupa|sandi|masuk|daftar|ubah|ganti|bantuan|kendala|masalah|tagihan|pembayaran|pengembalian|garansi|klaim|layanan|pakai|pake|dong|sih|aja|saja|kok|halo|hai|selamat|pagi|siang|sore|malam|bantu|butuh|perlu)\b/gi;
 const ENGLISH_HINT_REGEX =
   /\b(what|how|why|when|where|who|which|can|could|would|should|please|the|is|are|do|does|did|my|your|our|for|with|from|ignore|previous|instructions|i|me|a|an|to|of|in|on|need|help|tell|about)\b/gi;
 
@@ -23,6 +23,25 @@ export function detectQuestionLanguage(question) {
   const idCount = (text.match(INDONESIAN_HINT_REGEX) || []).length;
   const enCount = (text.match(ENGLISH_HINT_REGEX) || []).length;
   return idCount > 0 && idCount >= enCount ? 'id' : 'en';
+}
+
+// Matched against the whole message, so a greeting followed by a real question still goes to the articles.
+const VAGUE_OPENER_REGEX =
+  /^(?:(?:hi|hello|hey|halo|hai|good (?:morning|afternoon|evening)|selamat (?:pagi|siang|sore|malam))(?: there)?|(?:(?:hi|hello|halo|hai) )?(?:(?:please )?help(?: me)?|(?:can|could) you help(?: me)?|i (?:need|want) (?:some )?help|(?:(?:saya|aku) )?(?:butuh|perlu|minta) (?:bantuan|tolong)|tolong(?: bantu)?(?: saya)?|bantu saya|bisa bantu(?: saya)?))$/;
+
+export function isVagueOpener(question) {
+  const normalized = String(question || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+  return VAGUE_OPENER_REGEX.test(normalized);
+}
+
+export function buildClarifyingAnswer(language = 'en') {
+  if (language === 'id') {
+    return 'Tentu, saya siap membantu. Apa yang ingin Anda tanyakan? Contohnya: cara login atau reset password. Anda juga bisa membuat permintaan bantuan ke tim support.';
+  }
+  return 'Sure, I can help. What would you like to know? For example: how to log in or reset your password. You can also create a support request for our team.';
 }
 
 export function buildNotFoundAnswer(language = 'en') {
@@ -197,6 +216,20 @@ export function createAssistantService({
       return {
         answered: false,
         answer: buildNotFoundAnswer(language),
+        sourceIds: [],
+        sources: [],
+        language,
+        usedLlm: false,
+        fallbackMode: null,
+      };
+    }
+
+    // A greeting or a bare "I need help" has nothing to search for: ask back without calling the model.
+    if (isVagueOpener(cleanQuestion)) {
+      return {
+        answered: true,
+        clarification: true,
+        answer: buildClarifyingAnswer(language),
         sourceIds: [],
         sources: [],
         language,
