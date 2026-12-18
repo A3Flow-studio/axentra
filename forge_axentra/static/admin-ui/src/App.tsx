@@ -306,7 +306,7 @@ export function App() {
   const returnTab = previousTabRef.current === 'settings' ? 'overview' : previousTabRef.current;
   const backToLabel = `Back to ${TAB_LABELS[returnTab].toLowerCase()}`;
   const navLocked = Boolean(overview && !overview.setupCompleted);
-  const rawPortalBase = import.meta.env.VITE_PORTAL_BASE_URL || 'https://axentra-rose.vercel.app';
+  const rawPortalBase = import.meta.env.VITE_PORTAL_BASE_URL || 'https://axentra.a3flow.studio';
   const portalUrl = overview
     ? `${stripTrailingSlashes(rawPortalBase)}/portal/${encodeURIComponent(overview.config.slug)}`
     : '';

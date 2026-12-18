@@ -20,7 +20,7 @@
 3. Click **Load demo data** in Settings (or Wizard) to create sample organizations (`PT Alfa`, `PT Beta`, `PT Gamma`), four sample people, and labeled articles (`aud-all`, `aud-org-alfa`, `aud-org-beta`, `aud-org-gamma`, `aud-internal`, and unlabeled drafts).
 
 ## 2b. Open the client portal
-1. Open `https://axentra-rose.vercel.app/portal/<your-slug>/login` (for example `/portal/nusa/login`).
+1. Open `https://axentra.a3flow.studio/portal/<your-slug>/login` (for example `/portal/nusa/login`).
 2. While demo data is loaded, the sign-in page shows a **Demo access** card. Click a sample person to sign in instantly, with no email needed:
    - **Bima Pratama** — PT Alfa
    - **Cici Wulandari** — PT Beta

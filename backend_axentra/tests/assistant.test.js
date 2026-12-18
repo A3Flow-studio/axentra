@@ -8,6 +8,7 @@ import {
 } from '../src/clients/llm.client.js';
 import {
   buildAssistantPrompts,
+  detectQuestionLanguage,
   createAssistantService,
   MAX_ARTICLE_CHARS,
   MAX_CONTEXT_ARTICLES,
@@ -473,4 +474,24 @@ test('A03: downgrades unsupported/malformed LLM outputs to not-found and returns
   assert.equal(enFallback.language, 'en');
   assert.match(enFallback.answer, /temporarily unavailable/i);
   assert.ok(enFallback.sourceIds.includes(2));
+});
+
+test('assistant answers in English unless the question is Indonesian or asks for Indonesian', () => {
+  const cases = [
+    ['Reset password steps', 'en'],
+    ['Tell me about billing', 'en'],
+    ['I need help logging in', 'en'],
+    ['VPN setup guide', 'en'],
+    ['Where is our office in Indonesia?', 'en'],
+    ['', 'en'],
+    ['Please answer in Indonesian: how do I reset my password?', 'id'],
+    ['Reset password steps, pakai bahasa Indonesia', 'id'],
+    ['gimana reset password', 'id'],
+    ['Bagaimana cara reset password?', 'id'],
+    ['Jawab pakai bahasa Inggris, bagaimana cara klaim garansi?', 'en'],
+    ['Tolong jelaskan in English', 'en'],
+  ];
+  for (const [question, expected] of cases) {
+    assert.equal(detectQuestionLanguage(question), expected, question);
+  }
 });
