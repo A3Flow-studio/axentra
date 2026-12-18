@@ -36,7 +36,7 @@ export function AudienceBadge({
 
   return (
     <span
-      className={`inline-flex items-center rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold leading-4 whitespace-nowrap ${styles[resolved]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap ${styles[resolved]}`}
     >
       {label}
     </span>

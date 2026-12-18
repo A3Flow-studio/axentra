@@ -79,19 +79,16 @@ export function createForgeRouter({
       return res.json(summary);
     } catch (err) {
       if (err?.code === 'SYNC_IN_PROGRESS') {
-        return res.status(409).json({ error: err.message, triggerSource });
+        return res.status(409).json({
+          error: 'A synchronization is already running.',
+          code: 'SYNC_IN_PROGRESS',
+          triggerSource,
+        });
       }
       if (err?.code === 'SYNC_CONNECTOR_NOT_IMPLEMENTED') {
         return res.status(501).json({
           error: err.message,
           runId: err.runId ?? null,
-          triggerSource,
-        });
-      }
-      if (err?.name === 'AtlassianApiError' && (err.status === 401 || err.statusCode === 401)) {
-        return res.status(502).json({
-          error:
-            'Atlassian API authorization failed (401). Please ensure Axentra is installed on the required Atlassian product(s) with up-to-date permissions.',
           triggerSource,
         });
       }

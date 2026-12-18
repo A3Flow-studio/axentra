@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
+import { AudienceBadge, type LozengeTone } from '../../components/ui/AudienceBadge';
+import { Button } from '../../components/ui/Button';
+import { IconAlert, IconRefresh } from '../../components/ui/Icons';
+import { SkeletonList } from '../../components/ui/Skeleton';
 import { fetchAiUsage, fetchSyncRuns, type AiUsageSummary, type SyncRunRecord } from '../../services/forgeRemote';
 import { formatDateTime } from '../../utils/formatDate';
 import { getFriendlySyncRunNote } from '../../utils/friendlyError';
 
-const STATUS_STYLE: Record<string, string> = {
-  success: 'bg-ax-success-bg text-ax-success-text',
-  failed: 'bg-ax-danger-bg text-ax-danger-text',
-  running: 'bg-ax-accent-subtle text-ax-accent-hover',
+const STATUS_META: Record<string, { label: string; tone: LozengeTone }> = {
+  success: { label: 'Success', tone: 'success' },
+  failed: { label: 'Failed', tone: 'danger' },
+  running: { label: 'Running', tone: 'info' },
 };
 
 function UsageBar({ label, used, limit, percent }: { label: string; used: number; limit: number; percent: number }) {
-  const pct = Math.max(0, Math.min(100, percent || 0));
+  const pct = Math.max(0, Math.min(100, Math.round(percent || 0)));
   return (
     <div>
       <div className="flex items-center justify-between text-xs text-ax-text-subtle">
@@ -19,10 +23,17 @@ function UsageBar({ label, used, limit, percent }: { label: string; used: number
           {used} / {limit > 0 ? limit : 'no limit'}
         </span>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ax-border">
+      <div
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={label}
+        className="mt-1 h-1.5 overflow-hidden rounded-full bg-ax-border"
+      >
         <div
-          className={`h-full ${pct >= 90 ? 'bg-ax-danger' : pct >= 70 ? 'bg-ax-chart-warning' : 'bg-ax-success-text'}`}
-          style={{ width: `${pct}%` }}
+          className={`h-full w-full origin-left transition-transform duration-200 ease-[var(--ax-ease)] ${pct >= 90 ? 'bg-ax-danger' : pct >= 70 ? 'bg-ax-chart-warning' : 'bg-ax-success-text'}`}
+          style={{ transform: `scaleX(${pct / 100})` }}
         />
       </div>
     </div>
@@ -33,82 +44,97 @@ function UsageBar({ label, used, limit, percent }: { label: string; used: number
 export function ActivityPanel({ syncVersion = 0 }: { syncVersion?: number } = {}) {
   const [runs, setRuns] = useState<SyncRunRecord[] | null>(null);
   const [usage, setUsage] = useState<AiUsageSummary | null>(null);
+  const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     setFailed(false);
-    Promise.all([fetchSyncRuns(5), fetchAiUsage()])
-      .then(([r, u]) => {
+    Promise.allSettled([fetchSyncRuns(5), fetchAiUsage()])
+      .then(([runsResult, usageResult]) => {
         if (!active) return;
-        setRuns(r);
-        setUsage(u);
+        const hasRuns = runsResult.status === 'fulfilled';
+        const hasUsage = usageResult.status === 'fulfilled';
+        setRuns(hasRuns ? runsResult.value : []);
+        setUsage(hasUsage ? usageResult.value : null);
+        setFailed(!hasRuns && !hasUsage);
       })
-      .catch(() => {
-        if (active) setFailed(true);
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [syncVersion]);
+  }, [syncVersion, reloadKey]);
+
+  if (loading) {
+    return <SkeletonList rows={2} />;
+  }
 
   if (failed) {
     return (
-      <p className="rounded-[4px] border border-ax-border bg-ax-surface p-4 text-xs text-ax-text-subtlest">
-        Sync history and AI usage could not be loaded.
-      </p>
+      <div
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
+      >
+        <span className="flex items-center gap-2 font-medium">
+          <IconAlert size={15} className="shrink-0" />
+          Sync history and AI usage could not be loaded.
+        </span>
+        <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+          <IconRefresh size={13} />
+          <span>Retry</span>
+        </Button>
+      </div>
     );
   }
-  if (runs === null) return null;
-  if (runs.length === 0 && !usage) return null;
+
+  const safeRuns = runs ?? [];
+  if (safeRuns.length === 0 && !usage) return null;
 
   return (
-    <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
-      {usage && (usage.tenantDaily || usage.globalMonthly) && (
+    <div className="space-y-4 rounded-[6px] border border-ax-border bg-ax-surface p-4">
+      {usage && usage.tenantDaily && (
         <div className="space-y-3">
           <h2 className="text-sm font-semibold text-ax-text">AI assistant usage</h2>
-          {usage.tenantDaily && (
-            <UsageBar
-              label="Today (this portal)"
-              used={usage.tenantDaily.questionsUsed}
-              limit={usage.tenantDaily.dailyLimit}
-              percent={usage.tenantDaily.percentUsed}
-            />
-          )}
-          {usage.globalMonthly && (
-            <UsageBar
-              label="This month (whole service)"
-              used={usage.globalMonthly.questionsUsed}
-              limit={usage.globalMonthly.questionLimit}
-              percent={usage.globalMonthly.percentUsed}
-            />
-          )}
+          <UsageBar
+            label="Today (this portal)"
+            used={usage.tenantDaily.questionsUsed}
+            limit={usage.tenantDaily.dailyLimit}
+            percent={usage.tenantDaily.percentUsed}
+          />
         </div>
       )}
 
-      {runs.length > 0 && (
+      {safeRuns.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold text-ax-text">Recent syncs</h2>
           <ul className="mt-2 divide-y divide-ax-border text-xs">
-            {runs.map((run) => (
-              <li key={run.id} className="py-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-[4px] px-1.5 py-0.5 font-semibold ${STATUS_STYLE[run.status] ?? 'bg-ax-neutral-bg text-ax-text-subtle'}`}
-                  >
-                    {run.status}
-                  </span>
-                  <span className="tabular-nums text-ax-text-subtle">{formatDateTime(run.startedAt)}</span>
-                  <span className="tabular-nums text-ax-text-subtlest">
-                    {run.articlesSeen} articles ({run.articlesVisible} visible) · {run.orgsSeen} orgs
-                  </span>
-                </div>
-                {(() => {
-                  const note = getFriendlySyncRunNote(run.errorMessage);
-                  return note ? <p className="mt-1 break-words text-ax-danger-text">{note}</p> : null;
-                })()}
-              </li>
-            ))}
+            {safeRuns.map((run) => {
+              const statusBadge = STATUS_META[run.status] ?? {
+                label: 'Unknown',
+                tone: 'neutral' as const,
+              };
+              return (
+                <li key={run.id} className="py-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <AudienceBadge label={statusBadge.label} tone={statusBadge.tone} />
+                    <span className="tabular-nums text-ax-text-subtle">
+                      {formatDateTime(run.startedAt)}
+                    </span>
+                    <span className="tabular-nums text-ax-text-subtlest">
+                      {run.articlesSeen} articles ({run.articlesVisible} visible) · {run.orgsSeen} orgs
+                    </span>
+                  </div>
+                  {(() => {
+                    const note = getFriendlySyncRunNote(run.errorMessage);
+                    return note ? <p className="mt-1 break-words text-ax-danger-text">{note}</p> : null;
+                  })()}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

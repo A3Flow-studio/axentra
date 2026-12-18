@@ -10,7 +10,7 @@ function Svg({ size = 16, children, className = '', ...props }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -24,22 +24,33 @@ function Svg({ size = 16, children, className = '', ...props }: IconProps) {
 
 export function BrandMark({ size = 26 }: { size?: number }) {
   return (
-    <img
-      src="./Axentra.svg"
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}
-      alt=""
+      viewBox="0 0 25399.98 25399.98"
+      fillRule="evenodd"
+      clipRule="evenodd"
       aria-hidden="true"
       className="shrink-0"
-    />
+    >
+      <g>
+        <path
+          fill="var(--ax-brand-mark)"
+          d="M13702.33 7337.39c-304.79,-388.44 -676.07,-732.11 -1272.72,-812.22 -709.28,-95.22 -2069.2,-135.17 -2592.8,637.13l-7426.69 10635.45c-55.6,79.63 -62.03,176.79 -17.16,262.93 44.87,86.14 128.14,136.66 225.27,136.66l1258.39 0 1303.83 0c141.99,0 264.36,-63.16 345.96,-179.37l5435.08 -7740.45c700.37,-945.65 908.9,-873.83 1656.77,149.95l810.92 1120.8c82.19,113.59 202.81,175.19 343.01,175.18l1383.74 -0.14c142.6,-0.01 265.25,-63.94 346.94,-180.82l428.28 -612.77c104.79,-149.92 103.62,-340.63 -2.99,-489.26l-2225.83 -3103.07z"
+        />
+        <path
+          fill="var(--ax-brand-cyan)"
+          d="M21735.88 10255.18l-3801.45 5396.81c-81.8,116.14 -204.03,179.55 -346.09,179.55l-4780.79 0 1887.92 -2677.36 1495.73 -0.07c142.6,-0.01 265.25,-63.94 346.94,-180.82l2053.12 -2937.54c81.7,-116.9 204.36,-180.82 346.98,-180.82l2589.99 0c97.27,0 180.66,50.68 225.45,137.03 44.8,86.34 38.21,183.7 -17.8,263.22z"
+        />
+        <path
+          fill="var(--ax-brand-mark)"
+          d="M13776.14 15831.53l-1006.03 0c-141.79,0 -263.78,63.14 -345.64,178.9l-1420.04 2008c-81.87,115.77 -203.84,178.9 -345.64,178.9l-2562.58 0c-97.13,0 -180.4,-50.52 -225.27,-136.66 -44.87,-86.15 -38.52,-183.34 17.16,-262.93l1483.25 -2120 1652.74 -2343.84c81.82,-116.04 203.95,-179.37 345.93,-179.38l3923.88 -0.3c97.13,-0.01 180.42,50.51 225.29,136.65 44.87,86.14 38.52,183.36 -17.16,262.94l-1517.78 2169.34c-49.02,70.06 -122.61,108.38 -208.11,108.38z"
+        />
+      </g>
+    </svg>
   );
 }
-
-export const IconWizard = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1" />
-  </Svg>
-);
 
 export const IconBuilding = (p: IconProps) => (
   <Svg {...p}>
@@ -161,12 +172,6 @@ export const IconMinus = (p: IconProps) => (
   </Svg>
 );
 
-export const IconSparkles = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" />
-  </Svg>
-);
-
 export const IconCopy = (p: IconProps) => (
   <Svg {...p}>
     <rect width="13" height="13" x="9" y="9" rx="2" />
@@ -192,5 +197,37 @@ export const IconInbox = (p: IconProps) => (
   <Svg {...p}>
     <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
     <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+  </Svg>
+);
+
+export const IconGlobe = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+    <path d="M2 12h20" />
+  </Svg>
+);
+
+export const IconTag = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />
+    <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+  </Svg>
+);
+
+export const IconHelpCircle = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+    <path d="M12 17h.01" />
+  </Svg>
+);
+
+export const IconArrowLeftRight = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M8 3 4 7l4 4" />
+    <path d="M4 7h16" />
+    <path d="m16 21 4-4-4-4" />
+    <path d="M20 17H4" />
   </Svg>
 );

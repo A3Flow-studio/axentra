@@ -45,8 +45,13 @@ export function ScopeInspector({
   return (
     <div
       ref={inspectorRef}
-      className="rounded-[6px] border border-ax-border bg-ax-surface"
+      tabIndex={-1}
+      className="rounded-[6px] border border-ax-border bg-ax-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
     >
+      <span className="sr-only" role="status" aria-live="polite">
+        {`Inspecting ${inspectedOrg.name}: ${visibleForInspected.length} visible pages, ${blockedForInspected.length} blocked pages.`}
+      </span>
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ax-border bg-ax-subtle px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <IconShield size={16} className="shrink-0 text-ax-accent" />
@@ -60,12 +65,12 @@ export function ScopeInspector({
             variant="secondary"
             size="sm"
             aria-expanded={showLeakSim}
-            aria-controls="scope-leak-sim-panel"
+            aria-controls={showLeakSim ? 'scope-leak-sim-panel' : undefined}
             disabled={blockedForInspected.length === 0}
             onClick={onToggleLeakSim}
           >
             <IconLock size={13} />
-            {showLeakSim ? 'Hide preview' : 'Preview blocked URL (404)'}
+            {showLeakSim ? 'Hide preview' : 'Preview blocked access'}
           </Button>
         </div>
       </div>
@@ -79,17 +84,17 @@ export function ScopeInspector({
         >
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-ax-accent-hover">
-              Expected response: 404 Not Found (simulated from last sync)
+              Expected outcome: Hidden (appears unavailable to client)
             </p>
             <p className="mt-0.5 text-ax-text-subtle">
               Based on locally synced audience rules, if a user from{' '}
               <strong>{inspectedOrg.name}</strong> opens{' '}
-              <code className="rounded bg-ax-surface px-1.5 py-0.5 font-mono text-ax-text">
+              <code className="wrap-anywhere rounded-[4px] bg-ax-surface px-1.5 py-0.5 font-mono text-ax-text">
                 {firstBlockedPath}
               </code>{' '}
-              (“{blockedForInspected[0].title}”), Axentra returns the exact
-              same <code className="font-mono font-semibold">404 Article not found</code>{' '}
-              screen as a nonexistent page.
+              (“{blockedForInspected[0].title}”), Axentra returns the exact same{' '}
+              <strong className="font-semibold text-ax-text">Article not found</strong> screen as a
+              nonexistent page.
             </p>
           </div>
           <Button
@@ -102,7 +107,7 @@ export function ScopeInspector({
         </div>
       )}
 
-      <div className="grid divide-y divide-ax-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+      <div className="grid divide-y divide-ax-border md:grid-cols-2 md:divide-x md:divide-y-0">
         {/* Allowed Column */}
         <div className="min-w-0 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -115,7 +120,7 @@ export function ScopeInspector({
             </span>
           </div>
           {visibleForInspected.length === 0 ? (
-            <p className="text-xs text-ax-text-subtlest">No articles currently visible.</p>
+            <p className="text-xs text-ax-text-subtlest">No articles currently visible</p>
           ) : (
             <ul className="divide-y divide-ax-border rounded-[4px] border border-ax-border">
               {visibleForInspected.map((article) => {
@@ -158,12 +163,12 @@ export function ScopeInspector({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-semibold tabular-nums text-ax-text-subtle">
               <IconLock size={14} />
-              Blocked · 404 enforced ({blockedForInspected.length})
+              Blocked · Hidden from client ({blockedForInspected.length})
             </span>
             <span className="text-[11px] text-ax-text-subtlest">Never sent to portal or AI</span>
           </div>
           {blockedForInspected.length === 0 ? (
-            <p className="text-xs text-ax-text-subtlest">No blocked pages.</p>
+            <p className="text-xs text-ax-text-subtlest">No blocked pages</p>
           ) : (
             <ul className="divide-y divide-ax-border rounded-[4px] border border-ax-border bg-ax-surface">
               {blockedForInspected.map((article) => {
