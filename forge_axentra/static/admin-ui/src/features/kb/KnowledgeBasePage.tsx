@@ -7,6 +7,7 @@ import {
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import {
+  IconAlert,
   IconCheck,
   IconExternalLink,
   IconFileText,
@@ -31,6 +32,7 @@ import type {
   ClientOrg,
   UnansweredQuestionGroup,
 } from '../../types/admin';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 type StatusFilter = 'all' | 'unlabeled' | 'visible' | 'internal';
 type ViewMode = 'table' | 'matrix';
@@ -58,6 +60,8 @@ export function KnowledgeBasePage({
   const [orgs, setOrgs] = useState<ClientOrg[]>([]);
   const [questions, setQuestions] = useState<UnansweredQuestionGroup[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [orgFilter, setOrgFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -66,6 +70,8 @@ export function KnowledgeBasePage({
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError(null);
     Promise.all([fetchAdminArticles(), fetchAdminOrgs(), fetchUnansweredQuestions()])
       .then(([articlesRes, orgsRes, questionsRes]) => {
         if (!active) return;
@@ -73,13 +79,18 @@ export function KnowledgeBasePage({
         setOrgs(orgsRes.data.orgs);
         setQuestions(questionsRes.data);
       })
+      .catch((err) => {
+        if (active) {
+          setLoadError(getFriendlyErrorMessage(err, 'kb'));
+        }
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   const selectedSpace = overview.spaces.find((s) => s.id === overview.config.kbSpaceId);
   const unlabeledCount = useMemo(
@@ -279,6 +290,20 @@ export function KnowledgeBasePage({
       {/* Synchronized Pages: Table OR Access Matrix */}
       {loading ? (
         <SkeletonList rows={5} />
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <IconAlert size={15} className="shrink-0" />
+            {loadError}
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+            <IconRefresh size={13} />
+            <span>Retry</span>
+          </Button>
+        </div>
       ) : filteredArticles.length === 0 ? (
         <EmptyState
           title="No pages match the current filters"

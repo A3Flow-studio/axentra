@@ -1,7 +1,7 @@
 # Daftar Task Axentra — Agung Nugroho
 
-> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)) dan hasil audit mendalam `frontend_axentra` pada **17 Desember 2026**.
-> Mencakup seluruh task aktif milik **Agung Nugroho** yang berstatus **Dalam Proses**, **Belum mulai**, serta backlog perbaikan hasil audit (`FE-01` s/d `FE-09`, terkait `Q03`).
+> Disinkronkan dari Notion workspace **A2Flow’s Space** ([Database Axentra](https://app.notion.com/p/42b9281641a980fd9bc7e006f692963c?v=4e27b39826314e959dade680df073497)), hasil audit mendalam `frontend_axentra` (**17 Desember 2026**), dan hasil review UI/UX, teknis, Web Interface Guidelines, serta CodeRabbit CLI `forge_axentra` (**18 Desember 2026**).
+> Mencakup seluruh task aktif milik **Agung Nugroho** yang berstatus **Dalam Proses**, **Belum mulai**, serta backlog perbaikan hasil audit (`FE-01` s/d `FE-09` dan `FG-01` s/d `FG-07`, terkait `Q03`).
 
 ## Ringkasan
 
@@ -10,7 +10,8 @@
 | **Dalam Proses** | 2 | 12 jam |
 | **Belum mulai (Notion)** | 3 | 7 jam |
 | **Audit Frontend (`FE-01` s/d `FE-09` — 0 Belum Mulai, 9 Selesai)** | 0 | 0 jam |
-| **Total Aktif** | **5** | **19 jam** |
+| **Audit Forge Admin (`FG-01` s/d `FG-07` — 6 Dalam Proses, 0 Belum Mulai, 1 Selesai)** | 6 | 13 jam |
+| **Total Aktif** | **11** | **32 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
@@ -27,6 +28,13 @@
 | [x] | **FE-07** Persistensi Bahasa (`preferredLanguage`), Teks Hardcoded EN & ReDoS/429 | Selesai | Sedang | Frontend + Backend | 2026-12-19 -> 2026-12-19 | 2 j |
 | [x] | **FE-08** Poles UX, Aksesibilitas & Pembersihan Kode Mati (`frontend_axentra`) | Selesai | Rendah | Frontend Portal | 2026-12-19 -> 2026-12-19 | 1 j |
 | [x] | **FE-09** Workspace Rule & Handler Peringatan Ramah Pengguna (FE + BE) Tanpa Istilah Kode | Selesai | Sedang | Frontend + Backend | 2026-12-19 -> 2026-12-19 | 2 j |
+| [x] | **FG-01** Kegagalan Async Senyap (Infinite Skeleton), Friendly Errors & Validasi Wizard | Selesai | Kritis | Forge Admin + Backend | 2026-12-18 -> 2026-12-19 | 3 j |
+| [ ] | **FG-02** Simulasi Keamanan, Isolasi Client-Side, `hidden_unmatched` & Auth Webtrigger | Dalam Proses | Kritis | Forge Admin + Backend | 2026-12-18 -> 2026-12-19 | 2 j |
+| [ ] | **FG-03** Refresh Pasca-Sync, Race Condition `PUT /orgs`, Konfirmasi Aman & Retry `POST` | Dalam Proses | Tinggi | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 2 j |
+| [ ] | **FG-04** Hapus Mock/Dev URL dari Bundle Produksi, Grafik Fallback & Optimasi Performa | Dalam Proses | Tinggi | Forge Admin + Infra | 2026-12-18 -> 2026-12-19 | 2 j |
+| [ ] | **FG-05** Standarisasi Token Visual, Fix `font-size: 14px`, Kontras WCAG & Dark Mode | Dalam Proses | Tinggi | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 3 j |
+| [ ] | **FG-06** Deep-Link Antar Tab, Skalabilitas Matrix/Overview & Responsivitas Iframe | Dalam Proses | Sedang | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 2 j |
+| [ ] | **FG-07** Kepatuhan Web Interface Guidelines, A11y Lanjutan, Copy & Pembersihan Kode | Dalam Proses | Rendah | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | [Q06 Bekukan kode dan deploy production terakhir](https://app.notion.com/p/42b9281641a98043bd24c2f6c26d88c2) | Belum mulai | Tinggi | Manajemen | 2026-12-20 -> 2026-12-20 | 1 j |
 | [ ] | [V02 Rekam dan edit video tanpa musik berhak cipta](https://app.notion.com/p/42b9281641a980afa570d80a85e69a0b) | Belum mulai | Tinggi | Video | 2026-12-20 -> 2026-12-21 | 5 j |
 | [ ] | [V06 Uji link instalasi terakhir kali](https://app.notion.com/p/42b9281641a980eca195d0562316174a) | Belum mulai | Tinggi | Forge | 2026-12-21 -> 2026-12-21 | 1 j |
@@ -135,7 +143,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ---
 
-## 3. Task Audit Frontend Portal (`FE-01` s/d `FE-09` — 8 Selesai, 1 Belum Mulai)
+## 3. Task Audit Frontend Portal (`FE-01` s/d `FE-09` — 9 Selesai, 0 Belum Mulai)
 
 > Seluruh task di bawah ini berasal dari audit mendalam [frontend_axentra](file:///d:/Project/axentra/frontend_axentra) dan masuk sebagai rincian teknis pelaksanaan **Q03 (Perbaiki bug dari semua uji)**.
 
@@ -268,5 +276,122 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 1. Buat workspace rule agar setiap perubahan FE & BE wajib memakai pesan ramah pengguna tanpa istilah teknis/kode di UI.
 2. Buat helper pemetaan error terpusat di frontend (`getFriendlyErrorMessage(err, t)`) berbasis `err.code` / `err.status` untuk `LoginPage`, `InvalidLinkPage`, `RequestsPage`, `AssistantSidePanel`, `AssistantPage`, `HomePage`, `SearchPage`, dan `ArticlePage`.
 3. Audit `errorHandler.js` dan seluruh route portal backend agar detail teknis hanya masuk `logger.error`, sementara respons JSON selalu mengembalikan `code` mesin yang konsisten dan pesan aman.
+
+---
+
+## 4. Task Audit Forge Admin Console (`FG-01` s/d `FG-07` — 1 Selesai, 6 Dalam Proses)
+
+> Dihasilkan dari review dual-agent Impeccable (`17/40` Heuristik / `8/20` Audit Teknis — Poor), audit **Web Interface Guidelines**, kepatuhan [friendly-errors.md](file:///d:/Project/axentra/.agents/rules/friendly-errors.md), dan **CodeRabbit CLI** (`0` temuan terkonfirmasi, `1` `unverified_finding` pada `manifest.yml:33` yang sudah terverifikasi ada di `dist/Axentra.svg`) terhadap [forge_axentra](file:///d:/Project/axentra/forge_axentra) pada **18 Desember 2026**.  
+> **Urutan Prioritas Pengerjaan:** **`FG-01` → `FG-02` → `FG-03` → `FG-04` → `FG-05` → `FG-06` → `FG-07`** (mulai dari bug fungsional P0 & keamanan, lalu keandalan sync & bundle P1, kemudian konsistensi visual P1, layout P2, dan polish A11y/WIG P3).
+
+### FG-01 Perbaiki Kegagalan Async Senyap (Infinite Skeleton), Friendly Errors & Validasi Form Wizard
+
+- **Status:** Selesai | **Prioritas:** Kritis (Urutan #1 — P0) | **Estimasi:** 3 jam
+- **Bagian:** Forge Admin + Backend | **Terkait:** Q03
+- **File Target:** `forge_axentra/static/admin-ui/src/features/settings/SettingsSection.tsx`, `forge_axentra/static/admin-ui/src/features/kb/KnowledgeBasePage.tsx`, `forge_axentra/static/admin-ui/src/features/audience/AudiencePage.tsx`, `forge_axentra/static/admin-ui/src/features/wizard/WizardSection.tsx`, `forge_axentra/static/admin-ui/src/features/overview/OverviewPage.tsx`, `forge_axentra/static/admin-ui/src/features/settings/ActivityPanel.tsx`, `forge_axentra/static/admin-ui/src/services/forgeRemote.ts`, `forge_axentra/static/admin-ui/src/App.tsx`, `forge_axentra/src/index.js`
+- **Selesai Bila:** Tidak ada `useEffect` fetch yang tanpa `.catch()` atau terjebak skeleton selamanya, tidak ada `err.message`/kode HTTP/jargon infra yang bocor ke UI Forge Admin, dan error validasi form Wizard menempel di field yang tepat.
+
+**Langkah Kerja:**
+1. Tambahkan `.catch()` + banner error dengan tombol retry pada 4 fetch yang belum tertangani: `SettingsSection.tsx:30-43` (cegah infinite `<SkeletonList />` saat `settings === null`), `KnowledgeBasePage.tsx:67-82`, `AudiencePage.tsx:95-132`, serta `AudiencePage.tsx:151-169` (sekaligus masukkan `activeOrgCodes` ke dependency array).
+2. Tambahkan unmount / stale-request guard pada `App.tsx:28-51` dan `OverviewPage.tsx:58-84`.
+3. Buat mapper `getFriendlyErrorMessage` terpusat untuk `forge_axentra` sesuai [friendly-errors.md](file:///d:/Project/axentra/.agents/rules/friendly-errors.md): petakan status/kode tanpa menampilkan `err.message` mentah di `App.tsx:38-42, 70-74, 156-162`, `OverviewPage.tsx:74-76`, `AudiencePage.tsx:191`, `SettingsSection.tsx:61, 79, 96, 112`, `WizardSection.tsx:87, 122`, `ActivityPanel.tsx:109` (`run.errorMessage`), dan `forgeRemote.ts:74, 77, 121` (hapus `Forge remote ... failed (500)`, `Render free tier`, `FORGE_APP_ID`, dan `is_demo = true`). Di `forge_axentra/src/index.js:33`, jangan kirim `err.message` mentah pada respons JSON `502` webtrigger.
+4. Di `WizardSection.tsx`: pisahkan state `titleError` dari `slugError` (`:96-99`) agar error judul kosong muncul di bawah `#portal-title`, reset `confirmedRisk` & `errorMessage` saat pindah step (`:41, 43`), dan tampilkan teks fallback yang jelas (bukan `<dd>` kosong di `:422-424`) bila JSM dilewati.
+5. Di `SettingsSection.tsx:52, 218`: cegah input `0`/kosong pada batas AI harian diam-diam tersimpan sebagai `200`—tampilkan validasi inline yang jelas.
+
+---
+
+### FG-02 Perbaiki Simulasi Keamanan, Isolasi Client-Side, Hitungan `hidden_unmatched` & Auth Webtrigger
+
+- **Status:** Dalam Proses | **Prioritas:** Kritis (Urutan #2 — P0) | **Estimasi:** 2 jam
+- **Bagian:** Forge Admin + Backend | **Terkait:** Q03
+- **File Target:** `forge_axentra/static/admin-ui/src/features/audience/AudiencePage.tsx`, `forge_axentra/static/admin-ui/src/components/PreviewModeBanner.tsx`, `forge_axentra/static/admin-ui/src/features/kb/KnowledgeBasePage.tsx`, `forge_axentra/static/admin-ui/src/features/overview/OverviewPage.tsx`, `forge_axentra/static/admin-ui/src/features/overview/ActionQueueCard.tsx`, `forge_axentra/manifest.yml`, `forge_axentra/src/index.js`
+- **Selesai Bila:** Uji isolasi/preview tidak pernah memberi hasil *false positive*, label artikel multi-org akurat, hitungan `Visible + Hidden = Total` di KB konsisten, tautan eksternal aman, dan webtrigger `kb-sync-now` terproteksi.
+
+**Langkah Kerja:**
+1. Di `AudiencePage.tsx:630-668`: hubungkan `"Simulate leak test (404)"` ke verifikasi endpoint server nyata, atau beri label jujur bahwa ini simulasi berbasis data sync terakhir (selaraskan juga klaim di `PreviewModeBanner.tsx:16`).
+2. Di `AudiencePage.tsx:658-663`: saat menekan `"Open full preview"`, wajib isi `testUrl` ke `/portal/${effectiveSlug}/articles/${blockedForInspected[0].id}` agar tidak mengarah ke artikel yang diizinkan (`200 OK — Accessible`).
+3. Di `AudiencePage.tsx:249-267`: tambahkan guard saat `testUrl` kosong maupun saat `activeOrgCodes` kosong pada mode `Client user` (jangan fallback diam-diam ke `aud-all`), dan perbaiki empty-state `No visible articles for ""` saat `query` kosong (`:954`).
+4. Di `AudiencePage.tsx:699, 964`: bedakan badge artikel multi-org menjadi `"Shared (N orgs)"` bukan `"Exclusive"`, serta render badge organisasi terpisah (bukan satu string `aud-org-alfa, beta`).
+5. Perbaiki penghitungan `hidden_unmatched`: masukkan ke total `Hidden (default deny)` dan tambahkan filter pill `Unmatched` di `KnowledgeBasePage.tsx:169, 218-221`; pisahkan dari segmen `unlabeled` di `OverviewPage.tsx:97`; hindari *double-count* artikel unmatched berlabel yatim di `ActionQueueCard.tsx:29`.
+6. Di `forge_axentra/manifest.yml:22-24` & `forge_axentra/src/index.js:8`: tambahkan validasi shared secret/header pada webtrigger `kb-sync-now` dan validasi protokol `https:` sebelum mengikat `article.confluenceUrl` / `createArticleUrl` ke `href`.
+
+---
+
+### FG-03 Perbaiki Refresh Data Pasca-Sync, Race Condition `PUT /orgs`, Konfirmasi Aman Forge & Retry `POST`
+
+- **Status:** Dalam Proses | **Prioritas:** Tinggi (Urutan #3 — P1) | **Estimasi:** 2 jam
+- **Bagian:** Forge Admin UI | **Terkait:** Q03
+- **File Target:** `forge_axentra/static/admin-ui/src/App.tsx`, `forge_axentra/static/admin-ui/src/features/overview/ReadinessDock.tsx`, `forge_axentra/static/admin-ui/src/features/audience/AudiencePage.tsx`, `forge_axentra/static/admin-ui/src/features/settings/SettingsSection.tsx`, `forge_axentra/static/admin-ui/src/features/wizard/WizardSection.tsx`, `forge_axentra/static/admin-ui/src/services/forgeRemote.ts`
+- **Selesai Bila:** Klik `Sync now` otomatis menyegarkan data seluruh tab, tidak ada race condition saat rename kode org, seluruh aksi berisiko memakai inline confirmation bar yang aman di dalam iframe Forge, dan `POST` non-idempotent tidak di-retry otomatis.
+
+**Langkah Kerja:**
+1. Tambahkan counter `syncVersion` dari `App.tsx:53-78` ke `OverviewPage`, `KnowledgeBasePage`, `AudiencePage`, dan `ActivityPanel` agar data langsung ter-refresh setelah `Sync now` berhasil; bagikan state `syncing` tunggal ke `SettingsSection.tsx:24` agar tidak terjadi double-sync.
+2. Perbaiki kondisi `disabled` tombol Sync di `ReadinessDock.tsx:158` (periksa ID step atau prop `syncing`, bukan `step.actionLabel === 'Sync now'` yang sudah berubah menjadi `'Syncing…'`).
+3. Di `AudiencePage.tsx:181-184, 591-599`: jalankan `await updateAdminOrgCode(...)` terlebih dahulu sebelum memanggil `fetchAdminArticles()` (hapus paralel `Promise.all`), dan tampilkan konfirmasi inline beserta jumlah halaman terdampak sebelum mengubah kode organisasi.
+4. Ganti modal `fixed inset-0` di `SettingsSection.tsx:296-327` (yang rawan terpotong di luar layar iframe Forge dan tanpa `Escape`/focus trap) serta kotak konfirmasi merah di `WizardSection.tsx:48-77` menjadi satu pola **inline amber confirmation bar** yang konsisten (termasuk konfirmasi saat mengganti proyek JSM).
+5. Di `forgeRemote.ts:115, 123`: batasi retry otomatis hanya untuk method idempotent (`GET`/`HEAD`) — jangan retry `POST` (`/forge/sync`, `/forge/admin/demo/load`, `/forge/admin/demo/clear`) pada `502`/`503`/`504`.
+6. Tambahkan indikator *unsaved changes* pada toggle `AI assistant` di `SettingsSection.tsx:169-186`, tampilkan informasi auto-sync per jam (`manifest.yml:18-21`), dan sertakan tanggal lengkap (bukan jam saja) pada `ReadinessDock.tsx:171`.
+
+---
+
+### FG-04 Hapus Mock/Dev URL dari Bundle Produksi, Perbaiki Grafik Fallback & Optimalkan Performa
+
+- **Status:** Dalam Proses | **Prioritas:** Tinggi (Urutan #4 — P1) | **Estimasi:** 2 jam
+- **Bagian:** Forge Admin + Infra | **Terkait:** Q03
+- **File Target:** `forge_axentra/static/admin-ui/src/services/forgeRemote.ts`, `forge_axentra/static/admin-ui/src/services/mockAdminApi.ts`, `forge_axentra/static/admin-ui/src/features/overview/PortalActivityChart.tsx`, `forge_axentra/static/admin-ui/src/features/overview/OverviewPage.tsx`, `forge_axentra/static/admin-ui/src/features/overview/ReadinessDock.tsx`, `forge_axentra/static/admin-ui/src/features/audience/AudiencePage.tsx`, `forge_axentra/static/admin-ui/vite.config.ts`, `forge_axentra/static/admin-ui/src/App.tsx`, `forge_axentra/static/admin-ui/public/Axentra.svg`
+- **Selesai Bila:** Bundle produksi tidak lagi memuat `mockAdminApi.ts` atau string `"Nusa Support Portal"` / `"agungnugrohodev.atlassian.net"`, grafik Overview tidak memalsukan data saat kosong, pencarian preview ter-debounce, bundle terpecah rapi, dan `Axentra.svg` bersih dari `<style>` CorelDRAW.
+
+**Langkah Kerja:**
+1. Di `forgeRemote.ts:14-28`: ubah import `mockAdminApi.ts` (`18.9 KB`) menjadi dynamic import di balik flag `import.meta.env.DEV || FORCE_MOCK`; verifikasi hasil `dist/assets/*.js` bebas URL dev hardcoded (`mockAdminApi.ts:258, 433, 446, 456, 466`).
+2. Di `mockAdminApi.ts:289`: pastikan `mockGetOrgs()` mengembalikan `MOCK_PREVIEW_USERS` (`:345`) agar preview `Client user` berfungsi di mode mock, dan tampilkan banner indikator mode mock secara konsisten di seluruh tab saat mode mock aktif.
+3. Di `PortalActivityChart.tsx:21-57, 141-242`: hapus `FALLBACK_WEIGHTS` (tampilkan empty state jujur bila `dailyActivity` kosong), tambah label sumbu Y, hindari clamping nilai `0` ke `6%` / `20%` (`ReadinessDock.tsx:227`, `OverviewPage.tsx:257`) dan overflow `>100%` (`:202, 210`), perbaiki label `"Thu (Thu)"` & format tanggal ISO mentah (`:142`), pakai key `point.date` (`:183`), sinkronkan `selectedIndex` saat `stats` berubah, dan jangan timpa hari yang sedang dipilih saat `onMouseEnter`.
+4. Tambahkan debounce ~300ms pada pencarian preview `AudiencePage.tsx:151-169`, pecah bundle utama `346.6 KB` memakai `React.lazy` per tab di `App.tsx` + `manualChunks` di `vite.config.ts`, dan optimalkan `public/Axentra.svg` (hapus metadata/DOCTYPE CorelDRAW, ubah `width="254mm"` ke pixel/viewBox rapi, dan ganti `<style><![CDATA[...]]></style>` menjadi atribut `fill` langsung agar aman di bawah CSP Forge).
+
+---
+
+### FG-05 Standarisasi Sistem Visual, Fix `html { font-size: 14px }`, Kontras WCAG & Dark Mode Confluence
+
+- **Status:** Dalam Proses | **Prioritas:** Tinggi (Urutan #5 — P1) | **Estimasi:** 3 jam
+- **Bagian:** Forge Admin UI | **Terkait:** Q03
+- **File Target:** `forge_axentra/static/admin-ui/src/index.css`, `forge_axentra/static/admin-ui/index.html`, `forge_axentra/static/admin-ui/src/App.tsx`, `forge_axentra/static/admin-ui/src/components/ui/AudienceBadge.tsx`, `forge_axentra/static/admin-ui/src/components/ui/PageHeroBanner.tsx`, `forge_axentra/static/admin-ui/src/features/overview/OverviewPage.tsx`, `forge_axentra/static/admin-ui/src/features/overview/ActionQueueCard.tsx`, `forge_axentra/static/admin-ui/src/features/overview/ReadinessDock.tsx`, `forge_axentra/static/admin-ui/src/features/overview/PortalActivityChart.tsx`, `forge_axentra/static/admin-ui/src/features/kb/KnowledgeBasePage.tsx`, `forge_axentra/static/admin-ui/src/features/audience/AudiencePage.tsx`, `forge_axentra/static/admin-ui/src/features/settings/SettingsSection.tsx`, `forge_axentra/static/admin-ui/src/features/settings/ActivityPanel.tsx`
+- **Selesai Bila:** Ukuran font `rem` kembali normal (`16px` root), seluruh warna memakai token terstandar (tanpa 676 hex hardcoded), seluruh pasangan teks & ikon memenuhi WCAG AA (`>= 4.5:1` / `>= 3.0:1`), warna semantik badge konsisten di semua tab, dan Admin Console mendukung Confluence Dark Mode via `@forge/bridge` `view.theme.enable()`.
+
+**Langkah Kerja:**
+1. Di `index.css:25`: kembalikan `html { font-size: 16px }` dan tetapkan ukuran body eksplisit `14px` agar `text-xs` tidak menyusut ke `10.5px`; samakan background `index.html:9` ke `#F7F8F9` untuk mencegah *white flash* saat mount.
+2. Konsolidasikan token warna di `index.css` `@theme` & CSS variables, ganti seluruh hex hardcoded (`676` kemunculan / `43` warna unik), hilangkan `#37C9D0` yang bocor dari `frontend_axentra`, selaraskan identitas (Atlassian-native atau aksen konsisten dari `#051B3E`/`#06BBD6` logo Axentra), dan integrasikan `view.theme.enable()` (`@forge/bridge`) beserta varian tema gelap.
+3. Seragamkan radius permukaan menjadi maksimal 2 level (`6px` kartu, `4px` kontrol — pangkas dari 10 variasi saat ini) serta seragamkan header antar tab (hapus `PageHeroBanner` SVG dekoratif yang memakan ~260px tinggi iframe).
+4. Samakan warna semantik badge: `All clients` = `success` hijau (`#216E4E` di `#DCFFF1`) pada `OverviewPage.tsx:392`, `AudienceBadge.tsx`, dan `AudiencePage.tsx:965` (`resolveLabelTone`); samakan warna KPI & bar JSM (`OverviewPage.tsx:237` vs `PortalActivityChart.tsx:222`).
+5. Perbaiki kontras gagal WCAG: ganti teks `#1F845A` → `#216E4E` (`5.76:1`) pada `OverviewPage.tsx:237`, `ActionQueueCard.tsx:71`, dan `ReadinessDock.tsx:272`; naikkan kontras elemen non-teks `< 3.0:1` (`IconMinus` di `KnowledgeBasePage.tsx:434`, track switch & border input `#DFE1E6`, ring checklist `#C1C7D0`, bar grafik `#CCE0FF`/`#F59E0B`, segmen unlabeled `#CF9F02`, dan warning bar `ActivityPanel.tsx:28`).
+
+---
+
+### FG-06 Perbaiki Navigasi Deep-Link, Skalabilitas Matrix/Overview & Responsivitas Iframe Confluence
+
+- **Status:** Dalam Proses | **Prioritas:** Sedang (Urutan #6 — P2) | **Estimasi:** 2 jam
+- **Bagian:** Forge Admin UI | **Terkait:** Q03
+- **File Target:** `forge_axentra/static/admin-ui/src/App.tsx`, `forge_axentra/static/admin-ui/src/features/overview/OverviewPage.tsx`, `forge_axentra/static/admin-ui/src/features/overview/ReadinessDock.tsx`, `forge_axentra/static/admin-ui/src/features/overview/ActionQueueCard.tsx`, `forge_axentra/static/admin-ui/src/features/overview/PortalActivityChart.tsx`, `forge_axentra/static/admin-ui/src/features/kb/KnowledgeBasePage.tsx`, `forge_axentra/static/admin-ui/src/features/audience/AudiencePage.tsx`, `forge_axentra/static/admin-ui/src/features/wizard/WizardSection.tsx`, `forge_axentra/static/admin-ui/src/components/ui/PageHeroBanner.tsx`
+- **Selesai Bila:** Semua tautan lintas-tab mendarat di sub-tab/filter yang tepat, daftar Overview tidak memanjang tanpa batas, KB Access Matrix punya sticky header/kolom, tidak ada duplikasi kontrol di Overview, dan layout tetap rapi di lebar iframe Confluence laptop (`~900–1100px`) maupun mobile.
+
+**Langkah Kerja:**
+1. Perluas `onNavigate(tab, options?)` di `App.tsx` agar `Preview as client` (`OverviewPage.tsx:145`) membuka sub-tab `preview`, `View all in Knowledge base` (`ActionQueueCard.tsx:244`) langsung membuka `Unanswered client questions`, dan `Review` (`ReadinessDock.tsx:78`) membuka filter `unlabeled`; simpan tab sebelumnya agar tombol `Settings` (`App.tsx:103`) kembali ke tab asal, bukan selalu ke `overview`.
+2. Pangkas duplikasi kontrol di Overview (`Sync now` 2–3× → 1, `Settings` 2× → 1, `/portal/{slug}` 2× → 1, `Default-Deny` 3× → 1) dan ciutkan `ReadinessDock` ketika progress 100% menjadi status bar ringkas.
+3. Perbaiki aksi Copy portal URL di `ReadinessDock.tsx:89-93` agar menyalin URL penuh (`https://...`), bukan path relatif `/portal/{slug}`.
+4. Batasi panjang daftar inline `ActionQueueCard.tsx:140` dan `ReadinessDock.tsx:205` ke maksimal 5 item + tautan `"View all"`; tambahkan `sticky left-0` dan `sticky top-0` di KB Access Matrix (`KnowledgeBasePage.tsx:368-460`); scroll otomatis ke `Scope inspector` saat klik `Inspect` (`AudiencePage.tsx:581`).
+5. Buka tautan Confluence eksternal memakai `@forge/bridge` `router.open()` (atau konsisten `rel="noopener noreferrer"` pada `ActionQueueCard.tsx:161, 232`); tambahkan `min-w-0` pada flex/grid children (`AudiencePage.tsx:672, 710, 959`, `KnowledgeBasePage.tsx:143`, `PageHeroBanner.tsx:77`, `WizardSection.tsx:414, 420, 426`), `overflow-x-auto` pada `<nav>` (`App.tsx:115`) & chart (`PortalActivityChart.tsx:172`), `truncate` pada `/portal/{slug}` (`App.tsx:96`), serta ubah breakpoint 12-kolom `OverviewPage.tsx:327` dari `xl:` ke `lg:`.
+
+---
+
+### FG-07 Kepatuhan Web Interface Guidelines, A11y Lanjutan, Copy & Pembersihan Kode
+
+- **Status:** Dalam Proses | **Prioritas:** Rendah (Urutan #7 — P3) | **Estimasi:** 2 jam
+- **Bagian:** Forge Admin UI | **Terkait:** Q03
+- **File Target:** `forge_axentra/static/admin-ui/src/components/ui/Icons.tsx`, `forge_axentra/static/admin-ui/src/App.tsx`, `forge_axentra/static/admin-ui/src/index.css`, `forge_axentra/static/admin-ui/src/features/overview/{OverviewPage,ActionQueueCard,ReadinessDock,PortalActivityChart}.tsx`, `forge_axentra/static/admin-ui/src/features/kb/KnowledgeBasePage.tsx`, `forge_axentra/static/admin-ui/src/features/audience/AudiencePage.tsx`, `forge_axentra/static/admin-ui/src/features/settings/{SettingsSection,ActivityPanel}.tsx`, `forge_axentra/static/admin-ui/src/features/wizard/WizardSection.tsx`, `forge_axentra/static/admin-ui/tsconfig.json`, `forge_axentra/static/admin-ui/package.json`, `forge_axentra/manifest.yml`
+- **Selesai Bila:** Seluruh checklist Web Interface Guidelines terpenuhi (keyboard, ARIA, touch target WCAG 2.5.8 `>= 24px`, `tabular-nums`, form attributes, no `transition-all`), copy konsisten tanpa istilah mock/Indonesia nyasar, dan kode bersih dari dead code.
+
+**Langkah Kerja:**
+1. **A11y & Keyboard:** Ubah `BrandMark` `alt="Axentra"` → `alt=""` (`Icons.tsx:31`); lengkapi `role="tablist"` (`aria-controls`, roving `tabIndex`, `role="tabpanel"`, navigasi panah Kiri/Kanan/Home/End) pada `ActionQueueCard.tsx:50` & `AudiencePage.tsx:270`; tambah `role="group"`/`aria-label`/`aria-pressed` pada toggle (`AudiencePage.tsx:769, 842`), `aria-expanded` pada disclosure (`KnowledgeBasePage.tsx:472`, `AudiencePage.tsx:623`), `aria-live="polite"` pada pembacaan chart & hasil URL check, serta `role="progressbar"` pada bar cakupan (`OverviewPage.tsx:283`); tambah `tabIndex` & `onKeyDown` pada `<tr>` (`AudiencePage.tsx:480`); pasang ring `focus-visible` di 20+ tombol/link (termasuk `AudiencePage.tsx:528` & `group-focus-visible:opacity-100` di `OverviewPage.tsx:279`); rapikan hierarki heading (`AudiencePage.tsx:995`, `ReadinessDock.tsx:107, 192, 251`, `ActivityPanel.tsx:72, 94`, `<h1>` saat loading di `App.tsx:141`).
+2. **Touch Target WCAG 2.5.8 (`>= 24×24px`):** Naikkan ukuran hit-area switch (`SettingsSection.tsx:177`), tombol pill (`AudiencePage.tsx:886, 943`), tab/filter (`ActionQueueCard.tsx:60, 83`, `PortalActivityChart.tsx:124`), dan tautan aksi; tambahkan `touch-action: manipulation` di `index.css:20`.
+3. **Form Attributes & Content Handling:** Lengkapi `name`, `autoComplete="off"`, `spellCheck={false}`, `inputMode="numeric"`, `aria-describedby`, dan indikator required pada 13+ input/select; tambahkan `tabular-nums` pada 12 counter/timestamp; ganti 6 `transition-all` dengan `transform: scaleX()/scaleY()` atau properti spesifik; format seluruh tanggal via `Intl.DateTimeFormat`; pakai curly quotes `“ ”`; hapus `'gudang'` di `QUICK_QUERIES` (`AudiencePage.tsx:46`), seragamkan nama app (`Axentra Admin`), hapus regex `/^PT\s+/i` (`OverviewPage.tsx:318`, `ReadinessDock.tsx:207`), dan tambah panduan mencari numeric Space ID + aturan prioritas `aud-internal`.
+4. **Hygiene & Maintainability:** Hapus import/komponen tak terpakai (`IconLock` di `KnowledgeBasePage.tsx:15`, `IconHelpCircle`/`IconBarChart`/`IconDatabase`/`IconTrash` di `Icons.tsx`); ekstraksi helper `canOrgReadArticle` yang terduplikasi di 3 file; pecah `AudiencePage.tsx` (`1.019` LOC) menjadi sub-komponen terpisah; aktifkan `noUnusedLocals`/`noUnusedParameters` di `tsconfig.json`; rapikan skrip `package.json`; terjemahkan komentar bahasa Indonesia di `manifest.yml:1`; dan sinkronkan tab/filter aktif ke URL hash.
 
 ---

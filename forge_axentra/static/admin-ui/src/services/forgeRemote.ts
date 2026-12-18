@@ -27,6 +27,18 @@ import {
   mockUpdateOrgCode,
 } from './mockAdminApi';
 
+export class ForgeRemoteError extends Error {
+  status?: number;
+  code?: string;
+
+  constructor(message: string, { status, code }: { status?: number; code?: string } = {}) {
+    super(message);
+    this.name = 'ForgeRemoteError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 interface ForgeRemoteResponse<T> {
   ok?: boolean;
   status?: number;
@@ -60,6 +72,16 @@ function parseRemoteBody<T>(rawBody: T | string | undefined): T {
   }
 }
 
+function extractErrorCode(parsedBody: unknown): string | undefined {
+  if (parsedBody && typeof parsedBody === 'object' && 'code' in parsedBody) {
+    const code = (parsedBody as { code?: unknown }).code;
+    if (typeof code === 'string' && code.trim()) {
+      return code.trim();
+    }
+  }
+  return undefined;
+}
+
 function extractErrorMessage(parsedBody: unknown, status: number | undefined): string {
   if (parsedBody && typeof parsedBody === 'object' && 'error' in parsedBody) {
     const msg = (parsedBody as { error?: unknown }).error;
@@ -71,10 +93,10 @@ function extractErrorMessage(parsedBody: unknown, status: number | undefined): s
     return parsedBody.trim().slice(0, 180);
   }
   if (status === 401) {
-    return 'Unauthorized Forge invocation token (verify FORGE_APP_ID on backend).';
+    return 'Unauthorized invocation token.';
   }
   if (status && TRANSIENT_STATUSES.has(status)) {
-    return 'Backend service temporarily unavailable (cold start or gateway timeout).';
+    return 'Remote service temporarily unavailable.';
   }
   return 'Request rejected by remote backend.';
 }
@@ -118,9 +140,10 @@ export async function callAdminRemote<T>(
       }
 
       const serverMessage = extractErrorMessage(parsedBody, status);
-      throw new Error(`Forge remote ${method} ${path} failed (${status ?? 'unknown'}): ${serverMessage}`);
+      const serverCode = extractErrorCode(parsedBody);
+      throw new ForgeRemoteError(serverMessage, { status, code: serverCode });
     } catch (err) {
-      if (attempt === 0 && !(err instanceof Error && err.message.startsWith('Forge remote '))) {
+      if (attempt === 0 && !(err instanceof ForgeRemoteError)) {
         await sleep(COLD_START_RETRY_DELAY_MS);
         continue;
       }
@@ -128,7 +151,7 @@ export async function callAdminRemote<T>(
     }
   }
 
-  throw new Error(`Forge remote ${method} ${path} failed after retry.`);
+  throw new ForgeRemoteError('Remote request failed after retry.', { status: 503 });
 }
 
 async function withMockFallback<T>(

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchAiUsage, fetchSyncRuns, type AiUsageSummary, type SyncRunRecord } from '../../services/forgeRemote';
+import { getFriendlySyncRunNote } from '../../utils/friendlyError';
 
 const STATUS_STYLE: Record<string, string> = {
   success: 'bg-[#DCFFF1] text-[#216E4E]',
@@ -106,7 +107,10 @@ export function ActivityPanel() {
                     {run.articlesSeen} articles ({run.articlesVisible} visible) · {run.orgsSeen} orgs
                   </span>
                 </div>
-                {run.errorMessage && <p className="mt-1 break-words text-[#AE2E24]">{run.errorMessage}</p>}
+                {(() => {
+                  const note = getFriendlySyncRunNote(run.errorMessage);
+                  return note ? <p className="mt-1 break-words text-[#AE2E24]">{note}</p> : null;
+                })()}
               </li>
             ))}
           </ul>

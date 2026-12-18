@@ -11,6 +11,7 @@ import {
   updateAdminSettings,
 } from '../../services/forgeRemote';
 import type { AdminSettings, AdminTab, SyncSummary } from '../../types/admin';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 interface SettingsSectionProps {
   onSyncCompleted: (summary: SyncSummary) => void;
@@ -20,6 +21,10 @@ interface SettingsSectionProps {
 export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSectionProps) {
   const [settings, setSettings] = useState<AdminSettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [dailyAiLimitInput, setDailyAiLimitInput] = useState('200');
+  const [limitError, setLimitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
@@ -29,10 +34,18 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError(null);
     fetchAdminSettings()
       .then(({ data }) => {
         if (!active) return;
         setSettings(data);
+        setDailyAiLimitInput(String(data.dailyAiLimit));
+      })
+      .catch((err) => {
+        if (active) {
+          setLoadError(getFriendlyErrorMessage(err, 'settings'));
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -40,25 +53,34 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
     if (!settings) return;
-    setSaving(true);
     setStatusMessage(null);
     setErrorMessage(null);
+
+    const trimmedLimit = dailyAiLimitInput.trim();
+    const parsedLimit = Number(trimmedLimit);
+    if (!trimmedLimit || !Number.isInteger(parsedLimit) || parsedLimit < 10 || parsedLimit > 5000) {
+      setLimitError('Enter a whole number between 10 and 5,000.');
+      return;
+    }
+
+    setLimitError(null);
+    setSaving(true);
     try {
-      const clampedLimit = Math.max(10, Math.min(5000, Number(settings.dailyAiLimit) || 200));
       const { data } = await updateAdminSettings({
         assistantEnabled: settings.assistantEnabled,
         defaultLanguage: settings.defaultLanguage,
-        dailyAiLimit: clampedLimit,
+        dailyAiLimit: parsedLimit,
       });
       setSettings(data);
+      setDailyAiLimitInput(String(data.dailyAiLimit));
       setStatusMessage('Settings saved.');
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to save settings.');
+      setErrorMessage(getFriendlyErrorMessage(err, 'settings'));
     } finally {
       setSaving(false);
     }
@@ -76,7 +98,7 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
         `Synchronized ${data.articlesFound} pages and ${data.orgsFound} organizations.`
       );
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Synchronization failed.');
+      setErrorMessage(getFriendlyErrorMessage(err, 'sync'));
     } finally {
       setSyncing(false);
     }
@@ -93,7 +115,7 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
       );
       setStatusMessage(data.message);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to load demo data.');
+      setErrorMessage(getFriendlyErrorMessage(err, 'demo'));
     } finally {
       setDemoBusy(false);
     }
@@ -109,14 +131,42 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
       setSettings((prev) => (prev ? { ...prev, demoDataLoaded: false } : prev));
       setStatusMessage(data.message);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to clear demo data.');
+      setErrorMessage(getFriendlyErrorMessage(err, 'demo'));
     } finally {
       setDemoBusy(false);
     }
   }
 
-  if (loading || !settings) {
+  if (loading) {
     return <SkeletonList rows={3} />;
+  }
+
+  if (loadError || !settings) {
+    return (
+      <section aria-labelledby="settings-heading" className="max-w-3xl space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 id="settings-heading" className="text-xl font-semibold text-[#172B4D]">
+            Settings
+          </h1>
+          <Button variant="subtle" size="sm" onClick={() => onNavigate('overview')}>
+            Back to overview
+          </Button>
+        </div>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <IconAlert size={15} className="shrink-0" />
+            {loadError || 'Unable to load settings right now. Please try again.'}
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+            <IconRefresh size={13} />
+            <span>Try again</span>
+          </Button>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -157,6 +207,7 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
       {/* Assistant & Portal Configuration */}
       <form
         onSubmit={(e) => void handleSave(e)}
+        noValidate
         className="space-y-4 rounded-[3px] border border-[#DFE1E6] bg-white p-5"
       >
         <div className="flex items-center justify-between gap-4 border-b border-[#DFE1E6] pb-4">
@@ -213,12 +264,20 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
               type="number"
               min={10}
               max={5000}
-              value={settings.dailyAiLimit}
-              onChange={(e) =>
-                setSettings({ ...settings, dailyAiLimit: Number(e.target.value) })
-              }
+              value={dailyAiLimitInput}
+              aria-invalid={Boolean(limitError)}
+              aria-describedby={limitError ? 'settings-limit-error' : undefined}
+              onChange={(e) => {
+                setDailyAiLimitInput(e.target.value);
+                if (limitError) setLimitError(null);
+              }}
               className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm tabular-nums text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
             />
+            {limitError && (
+              <p id="settings-limit-error" role="alert" className="mt-1 text-xs text-[#AE2E24]">
+                {limitError}
+              </p>
+            )}
           </div>
         </div>
 
@@ -270,8 +329,7 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
           <div>
             <p className="font-medium text-[#172B4D]">Demo dataset</p>
             <p className="text-xs text-[#44546F]">
-              Load or clear sample organizations and pages marked with{' '}
-              <code className="font-mono text-[#172B4D]">is_demo = true</code>.
+              Load or clear sample organizations and pages for testing.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -308,8 +366,7 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
                   Clear demo data
                 </h2>
                 <p className="mt-1.5 text-sm text-[#44546F]">
-                  This removes only sample organizations and pages flagged with{' '}
-                  <code className="font-mono text-xs text-[#172B4D]">is_demo = true</code>. Real
+                  This removes only sample organizations and pages created for testing. Real
                   Confluence pages and JSM customers are not affected.
                 </p>
               </div>

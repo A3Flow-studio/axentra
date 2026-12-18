@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button } from '../../components/ui/Button';
 import {
@@ -31,6 +31,7 @@ import type {
 import { ActionQueueCard } from './ActionQueueCard';
 import { PortalActivityChart } from './PortalActivityChart';
 import { ReadinessDock } from './ReadinessDock';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 interface OverviewPageProps {
   overview: AdminOverview;
@@ -54,8 +55,19 @@ export function OverviewPage({
   const [questions, setQuestions] = useState<UnansweredQuestionGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const loadReqIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadReqIdRef.current += 1;
+    };
+  }, []);
 
   const loadDashboard = useCallback(() => {
+    const reqId = ++loadReqIdRef.current;
     setLoading(true);
     setLoadError(null);
     return Promise.all([
@@ -65,6 +77,7 @@ export function OverviewPage({
       fetchUnansweredQuestions(),
     ])
       .then(([statsRes, orgsRes, articlesRes, questionsRes]) => {
+        if (!mountedRef.current || reqId !== loadReqIdRef.current) return;
         setStats(statsRes.data);
         setOrgs(orgsRes.data.orgs);
         setOrphanLabels(orgsRes.data.orphanOrgLabels);
@@ -72,10 +85,13 @@ export function OverviewPage({
         setQuestions(questionsRes.data);
       })
       .catch((err) => {
-        setLoadError(err instanceof Error ? err.message : 'Unable to load dashboard telemetry.');
+        if (!mountedRef.current || reqId !== loadReqIdRef.current) return;
+        setLoadError(getFriendlyErrorMessage(err, 'dashboard'));
       })
       .finally(() => {
-        setLoading(false);
+        if (mountedRef.current && reqId === loadReqIdRef.current) {
+          setLoading(false);
+        }
       });
   }, []);
 

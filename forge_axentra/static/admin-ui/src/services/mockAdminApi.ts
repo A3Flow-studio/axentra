@@ -567,6 +567,6 @@ export async function mockClearDemoData(): Promise<DemoActionResult> {
     action: 'cleared',
     orgsAffected: 3,
     articlesAffected: 8,
-    message: 'Cleared all demo rows (is_demo = true). Real customer data was not touched.',
+    message: 'Cleared all sample organizations and pages. Real customer data was not touched.',
   };
 }

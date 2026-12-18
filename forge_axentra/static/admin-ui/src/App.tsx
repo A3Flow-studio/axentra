@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { OverviewPage } from './features/overview/OverviewPage';
 import { KnowledgeBasePage } from './features/kb/KnowledgeBasePage';
 import { AudiencePage } from './features/audience/AudiencePage';
@@ -9,6 +9,7 @@ import { BrandMark, IconAlert, IconRefresh, IconSettings } from './components/ui
 import { SkeletonList } from './components/ui/Skeleton';
 import { fetchAdminOverview, triggerInitialSync } from './services/forgeRemote';
 import type { AdminOverview, AdminTab, DataSourceMode } from './types/admin';
+import { getFriendlyErrorMessage } from './utils/friendlyError';
 
 const PRIMARY_TABS: { key: Extract<AdminTab, 'overview' | 'kb' | 'audience'>; label: string }[] = [
   { key: 'overview', label: 'Overview' },
@@ -24,25 +25,36 @@ export function App() {
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const overviewReqIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      overviewReqIdRef.current += 1;
+    };
+  }, []);
 
   const loadOverview = useCallback(() => {
+    const reqId = ++overviewReqIdRef.current;
     setLoading(true);
     setRemoteError(null);
     return fetchAdminOverview()
       .then((result) => {
+        if (!mountedRef.current || reqId !== overviewReqIdRef.current) return;
         setOverview(result.data);
         setSource(result.source);
         setTab(result.data.setupCompleted ? 'overview' : 'wizard');
       })
       .catch((err) => {
-        setRemoteError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to reach Axentra backend over Forge Remote.'
-        );
+        if (!mountedRef.current || reqId !== overviewReqIdRef.current) return;
+        setRemoteError(getFriendlyErrorMessage(err, 'overview'));
       })
       .finally(() => {
-        setLoading(false);
+        if (mountedRef.current && reqId === overviewReqIdRef.current) {
+          setLoading(false);
+        }
       });
   }, []);
 
@@ -55,6 +67,7 @@ export function App() {
     setSyncError(null);
     try {
       const { data } = await triggerInitialSync();
+      if (!mountedRef.current) return;
       setOverview((prev) =>
         prev
           ? {
@@ -66,14 +79,13 @@ export function App() {
           : prev
       );
     } catch (err) {
+      if (!mountedRef.current) return;
       // Without this, a failed sync (timeout, expired token, sync already running) just stops the spinner.
-      setSyncError(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Synchronization failed. Try again in a moment.'
-      );
+      setSyncError(getFriendlyErrorMessage(err, 'sync'));
     } finally {
-      setSyncing(false);
+      if (mountedRef.current) {
+        setSyncing(false);
+      }
     }
   }
 
@@ -151,14 +163,13 @@ export function App() {
               </span>
               <div className="space-y-2">
                 <h1 className="text-base font-semibold text-[#172B4D]">
-                  Cannot connect to Axentra backend
+                  Unable to load workspace
                 </h1>
                 <p className="text-xs leading-relaxed text-[#44546F]">
-                  {remoteError || 'The backend did not return workspace overview data.'}
+                  {remoteError || 'Workspace overview data is currently unavailable.'}
                 </p>
                 <p className="text-xs text-[#626F86]">
-                  If your backend is hosted on Render free tier, it may take up to 30 seconds to wake from sleep, or verify that{' '}
-                  <code className="rounded bg-[#F7F8F9] px-1 py-0.5 font-mono text-[#172B4D]">FORGE_APP_ID</code> matches this app ID in Render environment variables.
+                  The service may be waking up or experiencing a temporary interruption. Wait a few seconds and try again.
                 </p>
                 <div className="pt-2">
                   <Button variant="primary" size="sm" onClick={() => void loadOverview()}>

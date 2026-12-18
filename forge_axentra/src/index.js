@@ -24,13 +24,14 @@ export async function syncNow() {
       body: text || JSON.stringify({ status: 'ok', triggerSource: 'webtrigger' }),
     };
   } catch (err) {
+    console.error('[Axentra Webtrigger]', err);
     return {
       statusCode: 502,
       headers: { 'Content-Type': ['application/json'] },
       body: JSON.stringify({
         status: 'error',
         triggerSource: 'webtrigger',
-        message: err instanceof Error ? err.message : 'Failed to forward sync webtrigger to remote backend.',
+        message: 'Unable to complete the sync request right now.',
       }),
     };
   }

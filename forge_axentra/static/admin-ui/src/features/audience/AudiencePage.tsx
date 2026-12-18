@@ -30,6 +30,7 @@ import type {
   PreviewArticleItem,
   PreviewUserOption,
 } from '../../types/admin';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 type AudienceSubTab = 'rules' | 'preview';
 type PreviewScopeMode = 'org' | 'user';
@@ -70,6 +71,8 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
   const [articles, setArticles] = useState<AdminArticle[]>([]);
   const [orphanLabels, setOrphanLabels] = useState<string[]>([]);
   const [loadingOrgs, setLoadingOrgs] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [orgSearch, setOrgSearch] = useState('');
   const [selectedOrgId, setSelectedOrgId] = useState<number | null>(null);
   const [showLeakSim, setShowLeakSim] = useState(false);
@@ -91,9 +94,13 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
   const [previewArticles, setPreviewArticles] = useState<PreviewArticleItem[]>([]);
   const [activeArticle, setActiveArticle] = useState<PreviewArticleItem | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewReloadKey, setPreviewReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoadingOrgs(true);
+    setLoadError(null);
     Promise.all([fetchAdminOrgs(), fetchAdminArticles()])
       .then(([orgsRes, articlesRes]) => {
         if (!active) return;
@@ -123,22 +130,30 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
           setTestUrl((prev) => prev || `/portal/${effectiveSlug}/articles/${loadedArticles[0].id}`);
         }
       })
+      .catch((err) => {
+        if (active) {
+          setLoadError(getFriendlyErrorMessage(err, 'audience'));
+        }
+      })
       .finally(() => {
         if (active) setLoadingOrgs(false);
       });
     return () => {
       active = false;
     };
-  }, [effectiveSlug]);
+  }, [effectiveSlug, reloadKey]);
 
   const selectedUser = previewUsers.find((u) => u.id === selectedUserId) || previewUsers[0] || null;
   const selectedOrg = orgs.find((o) => o.code === selectedOrgCode) || orgs[0] || null;
-  const activeOrgCodes =
-    scopeMode === 'org'
-      ? selectedOrg?.code
-        ? [selectedOrg.code]
-        : []
-      : selectedUser?.orgCodes ?? [];
+  const activeOrgCodes = useMemo(
+    () =>
+      scopeMode === 'org'
+        ? selectedOrg?.code
+          ? [selectedOrg.code]
+          : []
+        : selectedUser?.orgCodes ?? [],
+    [scopeMode, selectedOrg?.code, selectedUser?.orgCodes]
+  );
   const activeLabel =
     scopeMode === 'org'
       ? selectedOrg
@@ -152,6 +167,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
     if (subTab !== 'preview') return;
     let active = true;
     setLoadingPreview(true);
+    setPreviewError(null);
     fetchPreviewSearch(activeOrgCodes, query)
       .then(({ data }) => {
         if (!active) return;
@@ -160,13 +176,18 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
           prev && data.articles.some((a) => a.id === prev.id) ? prev : null
         );
       })
+      .catch((err) => {
+        if (active) {
+          setPreviewError(getFriendlyErrorMessage(err, 'preview'));
+        }
+      })
       .finally(() => {
         if (active) setLoadingPreview(false);
       });
     return () => {
       active = false;
     };
-  }, [subTab, scopeMode, selectedOrgCode, selectedUserId, query, orgs.length, previewUsers.length]);
+  }, [subTab, activeOrgCodes, query, previewReloadKey]);
 
   async function handleSaveCode(e: FormEvent, org: ClientOrg) {
     e.preventDefault();
@@ -188,7 +209,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
       setEditingId(null);
       setCodeFeedback(`Updated organization code for ${org.name} to "${cleaned}".`);
     } catch (err) {
-      setCodeError(err instanceof Error ? err.message : 'Unable to save code.');
+      setCodeError(getFriendlyErrorMessage(err, 'orgCode'));
     } finally {
       setSavingCode(false);
     }
@@ -438,6 +459,20 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
 
           {loadingOrgs ? (
             <SkeletonList rows={3} />
+          ) : loadError ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+            >
+              <span className="flex items-center gap-2 font-medium">
+                <IconAlert size={15} className="shrink-0" />
+                {loadError}
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+                <IconRefresh size={13} />
+                <span>Retry</span>
+              </Button>
+            </div>
           ) : filteredOrgs.length === 0 ? (
             <EmptyState
               title={orgs.length === 0 ? 'No JSM organizations synced' : 'No matching organizations'}
@@ -949,6 +984,24 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
 
               {loadingPreview ? (
                 <SkeletonList rows={3} />
+              ) : previewError ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+                >
+                  <span className="flex items-center gap-2 font-medium">
+                    <IconAlert size={15} className="shrink-0" />
+                    {previewError}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setPreviewReloadKey((k) => k + 1)}
+                  >
+                    <IconRefresh size={13} />
+                    <span>Retry</span>
+                  </Button>
+                </div>
               ) : previewArticles.length === 0 ? (
                 <EmptyState
                   title={`No visible articles for "${query}"`}

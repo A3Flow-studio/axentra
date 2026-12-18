@@ -9,6 +9,7 @@ import type {
   WizardConfig,
 } from '../../types/admin';
 import { saveWizardSettings, triggerInitialSync } from '../../services/forgeRemote';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 interface WizardSectionProps {
   overview: AdminOverview;
@@ -37,6 +38,7 @@ export function WizardSection({
   const [syncSummary, setSyncSummary] = useState<SyncSummary | null>(overview.lastSyncSummary);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
   const [slugError, setSlugError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
@@ -44,6 +46,14 @@ export function WizardSection({
 
   const currentMeta = STEP_META[step - 1];
   const progressPct = (step / STEP_META.length) * 100;
+
+  function goToStep(nextStep: number) {
+    setConfirmedRisk(null);
+    setErrorMessage(null);
+    setTitleError(null);
+    setSlugError(null);
+    setStep(nextStep);
+  }
 
   async function persistAndGo(nextStep: number, overrideConfig?: WizardConfig) {
     const payload = overrideConfig ?? config;
@@ -82,9 +92,9 @@ export function WizardSection({
       const { data } = await saveWizardSettings(payload);
       setConfig(data);
       onConfigUpdated(data);
-      setStep(nextStep);
+      goToStep(nextStep);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to save configuration.');
+      setErrorMessage(getFriendlyErrorMessage(err, 'wizard'));
     } finally {
       setSaving(false);
     }
@@ -94,9 +104,10 @@ export function WizardSection({
     e.preventDefault();
     const cleanedSlug = config.slug.trim().toLowerCase();
     if (!config.portalTitle.trim()) {
-      setSlugError('Enter a portal display name.');
+      setTitleError('Enter a portal display name.');
       return;
     }
+    setTitleError(null);
     if (!SLUG_PATTERN.test(cleanedSlug)) {
       setSlugError('Use lowercase letters, numbers, and hyphens only (for example: nusa).');
       return;
@@ -119,7 +130,7 @@ export function WizardSection({
       onSyncCompleted(data);
       setCompleted(true);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Synchronization failed. Try again.');
+      setErrorMessage(getFriendlyErrorMessage(err, 'sync'));
     } finally {
       setSyncing(false);
     }
@@ -193,7 +204,10 @@ export function WizardSection({
                           name="kbSpaceId"
                           value={space.id}
                           checked={selected}
-                          onChange={() => setConfig({ ...config, kbSpaceId: space.id })}
+                          onChange={() => {
+                            setConfirmedRisk(null);
+                            setConfig({ ...config, kbSpaceId: space.id });
+                          }}
                           className="h-4 w-4 accent-[#0C66E4]"
                         />
                         <span className="truncate font-medium text-[#172B4D]">{space.name}</span>
@@ -218,7 +232,10 @@ export function WizardSection({
                 id="manual-space-id"
                 type="text"
                 value={config.kbSpaceId}
-                onChange={(e) => setConfig({ ...config, kbSpaceId: e.target.value })}
+                onChange={(e) => {
+                  setConfirmedRisk(null);
+                  setConfig({ ...config, kbSpaceId: e.target.value });
+                }}
                 placeholder="e.g. 65538"
                 className="h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
               />
@@ -296,7 +313,7 @@ export function WizardSection({
           )}
 
           <div className="flex items-center justify-between border-t border-[#DFE1E6] pt-4">
-            <Button variant="subtle" onClick={() => setStep(1)}>
+            <Button variant="subtle" onClick={() => goToStep(1)}>
               Back
             </Button>
             <div className="flex items-center gap-2">
@@ -335,10 +352,20 @@ export function WizardSection({
                 type="text"
                 required
                 value={config.portalTitle}
-                onChange={(e) => setConfig({ ...config, portalTitle: e.target.value })}
+                aria-invalid={Boolean(titleError)}
+                aria-describedby={titleError ? 'portal-title-error' : undefined}
+                onChange={(e) => {
+                  setTitleError(null);
+                  setConfig({ ...config, portalTitle: e.target.value });
+                }}
                 placeholder="Nusa Support Portal"
                 className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
               />
+              {titleError && (
+                <p id="portal-title-error" role="alert" className="mt-1 text-xs text-[#AE2E24]">
+                  {titleError}
+                </p>
+              )}
             </div>
 
             <div>
@@ -359,6 +386,7 @@ export function WizardSection({
                   value={config.slug}
                   onChange={(e) => {
                     setSlugError(null);
+                    setConfirmedRisk(null);
                     setConfig({ ...config, slug: e.target.value });
                   }}
                   placeholder="nusa"
@@ -397,7 +425,7 @@ export function WizardSection({
           </div>
 
           <div className="flex items-center justify-between border-t border-[#DFE1E6] pt-4">
-            <Button variant="subtle" onClick={() => setStep(2)}>
+            <Button variant="subtle" onClick={() => goToStep(2)}>
               Back
             </Button>
             <Button type="submit" disabled={saving}>
@@ -420,7 +448,9 @@ export function WizardSection({
             <div className="flex items-center justify-between px-4 py-2.5">
               <dt className="text-xs font-medium text-[#44546F]">JSM project</dt>
               <dd className="font-medium text-[#172B4D]">
-                {selectedProject ? `${selectedProject.name} (${selectedProject.key})` : config.jsmProjectKey}
+                {selectedProject
+                  ? `${selectedProject.name} (${selectedProject.key})`
+                  : config.jsmProjectKey || 'Not configured'}
               </dd>
             </div>
             <div className="flex items-center justify-between px-4 py-2.5">
@@ -458,7 +488,7 @@ export function WizardSection({
             </div>
           ) : (
             <div className="flex items-center justify-between border-t border-[#DFE1E6] pt-4">
-              <Button variant="subtle" onClick={() => setStep(3)}>
+              <Button variant="subtle" onClick={() => goToStep(3)}>
                 Back
               </Button>
               <Button disabled={syncing} onClick={() => void handleRunSync()}>
