@@ -54,24 +54,28 @@ export function ReadinessDock({
 
   const steps = [
     {
+      id: 'space' as const,
       label: 'Confluence space linked',
       done: hasSpace,
       actionLabel: 'Configure',
       onClick: () => onNavigate('wizard'),
     },
     {
+      id: 'jsm' as const,
       label: 'JSM project connected',
       done: hasJsm,
       actionLabel: 'Configure',
       onClick: () => onNavigate('wizard'),
     },
     {
+      id: 'sync' as const,
       label: 'Knowledge base synced',
       done: hasSynced,
       actionLabel: syncing ? 'Syncing…' : 'Sync now',
       onClick: onSyncNow,
     },
     {
+      id: 'labels' as const,
       label: 'Audience labels verified',
       done: audienceGuardClean,
       actionLabel: 'Review',
@@ -155,7 +159,7 @@ export function ReadinessDock({
                 <button
                   type="button"
                   onClick={step.onClick}
-                  disabled={syncing && step.actionLabel === 'Sync now'}
+                  disabled={syncing && step.id === 'sync'}
                   className="shrink-0 font-medium text-[#0C66E4] hover:underline disabled:opacity-50"
                 >
                   {step.actionLabel}
@@ -168,11 +172,13 @@ export function ReadinessDock({
         <div className="flex items-center justify-between gap-2 border-t border-[#EBECF0] bg-[#F7F8F9] px-4 py-2.5 text-xs">
           <span className="text-[#44546F]">
             {hasSynced
-              ? `Last sync ${new Date(overview.lastSyncAt as string).toLocaleTimeString([], {
+              ? `Last sync ${new Date(overview.lastSyncAt as string).toLocaleString([], {
+                  month: 'short',
+                  day: 'numeric',
                   hour: '2-digit',
                   minute: '2-digit',
-                })}`
-              : 'No sync recorded yet'}
+                })} · Auto-syncs hourly`
+              : 'No sync recorded yet · Auto-syncs hourly'}
           </span>
           <button
             type="button"
@@ -224,7 +230,7 @@ export function ReadinessDock({
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EBECF0]">
                     <div
                       className="h-full rounded-full bg-[#0C66E4] transition-all duration-300"
-                      style={{ width: `${Math.max(ratio, 6)}%` }}
+                      style={{ width: `${ratio}%` }}
                     />
                   </div>
                 </div>

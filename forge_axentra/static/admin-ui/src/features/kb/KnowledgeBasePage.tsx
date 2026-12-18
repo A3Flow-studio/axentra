@@ -41,6 +41,7 @@ type ViewMode = 'table' | 'matrix';
 interface KnowledgeBasePageProps {
   overview: AdminOverview;
   syncing: boolean;
+  syncVersion?: number;
   onSyncNow: () => void;
   onNavigate: (tab: AdminTab) => void;
 }
@@ -54,6 +55,7 @@ function canOrgReadArticle(article: AdminArticle, orgCode: string): boolean {
 export function KnowledgeBasePage({
   overview,
   syncing,
+  syncVersion = 0,
   onSyncNow,
   onNavigate,
 }: KnowledgeBasePageProps) {
@@ -91,7 +93,7 @@ export function KnowledgeBasePage({
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, syncVersion]);
 
   const selectedSpace = overview.spaces.find((s) => s.id === overview.config.kbSpaceId);
   const unlabeledCount = useMemo(

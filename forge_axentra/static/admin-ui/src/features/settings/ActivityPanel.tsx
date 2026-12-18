@@ -35,13 +35,14 @@ function UsageBar({ label, used, limit, percent }: { label: string; used: number
 }
 
 /** Recent sync runs (with failure reasons) and AI usage, so an admin can see why a sync failed. */
-export function ActivityPanel() {
+export function ActivityPanel({ syncVersion = 0 }: { syncVersion?: number } = {}) {
   const [runs, setRuns] = useState<SyncRunRecord[] | null>(null);
   const [usage, setUsage] = useState<AiUsageSummary | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
+    setFailed(false);
     Promise.all([fetchSyncRuns(5), fetchAiUsage()])
       .then(([r, u]) => {
         if (!active) return;
@@ -54,7 +55,7 @@ export function ActivityPanel() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncVersion]);
 
   if (failed) {
     return (

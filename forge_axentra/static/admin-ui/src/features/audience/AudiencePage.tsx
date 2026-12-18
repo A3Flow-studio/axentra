@@ -15,6 +15,7 @@ import {
   IconShield,
   IconUsers,
 } from '../../components/ui/Icons';
+import { InlineConfirmBar } from '../../components/ui/InlineConfirmBar';
 import { PageHeroBanner } from '../../components/ui/PageHeroBanner';
 import { SkeletonList } from '../../components/ui/Skeleton';
 import {
@@ -39,6 +40,7 @@ type PreviewTestType = 'search' | 'url';
 interface AudiencePageProps {
   portalSlug?: string;
   syncing: boolean;
+  syncVersion?: number;
   onSyncNow: () => void;
   onNavigate: (tab: AdminTab) => void;
 }
@@ -63,7 +65,13 @@ function getBlockedReason(article: AdminArticle): { label: string; tone: 'neutra
   return { label: 'Unlabeled', tone: 'warning' };
 }
 
-export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: AudiencePageProps) {
+export function AudiencePage({
+  portalSlug,
+  syncing,
+  syncVersion = 0,
+  onSyncNow,
+  onNavigate,
+}: AudiencePageProps) {
   const effectiveSlug = (portalSlug || 'portal').trim() || 'portal';
   const [subTab, setSubTab] = useState<AudienceSubTab>('rules');
   const [orgs, setOrgs] = useState<ClientOrg[]>([]);
@@ -83,6 +91,11 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
   const [savingCode, setSavingCode] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [codeFeedback, setCodeFeedback] = useState<string | null>(null);
+  const [pendingRenameOrg, setPendingRenameOrg] = useState<{
+    org: ClientOrg;
+    nextCode: string;
+    affectedCount: number;
+  } | null>(null);
 
   // Preview state (K05)
   const [scopeMode, setScopeMode] = useState<PreviewScopeMode>('org');
@@ -90,6 +103,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
   const [selectedOrgCode, setSelectedOrgCode] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [testUrl, setTestUrl] = useState('');
   const [previewArticles, setPreviewArticles] = useState<PreviewArticleItem[]>([]);
   const [activeArticle, setActiveArticle] = useState<PreviewArticleItem | null>(null);
@@ -141,7 +155,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
     return () => {
       active = false;
     };
-  }, [effectiveSlug, reloadKey]);
+  }, [effectiveSlug, reloadKey, syncVersion]);
 
   const selectedUser = previewUsers.find((u) => u.id === selectedUserId) || previewUsers[0] || null;
   const selectedOrg = orgs.find((o) => o.code === selectedOrgCode) || orgs[0] || null;
@@ -164,11 +178,23 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
         : 'No synced client user';
 
   useEffect(() => {
+    const clean = query;
+    if (!clean.trim()) {
+      setDebouncedQuery(clean);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(clean);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
     if (subTab !== 'preview') return;
     let active = true;
     setLoadingPreview(true);
     setPreviewError(null);
-    fetchPreviewSearch(activeOrgCodes, query)
+    fetchPreviewSearch(activeOrgCodes, debouncedQuery)
       .then(({ data }) => {
         if (!active) return;
         setPreviewArticles(data.articles);
@@ -187,7 +213,26 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
     return () => {
       active = false;
     };
-  }, [subTab, activeOrgCodes, query, previewReloadKey]);
+  }, [subTab, activeOrgCodes, debouncedQuery, previewReloadKey, syncVersion]);
+
+  async function performSaveCode(org: ClientOrg, cleaned: string) {
+    setSavingCode(true);
+    setPendingRenameOrg(null);
+    setCodeError(null);
+    try {
+      const { data: orgData } = await updateAdminOrgCode(org.id, cleaned);
+      const { data: articleData } = await fetchAdminArticles();
+      setOrgs(orgData.orgs);
+      setOrphanLabels(orgData.orphanOrgLabels);
+      setArticles(articleData);
+      setEditingId(null);
+      setCodeFeedback(`Updated organization code for ${org.name} to “${cleaned}”.`);
+    } catch (err) {
+      setCodeError(getFriendlyErrorMessage(err, 'orgCode'));
+    } finally {
+      setSavingCode(false);
+    }
+  }
 
   async function handleSaveCode(e: FormEvent, org: ClientOrg) {
     e.preventDefault();
@@ -196,23 +241,17 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
       setCodeError('Use lowercase letters, numbers, and hyphens only.');
       return;
     }
-    setSavingCode(true);
-    setCodeError(null);
-    try {
-      const [{ data: orgData }, { data: articleData }] = await Promise.all([
-        updateAdminOrgCode(org.id, cleaned),
-        fetchAdminArticles(),
-      ]);
-      setOrgs(orgData.orgs);
-      setOrphanLabels(orgData.orphanOrgLabels);
-      setArticles(articleData);
+    if (cleaned === org.code.toLowerCase()) {
       setEditingId(null);
-      setCodeFeedback(`Updated organization code for ${org.name} to "${cleaned}".`);
-    } catch (err) {
-      setCodeError(getFriendlyErrorMessage(err, 'orgCode'));
-    } finally {
-      setSavingCode(false);
+      setPendingRenameOrg(null);
+      return;
     }
+    const targetLabel = `aud-org-${org.code.toLowerCase()}`;
+    const affectedCount = articles.filter((a) =>
+      a.rawLabels.some((l) => l.toLowerCase() === targetLabel)
+    ).length;
+    setCodeError(null);
+    setPendingRenameOrg({ org, nextCode: cleaned, affectedCount });
   }
 
   const filteredOrgs = useMemo(() => {
@@ -424,6 +463,23 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
             </div>
           )}
 
+          {pendingRenameOrg && (
+            <InlineConfirmBar
+              title={`Rename organization code for ${pendingRenameOrg.org.name}?`}
+              message={
+                pendingRenameOrg.affectedCount > 0
+                  ? `${pendingRenameOrg.affectedCount} synced page(s) tagged aud-org-${pendingRenameOrg.org.code} will be hidden until their Confluence labels are updated to aud-org-${pendingRenameOrg.nextCode}.`
+                  : `Changing this code from aud-org-${pendingRenameOrg.org.code} to aud-org-${pendingRenameOrg.nextCode} requires matching Confluence labels for restricted pages.`
+              }
+              confirmLabel="Save organization code"
+              busy={savingCode}
+              onConfirm={() =>
+                void performSaveCode(pendingRenameOrg.org, pendingRenameOrg.nextCode)
+              }
+              onCancel={() => setPendingRenameOrg(null)}
+            />
+          )}
+
           {/* Table Toolbar */}
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -558,10 +614,14 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                                   value={draftCode}
                                   onChange={(e) => {
                                     setCodeError(null);
+                                    setPendingRenameOrg(null);
                                     setDraftCode(e.target.value);
                                   }}
                                   onKeyDown={(e) => {
-                                    if (e.key === 'Escape') setEditingId(null);
+                                    if (e.key === 'Escape') {
+                                      setEditingId(null);
+                                      setPendingRenameOrg(null);
+                                    }
                                   }}
                                   className="h-8 w-32 rounded-[3px] border border-[#0C66E4] px-2 font-mono text-xs text-[#172B4D] focus:outline-none"
                                 />
@@ -571,7 +631,10 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                                 <Button
                                   variant="subtle"
                                   size="sm"
-                                  onClick={() => setEditingId(null)}
+                                  onClick={() => {
+                                    setEditingId(null);
+                                    setPendingRenameOrg(null);
+                                  }}
                                 >
                                   Cancel
                                 </Button>

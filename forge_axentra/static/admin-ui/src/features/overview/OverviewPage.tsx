@@ -37,6 +37,7 @@ interface OverviewPageProps {
   overview: AdminOverview;
   source: DataSourceMode;
   syncing: boolean;
+  syncVersion?: number;
   onSyncNow: () => void;
   onNavigate: (tab: AdminTab) => void;
 }
@@ -45,6 +46,7 @@ export function OverviewPage({
   overview,
   source,
   syncing,
+  syncVersion = 0,
   onSyncNow,
   onNavigate,
 }: OverviewPageProps) {
@@ -97,7 +99,7 @@ export function OverviewPage({
 
   useEffect(() => {
     void loadDashboard();
-  }, [loadDashboard]);
+  }, [loadDashboard, syncVersion]);
 
   const selectedSpace = overview.spaces.find((s) => s.id === overview.config.kbSpaceId);
   const selectedProject = overview.jsmProjects.find((p) => p.key === overview.config.jsmProjectKey);
@@ -275,7 +277,9 @@ export function OverviewPage({
                       className={`w-1.5 rounded-t-[2px] ${
                         idx === sparkBars.length - 1 ? 'bg-[#0C66E4]' : 'bg-[#CCE0FF]'
                       }`}
-                      style={{ height: `${Math.max(20, Math.round((val / maxSpark) * 100))}%` }}
+                      style={{
+                        height: `${val > 0 ? Math.max(8, Math.round((val / maxSpark) * 100)) : 0}%`,
+                      }}
                     />
                   ))}
                 </div>

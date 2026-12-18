@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button } from '../../components/ui/Button';
 import { IconCheck, IconRefresh } from '../../components/ui/Icons';
+import { InlineConfirmBar } from '../../components/ui/InlineConfirmBar';
 import type {
   AdminOverview,
   AdminTab,
@@ -42,51 +43,26 @@ export function WizardSection({
   const [slugError, setSlugError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
-  const [confirmedRisk, setConfirmedRisk] = useState<string | null>(null);
+  const [pendingRisk, setPendingRisk] = useState<{
+    message: string;
+    nextStep: number;
+    payload: WizardConfig;
+  } | null>(null);
 
   const currentMeta = STEP_META[step - 1];
   const progressPct = (step / STEP_META.length) * 100;
 
   function goToStep(nextStep: number) {
-    setConfirmedRisk(null);
+    setPendingRisk(null);
     setErrorMessage(null);
     setTitleError(null);
     setSlugError(null);
     setStep(nextStep);
   }
 
-  async function persistAndGo(nextStep: number, overrideConfig?: WizardConfig) {
-    const payload = overrideConfig ?? config;
-
-    // After setup, changing the space or the slug has consequences: a new space removes every
-    // article of the old one on the next sync, and a new slug breaks every existing portal link.
-    // (Inline two-step confirmation: modal dialogs are blocked inside the Forge iframe.)
-    if (overview.setupCompleted) {
-      const spaceChanged = payload.kbSpaceId !== overview.config.kbSpaceId;
-      const slugChanged = payload.slug !== overview.config.slug;
-      if (spaceChanged || slugChanged) {
-        const riskKey = `${payload.kbSpaceId}|${payload.slug}`;
-        if (confirmedRisk !== riskKey) {
-          setConfirmedRisk(riskKey);
-          setErrorMessage(
-            [
-              spaceChanged
-                ? 'You are changing the Confluence space: on the next sync, articles from the previous space are removed from the portal.'
-                : null,
-              slugChanged
-                ? 'You are changing the portal slug: existing portal links and sign-in links stop working.'
-                : null,
-              'Press Continue again to confirm.',
-            ]
-              .filter(Boolean)
-              .join(' ')
-          );
-          return;
-        }
-      }
-    }
-
+  async function saveAndAdvance(nextStep: number, payload: WizardConfig) {
     setSaving(true);
+    setPendingRisk(null);
     setErrorMessage(null);
     try {
       const { data } = await saveWizardSettings(payload);
@@ -98,6 +74,38 @@ export function WizardSection({
     } finally {
       setSaving(false);
     }
+  }
+
+  async function persistAndGo(nextStep: number, overrideConfig?: WizardConfig) {
+    const payload = overrideConfig ?? config;
+
+    if (overview.setupCompleted) {
+      const spaceChanged = payload.kbSpaceId !== overview.config.kbSpaceId;
+      const jsmChanged = payload.jsmProjectKey !== overview.config.jsmProjectKey;
+      const slugChanged = payload.slug !== overview.config.slug;
+      const warnings = [
+        spaceChanged
+          ? 'Changing the Confluence space removes articles from the previous space on the next sync.'
+          : null,
+        jsmChanged
+          ? 'Changing the JSM project updates synced client organizations on the next sync.'
+          : null,
+        slugChanged
+          ? 'Changing the portal slug stops existing portal links and sign-in links from working.'
+          : null,
+      ].filter((w): w is string => Boolean(w));
+
+      if (warnings.length > 0) {
+        setPendingRisk({
+          message: warnings.join(' '),
+          nextStep,
+          payload,
+        });
+        return;
+      }
+    }
+
+    await saveAndAdvance(nextStep, payload);
   }
 
   function handleStep3Submit(e: FormEvent) {
@@ -182,6 +190,17 @@ export function WizardSection({
         </div>
       )}
 
+      {pendingRisk && (
+        <InlineConfirmBar
+          title="Confirm workspace configuration change"
+          message={pendingRisk.message}
+          confirmLabel="Confirm & continue"
+          busy={saving}
+          onConfirm={() => void saveAndAdvance(pendingRisk.nextStep, pendingRisk.payload)}
+          onCancel={() => setPendingRisk(null)}
+        />
+      )}
+
       {/* Step 1: Compact Confluence Space list */}
       {step === 1 && (
         <div className="space-y-4">
@@ -205,7 +224,7 @@ export function WizardSection({
                           value={space.id}
                           checked={selected}
                           onChange={() => {
-                            setConfirmedRisk(null);
+                            setPendingRisk(null);
                             setConfig({ ...config, kbSpaceId: space.id });
                           }}
                           className="h-4 w-4 accent-[#0C66E4]"
@@ -233,7 +252,7 @@ export function WizardSection({
                 type="text"
                 value={config.kbSpaceId}
                 onChange={(e) => {
-                  setConfirmedRisk(null);
+                  setPendingRisk(null);
                   setConfig({ ...config, kbSpaceId: e.target.value });
                 }}
                 placeholder="e.g. 65538"
@@ -272,13 +291,14 @@ export function WizardSection({
                           name="jsmProjectKey"
                           value={project.key}
                           checked={selected}
-                          onChange={() =>
+                          onChange={() => {
+                            setPendingRisk(null);
                             setConfig({
                               ...config,
                               jsmProjectKey: project.key,
                               jsmServiceDeskId: project.serviceDeskId,
-                            })
-                          }
+                            });
+                          }}
                           className="h-4 w-4 accent-[#0C66E4]"
                         />
                         <span className="truncate font-medium text-[#172B4D]">{project.name}</span>
@@ -304,7 +324,10 @@ export function WizardSection({
                   id="manual-jsm-key"
                   type="text"
                   value={config.jsmProjectKey}
-                  onChange={(e) => setConfig({ ...config, jsmProjectKey: e.target.value })}
+                  onChange={(e) => {
+                    setPendingRisk(null);
+                    setConfig({ ...config, jsmProjectKey: e.target.value });
+                  }}
                   placeholder="e.g. SUP"
                   className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
                 />
@@ -358,7 +381,7 @@ export function WizardSection({
                   setTitleError(null);
                   setConfig({ ...config, portalTitle: e.target.value });
                 }}
-                placeholder="Nusa Support Portal"
+                placeholder="Acme Support Portal"
                 className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
               />
               {titleError && (
@@ -386,7 +409,7 @@ export function WizardSection({
                   value={config.slug}
                   onChange={(e) => {
                     setSlugError(null);
-                    setConfirmedRisk(null);
+                    setPendingRisk(null);
                     setConfig({ ...config, slug: e.target.value });
                   }}
                   placeholder="nusa"

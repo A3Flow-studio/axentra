@@ -1,32 +1,39 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { IconAlert, IconRefresh, IconShield } from '../../components/ui/Icons';
+import { InlineConfirmBar } from '../../components/ui/InlineConfirmBar';
 import { ActivityPanel } from './ActivityPanel';
 import { SkeletonList } from '../../components/ui/Skeleton';
 import {
   clearDemoDataRemote,
   fetchAdminSettings,
   loadDemoDataRemote,
-  triggerInitialSync,
   updateAdminSettings,
 } from '../../services/forgeRemote';
 import type { AdminSettings, AdminTab, SyncSummary } from '../../types/admin';
 import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 interface SettingsSectionProps {
-  onSyncCompleted: (summary: SyncSummary) => void;
+  syncing: boolean;
+  syncVersion?: number;
+  onSyncNow: () => Promise<SyncSummary | null>;
   onNavigate: (tab: AdminTab) => void;
 }
 
-export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSectionProps) {
+export function SettingsSection({
+  syncing,
+  syncVersion = 0,
+  onSyncNow,
+  onNavigate,
+}: SettingsSectionProps) {
   const [settings, setSettings] = useState<AdminSettings | null>(null);
+  const [savedSettings, setSavedSettings] = useState<AdminSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [dailyAiLimitInput, setDailyAiLimitInput] = useState('200');
   const [limitError, setLimitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -40,6 +47,7 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
       .then(({ data }) => {
         if (!active) return;
         setSettings(data);
+        setSavedSettings(data);
         setDailyAiLimitInput(String(data.dailyAiLimit));
       })
       .catch((err) => {
@@ -53,7 +61,7 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, syncVersion]);
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
@@ -77,6 +85,7 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
         dailyAiLimit: parsedLimit,
       });
       setSettings(data);
+      setSavedSettings(data);
       setDailyAiLimitInput(String(data.dailyAiLimit));
       setStatusMessage('Settings saved.');
     } catch (err) {
@@ -87,20 +96,16 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
   }
 
   async function handleSyncNow() {
-    setSyncing(true);
+    if (syncing) return;
     setStatusMessage(null);
     setErrorMessage(null);
-    try {
-      const { data } = await triggerInitialSync();
-      onSyncCompleted(data);
+    const data = await onSyncNow();
+    if (data) {
       setSettings((prev) => (prev ? { ...prev, lastSyncAt: data.syncedAt } : prev));
+      setSavedSettings((prev) => (prev ? { ...prev, lastSyncAt: data.syncedAt } : prev));
       setStatusMessage(
         `Synchronized ${data.articlesFound} pages and ${data.orgsFound} organizations.`
       );
-    } catch (err) {
-      setErrorMessage(getFriendlyErrorMessage(err, 'sync'));
-    } finally {
-      setSyncing(false);
     }
   }
 
@@ -169,6 +174,16 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
     );
   }
 
+  const assistantDirty = Boolean(
+    savedSettings && settings.assistantEnabled !== savedSettings.assistantEnabled
+  );
+  const hasUnsavedChanges = Boolean(
+    savedSettings &&
+      (assistantDirty ||
+        settings.defaultLanguage !== savedSettings.defaultLanguage ||
+        dailyAiLimitInput.trim() !== String(savedSettings.dailyAiLimit))
+  );
+
   return (
     <section aria-labelledby="settings-heading" className="max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -212,9 +227,17 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
       >
         <div className="flex items-center justify-between gap-4 border-b border-[#DFE1E6] pb-4">
           <div>
-            <h2 className="text-sm font-semibold text-[#172B4D]">AI assistant</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-[#172B4D]">AI assistant</h2>
+              {assistantDirty && (
+                <span className="rounded-[3px] bg-[#FFF7D6] px-1.5 py-0.5 text-[11px] font-medium text-[#974F0C]">
+                  Unsaved
+                </span>
+              )}
+            </div>
             <p className="mt-0.5 text-xs text-[#44546F]">
-              When turned off, clients can still search pages and submit JSM requests.
+              When turned off, clients can still search pages and submit JSM requests. Save changes
+              to apply.
             </p>
           </div>
           <button
@@ -290,7 +313,10 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
           </p>
         </div>
 
-        <div className="flex justify-end pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+          {hasUnsavedChanges && (
+            <span className="text-xs font-medium text-[#974F0C]">Unsaved changes</span>
+          )}
           <Button type="submit" disabled={saving}>
             {saving ? 'Saving…' : 'Save changes'}
           </Button>
@@ -313,10 +339,11 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
 
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div>
-            <p className="font-medium text-[#172B4D]">Manual synchronization</p>
+            <p className="font-medium text-[#172B4D]">Synchronization</p>
             <p className="text-xs text-[#44546F]">
               Last synced:{' '}
-              {settings.lastSyncAt ? new Date(settings.lastSyncAt).toLocaleString() : 'Never'}
+              {settings.lastSyncAt ? new Date(settings.lastSyncAt).toLocaleString() : 'Never'} ·
+              Auto-syncs hourly
             </p>
           </div>
           <Button variant="secondary" size="sm" disabled={syncing} onClick={() => void handleSyncNow()}>
@@ -325,63 +352,44 @@ export function SettingsSection({ onSyncCompleted, onNavigate }: SettingsSection
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <div>
-            <p className="font-medium text-[#172B4D]">Demo dataset</p>
-            <p className="text-xs text-[#44546F]">
-              Load or clear sample organizations and pages for testing.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" disabled={demoBusy} onClick={() => void handleLoadDemo()}>
-              Load demo data
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={demoBusy || !settings.demoDataLoaded}
-              onClick={() => setConfirmClearOpen(true)}
-            >
-              Clear demo data
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Native-style confirmation dialog */}
-      <ActivityPanel />
-
-      {confirmClearOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="clear-demo-heading"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#091E428A] p-4"
-        >
-          <div className="w-full max-w-md rounded-[3px] border border-[#DFE1E6] bg-white p-5 shadow-lg">
-            <div className="flex items-start gap-3">
-              <IconAlert size={18} className="mt-0.5 text-[#CA3521]" />
-              <div>
-                <h2 id="clear-demo-heading" className="text-base font-semibold text-[#172B4D]">
-                  Clear demo data
-                </h2>
-                <p className="mt-1.5 text-sm text-[#44546F]">
-                  This removes only sample organizations and pages created for testing. Real
-                  Confluence pages and JSM customers are not affected.
-                </p>
-              </div>
+        <div className="space-y-3 px-4 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-medium text-[#172B4D]">Demo dataset</p>
+              <p className="text-xs text-[#44546F]">
+                Load or clear sample organizations and pages for testing.
+              </p>
             </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="subtle" size="sm" onClick={() => setConfirmClearOpen(false)}>
-                Cancel
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" size="sm" disabled={demoBusy} onClick={() => void handleLoadDemo()}>
+                Load demo data
               </Button>
-              <Button variant="danger" size="sm" onClick={() => void handleConfirmClearDemo()}>
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={demoBusy || !settings.demoDataLoaded}
+                onClick={() => setConfirmClearOpen(true)}
+              >
                 Clear demo data
               </Button>
             </div>
           </div>
+
+          {confirmClearOpen && (
+            <InlineConfirmBar
+              title="Clear demo data?"
+              message="This removes only sample organizations and pages created for testing. Real Confluence pages and JSM customers are not affected."
+              confirmLabel="Clear demo data"
+              confirmVariant="danger"
+              busy={demoBusy}
+              onConfirm={() => void handleConfirmClearDemo()}
+              onCancel={() => setConfirmClearOpen(false)}
+            />
+          )}
         </div>
-      )}
+      </div>
+
+      <ActivityPanel syncVersion={syncVersion} />
     </section>
   );
 }

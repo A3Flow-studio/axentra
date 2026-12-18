@@ -1,15 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { OverviewPage } from './features/overview/OverviewPage';
-import { KnowledgeBasePage } from './features/kb/KnowledgeBasePage';
-import { AudiencePage } from './features/audience/AudiencePage';
-import { WizardSection } from './features/wizard/WizardSection';
-import { SettingsSection } from './features/settings/SettingsSection';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from './components/ui/Button';
 import { BrandMark, IconAlert, IconRefresh, IconSettings } from './components/ui/Icons';
 import { SkeletonList } from './components/ui/Skeleton';
 import { fetchAdminOverview, triggerInitialSync } from './services/forgeRemote';
-import type { AdminOverview, AdminTab, DataSourceMode } from './types/admin';
+import type { AdminOverview, AdminTab, DataSourceMode, SyncSummary } from './types/admin';
 import { getFriendlyErrorMessage } from './utils/friendlyError';
+
+const OverviewPage = lazy(() =>
+  import('./features/overview/OverviewPage').then((m) => ({ default: m.OverviewPage }))
+);
+const KnowledgeBasePage = lazy(() =>
+  import('./features/kb/KnowledgeBasePage').then((m) => ({ default: m.KnowledgeBasePage }))
+);
+const AudiencePage = lazy(() =>
+  import('./features/audience/AudiencePage').then((m) => ({ default: m.AudiencePage }))
+);
+const WizardSection = lazy(() =>
+  import('./features/wizard/WizardSection').then((m) => ({ default: m.WizardSection }))
+);
+const SettingsSection = lazy(() =>
+  import('./features/settings/SettingsSection').then((m) => ({ default: m.SettingsSection }))
+);
 
 const PRIMARY_TABS: { key: Extract<AdminTab, 'overview' | 'kb' | 'audience'>; label: string }[] = [
   { key: 'overview', label: 'Overview' },
@@ -25,6 +36,7 @@ export function App() {
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncVersion, setSyncVersion] = useState(0);
   const mountedRef = useRef(true);
   const overviewReqIdRef = useRef(0);
 
@@ -62,12 +74,13 @@ export function App() {
     void loadOverview();
   }, [loadOverview]);
 
-  async function handleSyncNow() {
+  async function handleSyncNow(): Promise<SyncSummary | null> {
+    if (syncing) return null;
     setSyncing(true);
     setSyncError(null);
     try {
       const { data } = await triggerInitialSync();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return null;
       setOverview((prev) =>
         prev
           ? {
@@ -78,10 +91,13 @@ export function App() {
             }
           : prev
       );
+      setSyncVersion((v) => v + 1);
+      return data;
     } catch (err) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return null;
       // Without this, a failed sync (timeout, expired token, sync already running) just stops the spinner.
       setSyncError(getFriendlyErrorMessage(err, 'sync'));
+      return null;
     } finally {
       if (mountedRef.current) {
         setSyncing(false);
@@ -182,6 +198,19 @@ export function App() {
           </div>
         ) : (
           <>
+            {source === 'mock' && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-4 flex items-center gap-2 rounded-[4px] border border-[#F5CD47] bg-[#FFF7D6] px-3.5 py-2 text-xs text-[#172B4D]"
+              >
+                <IconAlert size={14} className="shrink-0 text-[#974F0C]" />
+                <span>
+                  Sample preview mode — changes are stored locally in this browser and are not
+                  connected to Confluence or JSM.
+                </span>
+              </div>
+            )}
             {syncError && (
               <div
                 role="alert"
@@ -199,76 +228,78 @@ export function App() {
                 </button>
               </div>
             )}
-            {tab === 'overview' && (
-              <OverviewPage
-                overview={overview}
-                source={source}
-                syncing={syncing}
-                onSyncNow={() => void handleSyncNow()}
-                onNavigate={setTab}
-              />
-            )}
+            <Suspense fallback={<SkeletonList rows={4} />}>
+              {tab === 'overview' && (
+                <OverviewPage
+                  overview={overview}
+                  source={source}
+                  syncing={syncing}
+                  syncVersion={syncVersion}
+                  onSyncNow={() => void handleSyncNow()}
+                  onNavigate={setTab}
+                />
+              )}
 
-            {tab === 'kb' && (
-              <KnowledgeBasePage
-                overview={overview}
-                syncing={syncing}
-                onSyncNow={() => void handleSyncNow()}
-                onNavigate={setTab}
-              />
-            )}
+              {tab === 'kb' && (
+                <KnowledgeBasePage
+                  overview={overview}
+                  syncing={syncing}
+                  syncVersion={syncVersion}
+                  onSyncNow={() => void handleSyncNow()}
+                  onNavigate={setTab}
+                />
+              )}
 
-            {tab === 'audience' && (
-              <AudiencePage
-                portalSlug={overview.config.slug}
-                syncing={syncing}
-                onSyncNow={() => void handleSyncNow()}
-                onNavigate={setTab}
-              />
-            )}
+              {tab === 'audience' && (
+                <AudiencePage
+                  portalSlug={overview.config.slug}
+                  syncing={syncing}
+                  syncVersion={syncVersion}
+                  onSyncNow={() => void handleSyncNow()}
+                  onNavigate={setTab}
+                />
+              )}
 
-            {tab === 'wizard' && (
-              <WizardSection
-                overview={overview}
-                onConfigUpdated={(nextConfig) =>
-                  setOverview((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          config: nextConfig,
-                          setupCompleted: nextConfig.setupCompleted,
-                        }
-                      : prev
-                  )
-                }
-                onSyncCompleted={(summary) =>
-                  setOverview((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          lastSyncAt: summary.syncedAt,
-                          lastSyncSummary: summary,
-                          setupCompleted: true,
-                        }
-                      : prev
-                  )
-                }
-                onNavigate={setTab}
-              />
-            )}
+              {tab === 'wizard' && (
+                <WizardSection
+                  overview={overview}
+                  onConfigUpdated={(nextConfig) =>
+                    setOverview((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            config: nextConfig,
+                            setupCompleted: nextConfig.setupCompleted,
+                          }
+                        : prev
+                    )
+                  }
+                  onSyncCompleted={(summary) => {
+                    setOverview((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            lastSyncAt: summary.syncedAt,
+                            lastSyncSummary: summary,
+                            setupCompleted: true,
+                          }
+                        : prev
+                    );
+                    setSyncVersion((v) => v + 1);
+                  }}
+                  onNavigate={setTab}
+                />
+              )}
 
-            {tab === 'settings' && (
-              <SettingsSection
-                onSyncCompleted={(summary) =>
-                  setOverview((prev) =>
-                    prev
-                      ? { ...prev, lastSyncAt: summary.syncedAt, lastSyncSummary: summary }
-                      : prev
-                  )
-                }
-                onNavigate={setTab}
-              />
-            )}
+              {tab === 'settings' && (
+                <SettingsSection
+                  syncing={syncing}
+                  syncVersion={syncVersion}
+                  onSyncNow={handleSyncNow}
+                  onNavigate={setTab}
+                />
+              )}
+            </Suspense>
           </>
         )}
       </main>
