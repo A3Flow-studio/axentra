@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { PreviewModeBanner } from '../../components/PreviewModeBanner';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button } from '../../components/ui/Button';
@@ -6,7 +6,6 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import {
   IconAlert,
   IconBuilding,
-  IconChevronRight,
   IconFileText,
   IconRefresh,
   IconSearch,
@@ -59,7 +58,7 @@ export function AudiencePage({
   initialNavOptions,
   navNonce = 0,
   onSyncNow,
-  onNavigate,
+  onNavigate: _onNavigate,
 }: AudiencePageProps) {
   const effectiveSlug = (portalSlug || 'portal').trim() || 'portal';
   const [subTab, setSubTab] = useState<AudienceSubTab>(
@@ -68,11 +67,21 @@ export function AudiencePage({
   const rulesTabRef = useRef<HTMLButtonElement>(null);
   const previewTabRef = useRef<HTMLButtonElement>(null);
   const inspectorRef = useRef<HTMLDivElement>(null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!navNonce || !initialNavOptions?.audienceSubTab) return;
     setSubTab(initialNavOptions.audienceSubTab);
   }, [navNonce, initialNavOptions]);
+
   const [orgs, setOrgs] = useState<ClientOrg[]>([]);
   const [previewUsers, setPreviewUsers] = useState<PreviewUserOption[]>([]);
   const [articles, setArticles] = useState<AdminArticle[]>([]);
@@ -111,6 +120,13 @@ export function AudiencePage({
   const [previewReloadKey, setPreviewReloadKey] = useState(0);
 
   useEffect(() => {
+    if (editingId === null) return;
+    window.requestAnimationFrame(() => {
+      codeInputRef.current?.focus();
+    });
+  }, [editingId]);
+
+  useEffect(() => {
     let active = true;
     setLoadingOrgs(true);
     setLoadError(null);
@@ -133,14 +149,23 @@ export function AudiencePage({
           setSelectedOrgCode((prev) =>
             prev && loadedOrgs.some((o) => o.code === prev) ? prev : loadedOrgs[0].code
           );
+        } else {
+          setSelectedOrgId(null);
+          setSelectedOrgCode('');
         }
+
         if (loadedUsers.length > 0) {
           setSelectedUserId((prev) =>
             prev && loadedUsers.some((u) => u.id === prev) ? prev : loadedUsers[0].id
           );
+        } else {
+          setSelectedUserId(null);
         }
+
         if (loadedArticles.length > 0) {
           setTestUrl((prev) => prev || `/portal/${effectiveSlug}/articles/${loadedArticles[0].id}`);
+        } else {
+          setTestUrl('');
         }
       })
       .catch((err) => {
@@ -189,7 +214,7 @@ export function AudiencePage({
   }, [query]);
 
   useEffect(() => {
-    if (subTab !== 'preview') return;
+    if (subTab !== 'preview' || loadingOrgs) return;
     let active = true;
     setLoadingPreview(true);
     setPreviewError(null);
@@ -212,7 +237,7 @@ export function AudiencePage({
     return () => {
       active = false;
     };
-  }, [subTab, activeOrgCodes, debouncedQuery, previewReloadKey, syncVersion]);
+  }, [subTab, loadingOrgs, activeOrgCodes, debouncedQuery, previewReloadKey, syncVersion]);
 
   async function performSaveCode(org: ClientOrg, cleaned: string) {
     setSavingCode(true);
@@ -221,21 +246,27 @@ export function AudiencePage({
     try {
       const { data: orgData } = await updateAdminOrgCode(org.id, cleaned);
       const { data: articleData } = await fetchAdminArticles();
+      if (!mountedRef.current) return;
       setOrgs(orgData.orgs);
       setOrphanLabels(orgData.orphanOrgLabels);
       setArticles(articleData);
       setEditingId(null);
       setCodeFeedback(`Updated organization code for ${org.name} to “${cleaned}”.`);
     } catch (err) {
-      setCodeError(getFriendlyErrorMessage(err, 'orgCode'));
+      if (mountedRef.current) {
+        setCodeError(getFriendlyErrorMessage(err, 'orgCode'));
+      }
     } finally {
-      setSavingCode(false);
+      if (mountedRef.current) {
+        setSavingCode(false);
+      }
     }
   }
 
-  async function handleSaveCode(e: FormEvent, org: ClientOrg) {
+  function handleSaveCode(e: FormEvent, org: ClientOrg) {
     e.preventDefault();
-    const cleaned = draftCode.trim().toLowerCase();
+    const raw = draftCode.trim().toLowerCase();
+    const cleaned = raw.startsWith('aud-org-') ? raw.slice('aud-org-'.length) : raw;
     if (!ORG_CODE_PATTERN.test(cleaned)) {
       setCodeError('Use lowercase letters, numbers, and hyphens only.');
       return;
@@ -279,8 +310,11 @@ export function AudiencePage({
     return articles.filter((a) => !canOrgReadArticle(a.rawLabels, inspectedOrg.code));
   }, [articles, inspectedOrg]);
 
-  const visibleArticlesCount = useMemo(
-    () => articles.filter((a) => a.visibility === 'visible').length,
+  const articlesWithRulesCount = useMemo(
+    () =>
+      articles.filter(
+        (a) => a.visibility === 'visible' || a.visibility === 'hidden_internal'
+      ).length,
     [articles]
   );
 
@@ -369,7 +403,7 @@ export function AudiencePage({
         onKeyDown={(e) => handleSubTabKeyDown(e, 'rules')}
         className={`h-8 rounded-[4px] px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
           subTab === 'rules'
-            ? 'bg-ax-surface text-ax-accent shadow-2xs'
+            ? 'bg-ax-surface text-ax-accent shadow-[var(--ax-shadow-control)]'
             : 'text-ax-text-subtle hover:text-ax-text'
         }`}
       >
@@ -387,7 +421,7 @@ export function AudiencePage({
         onKeyDown={(e) => handleSubTabKeyDown(e, 'preview')}
         className={`h-8 rounded-[4px] px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
           subTab === 'preview'
-            ? 'bg-ax-surface text-ax-accent shadow-2xs'
+            ? 'bg-ax-surface text-ax-accent shadow-[var(--ax-shadow-control)]'
             : 'text-ax-text-subtle hover:text-ax-text'
         }`}
       >
@@ -400,71 +434,11 @@ export function AudiencePage({
     <section aria-labelledby="audience-heading" className="space-y-5">
       <PageHeroBanner
         headingId="audience-heading"
-        variant="audience"
         icon={<IconUsers size={22} />}
         title="Audience"
         description="Manage who can access your client documentation."
         actions={subTabSwitcher}
       />
-
-      {/* 3 Clickable Atlassian Summary Cards */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <button
-          type="button"
-          onClick={() => setSubTab('rules')}
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
-              <IconBuilding size={18} />
-            </div>
-            <div>
-              <div className="text-xs font-medium text-ax-text-subtle">Organizations</div>
-              <div className="mt-0.5 text-lg font-semibold tabular-nums text-ax-text">
-                {orgs.length}
-              </div>
-            </div>
-          </div>
-          <IconChevronRight size={16} className="text-ax-text-subtlest" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('kb')}
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
-              <IconFileText size={18} />
-            </div>
-            <div>
-              <div className="text-xs font-medium text-ax-text-subtle">Pages with access rules</div>
-              <div className="mt-0.5 text-lg font-semibold tabular-nums text-ax-text">
-                {visibleArticlesCount}{' '}
-                <span className="text-xs font-normal text-ax-text-subtlest">of {articles.length}</span>
-              </div>
-            </div>
-          </div>
-          <IconChevronRight size={16} className="text-ax-text-subtlest" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSubTab('preview')}
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
-              <IconShield size={18} />
-            </div>
-            <div>
-              <div className="text-xs font-medium text-ax-text-subtle">Default visibility</div>
-              <div className="mt-0.5 text-lg font-semibold text-ax-text">Restricted</div>
-            </div>
-          </div>
-          <IconChevronRight size={16} className="text-ax-text-subtlest" />
-        </button>
-      </div>
 
       {subTab === 'rules' ? (
         <div
@@ -473,10 +447,48 @@ export function AudiencePage({
           aria-labelledby="audience-tab-rules"
           className="space-y-5"
         >
+          {/* 3 Static Audience Summary Cards (consistent with KB summary strip) */}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="flex min-w-0 items-center gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] bg-ax-accent-subtle text-ax-accent">
+                <IconBuilding size={18} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-ax-text-subtle">Organizations</div>
+                <div className="mt-0.5 text-lg font-semibold tabular-nums text-ax-text">
+                  {orgs.length}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex min-w-0 items-center gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] bg-ax-accent-subtle text-ax-accent">
+                <IconFileText size={18} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-ax-text-subtle">Pages with access rules</div>
+                <div className="mt-0.5 text-lg font-semibold tabular-nums text-ax-text">
+                  {articlesWithRulesCount}{' '}
+                  <span className="text-xs font-normal text-ax-text-subtlest">of {articles.length}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex min-w-0 items-center gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] bg-ax-accent-subtle text-ax-accent">
+                <IconShield size={18} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-ax-text-subtle">Default visibility</div>
+                <div className="mt-0.5 text-lg font-semibold text-ax-text">Restricted</div>
+              </div>
+            </div>
+          </div>
+
           {orphanLabels.length > 0 && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-[4px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
+              className="flex items-start gap-2.5 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
             >
               <IconAlert size={15} className="mt-0.5 shrink-0" />
               <div>
@@ -494,27 +506,10 @@ export function AudiencePage({
             <div
               role="status"
               aria-live="polite"
-              className="rounded-[4px] border border-ax-success-border bg-ax-success-bg px-3.5 py-2 text-xs text-ax-success-text"
+              className="rounded-[6px] border border-ax-success-border bg-ax-success-bg px-3.5 py-2 text-xs text-ax-success-text"
             >
               {codeFeedback}
             </div>
-          )}
-
-          {pendingRenameOrg && (
-            <InlineConfirmBar
-              title={`Rename organization code for ${pendingRenameOrg.org.name}?`}
-              message={
-                pendingRenameOrg.affectedCount > 0
-                  ? `${pendingRenameOrg.affectedCount} synced page(s) tagged aud-org-${pendingRenameOrg.org.code} will be hidden until their Confluence labels are updated to aud-org-${pendingRenameOrg.nextCode}.`
-                  : `Changing this code from aud-org-${pendingRenameOrg.org.code} to aud-org-${pendingRenameOrg.nextCode} requires matching Confluence labels for restricted pages.`
-              }
-              confirmLabel="Save organization code"
-              busy={savingCode}
-              onConfirm={() =>
-                void performSaveCode(pendingRenameOrg.org, pendingRenameOrg.nextCode)
-              }
-              onCancel={() => setPendingRenameOrg(null)}
-            />
           )}
 
           {/* Table Toolbar */}
@@ -524,7 +519,7 @@ export function AudiencePage({
                 Organizations
               </h2>
               <p className="mt-0.5 text-xs text-ax-text-subtle">
-                Select an organization row to inspect its exact visible and blocked pages below.
+                Inspect an organization to verify its visible and blocked pages below.
               </p>
             </div>
 
@@ -579,6 +574,13 @@ export function AudiencePage({
                   ? 'Run Sync from JSM to import client organizations.'
                   : 'Try another organization name or label code.'
               }
+              action={
+                orgSearch.trim() ? (
+                  <Button variant="secondary" size="sm" onClick={() => setOrgSearch('')}>
+                    Clear search
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="overflow-x-auto rounded-[6px] border border-ax-border bg-ax-surface">
@@ -597,9 +599,6 @@ export function AudiencePage({
                     <th scope="col" className="px-4 py-2.5">
                       Visible pages
                     </th>
-                    <th scope="col" className="px-4 py-2.5">
-                      Status
-                    </th>
                     <th scope="col" className="px-4 py-2.5 text-right">
                       Actions
                     </th>
@@ -609,148 +608,157 @@ export function AudiencePage({
                   {filteredOrgs.map((org) => {
                     const isEditing = editingId === org.id;
                     const isSelected = inspectedOrg?.id === org.id;
+                    const showInlineConfirm = pendingRenameOrg?.org.id === org.id;
                     return (
-                      <tr
-                        key={org.id}
-                        tabIndex={0}
-                        aria-selected={isSelected}
-                        onClick={() => {
-                          if (!isEditing) {
-                            setSelectedOrgId(org.id);
-                            setShowLeakSim(false);
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.target !== e.currentTarget || isEditing) return;
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleInspectOrg(org.id);
-                          }
-                        }}
-                        className={`cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ax-accent ${
-                          isSelected ? 'bg-ax-accent-subtle/45' : 'hover:bg-ax-subtle'
-                        }`}
-                      >
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2.5">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-ax-border bg-ax-subtle text-ax-text-subtle">
-                              <IconBuilding size={15} />
-                            </span>
-                            <div>
-                              <div className="font-medium text-ax-text">{org.name}</div>
-                              <div className="text-[11px] text-ax-text-subtlest">
-                                JSM · <span className="font-mono">{org.jsmOrgId}</span>
+                      <Fragment key={org.id}>
+                        <tr
+                          className={`transition-colors ${
+                            isSelected ? 'bg-ax-accent-subtle/45' : 'hover:bg-ax-subtle'
+                          }`}
+                        >
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-ax-border bg-ax-subtle text-ax-text-subtle">
+                                <IconBuilding size={15} />
+                              </span>
+                              <div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleInspectOrg(org.id)}
+                                  className="rounded-[4px] text-left font-medium text-ax-text hover:text-ax-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                                >
+                                  {org.name}
+                                </button>
+                                <div className="text-[11px] text-ax-text-subtlest">
+                                  JSM · <span className="font-mono">{org.jsmOrgId}</span>
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                          {isEditing ? (
-                            <form
-                              onSubmit={(e) => void handleSaveCode(e, org)}
-                              className="space-y-1"
-                              noValidate
-                            >
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <label htmlFor={`code-${org.id}`} className="sr-only">
-                                  Organization code for {org.name}
-                                </label>
-                                <input
-                                  id={`code-${org.id}`}
-                                  name="orgCode"
-                                  type="text"
-                                  autoComplete="off"
-                                  spellCheck={false}
-                                  aria-invalid={Boolean(codeError)}
-                                  aria-describedby={codeError ? `code-error-${org.id}` : undefined}
-                                  value={draftCode}
-                                  onChange={(e) => {
-                                    setCodeError(null);
-                                    setPendingRenameOrg(null);
-                                    setDraftCode(e.target.value);
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Escape') {
+                          </td>
+                          <td className="px-4 py-3">
+                            {isEditing ? (
+                              <form
+                                onSubmit={(e) => handleSaveCode(e, org)}
+                                className="space-y-1"
+                                noValidate
+                              >
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <label htmlFor={`code-${org.id}`} className="sr-only">
+                                    Organization code for {org.name}
+                                  </label>
+                                  <div className="flex items-center rounded-[4px] border border-ax-accent focus-within:ring-1 focus-within:ring-ax-accent">
+                                    <span className="select-none border-r border-ax-border bg-ax-subtle px-2 py-1.5 font-mono text-[11px] text-ax-text-subtle">
+                                      aud-org-
+                                    </span>
+                                    <input
+                                      ref={codeInputRef}
+                                      id={`code-${org.id}`}
+                                      name="orgCode"
+                                      type="text"
+                                      autoComplete="off"
+                                      spellCheck={false}
+                                      aria-invalid={Boolean(codeError)}
+                                      aria-describedby={codeError ? `code-error-${org.id}` : undefined}
+                                      value={draftCode}
+                                      onChange={(e) => {
+                                        setCodeError(null);
+                                        setPendingRenameOrg(null);
+                                        setDraftCode(e.target.value);
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Escape') {
+                                          setEditingId(null);
+                                          setPendingRenameOrg(null);
+                                        }
+                                      }}
+                                      className="h-8 w-28 bg-ax-surface px-2 font-mono text-xs text-ax-text focus:outline-none"
+                                    />
+                                  </div>
+                                  <Button type="submit" size="sm" disabled={savingCode}>
+                                    {savingCode ? 'Saving…' : 'Save'}
+                                  </Button>
+                                  <Button
+                                    variant="subtle"
+                                    size="sm"
+                                    onClick={() => {
                                       setEditingId(null);
                                       setPendingRenameOrg(null);
-                                    }
-                                  }}
-                                  className="h-8 w-32 rounded-[4px] border border-ax-accent px-2 font-mono text-xs text-ax-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
-                                />
-                                <Button type="submit" size="sm" disabled={savingCode}>
-                                  {savingCode ? 'Saving…' : 'Save'}
-                                </Button>
+                                    }}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </div>
+                                {codeError && (
+                                  <p id={`code-error-${org.id}`} role="alert" className="text-xs text-ax-danger-text">
+                                    {codeError}
+                                  </p>
+                                )}
+                              </form>
+                            ) : (
+                              <AudienceBadge label={`aud-org-${org.code}`} tone="info" />
+                            )}
+                          </td>
+                          <td className="px-4 py-3 tabular-nums text-ax-text-subtle">
+                            <span className="inline-flex items-center gap-1.5 text-xs">
+                              <IconUsers size={13} className="text-ax-text-subtlest" />
+                              {org.memberCount}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 tabular-nums text-ax-text">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                              <IconFileText size={13} className="text-ax-text-subtlest" />
+                              {org.visibleArticleCount}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            {!isEditing && (
+                              <div className="inline-flex items-center gap-1">
                                 <Button
                                   variant="subtle"
                                   size="sm"
+                                  aria-pressed={isSelected}
+                                  onClick={() => handleInspectOrg(org.id)}
+                                >
+                                  Inspect
+                                </Button>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
                                   onClick={() => {
-                                    setEditingId(null);
+                                    setEditingId(org.id);
+                                    setDraftCode(org.code);
+                                    setCodeError(null);
+                                    setCodeFeedback(null);
                                     setPendingRenameOrg(null);
                                   }}
                                 >
-                                  Cancel
+                                  Edit code
                                 </Button>
                               </div>
-                              {codeError && (
-                                <p id={`code-error-${org.id}`} role="alert" className="text-xs text-ax-danger-text">
-                                  {codeError}
-                                </p>
-                              )}
-                            </form>
-                          ) : (
-                            <AudienceBadge label={`aud-org-${org.code}`} tone="info" />
-                          )}
-                        </td>
-                        <td className="px-4 py-3 tabular-nums text-ax-text-subtle">
-                          <span className="inline-flex items-center gap-1.5 text-xs">
-                            <IconUsers size={13} className="text-ax-text-subtlest" />
-                            {org.memberCount}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 tabular-nums text-ax-text">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                            <IconFileText size={13} className="text-ax-text-subtlest" />
-                            {org.visibleArticleCount}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ax-text">
-                            <span
-                              aria-hidden="true"
-                              className="h-2 w-2 rounded-full bg-ax-success-text"
-                            />
-                            Active
-                          </span>
-                        </td>
-                        <td
-                          className="px-4 py-3 text-right"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {!isEditing && (
-                            <div className="inline-flex items-center gap-1">
-                              <Button
-                                variant="subtle"
-                                size="sm"
-                                onClick={() => handleInspectOrg(org.id)}
-                              >
-                                Inspect
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => {
-                                  setEditingId(org.id);
-                                  setDraftCode(org.code);
-                                  setCodeError(null);
-                                  setCodeFeedback(null);
-                                }}
-                              >
-                                Edit code
-                              </Button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
+                            )}
+                          </td>
+                        </tr>
+                        {showInlineConfirm && pendingRenameOrg && (
+                          <tr className="bg-ax-subtle">
+                            <td colSpan={5} className="px-4 py-2.5">
+                              <InlineConfirmBar
+                                title={`Rename organization code for ${pendingRenameOrg.org.name}?`}
+                                message={
+                                  pendingRenameOrg.affectedCount > 0
+                                    ? `${pendingRenameOrg.affectedCount} synced page(s) tagged aud-org-${pendingRenameOrg.org.code} will be hidden until their Confluence labels are updated to aud-org-${pendingRenameOrg.nextCode}.`
+                                    : `Changing this code from aud-org-${pendingRenameOrg.org.code} to aud-org-${pendingRenameOrg.nextCode} requires matching Confluence labels for restricted pages.`
+                                }
+                                confirmLabel="Save organization code"
+                                busy={savingCode}
+                                onConfirm={() =>
+                                  void performSaveCode(pendingRenameOrg.org, pendingRenameOrg.nextCode)
+                                }
+                                onCancel={() => setPendingRenameOrg(null)}
+                              />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     );
                   })}
                 </tbody>
@@ -779,7 +787,7 @@ export function AudiencePage({
           )}
 
           {/* Compact Default-Deny Rule Summary */}
-          <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
+          <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <span className="font-semibold text-ax-text">Default-deny rules:</span>
               <span className="inline-flex items-center gap-1.5">
@@ -805,7 +813,7 @@ export function AudiencePage({
           className="space-y-4"
         >
           {/* Compact Preview Controls */}
-          <div className="flex flex-wrap items-end justify-between gap-3 rounded-[4px] border border-ax-border bg-ax-subtle p-3.5">
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-subtle p-3.5">
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <span id="preview-scope-label" className="block text-xs font-medium text-ax-text-subtle">
@@ -923,7 +931,7 @@ export function AudiencePage({
           <PreviewModeBanner orgName={activeLabel} mode={previewTestType} />
 
           {previewTestType === 'url' ? (
-            <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
+            <div className="space-y-4 rounded-[6px] border border-ax-border bg-ax-surface p-4">
               <div>
                 <label htmlFor="direct-url-input" className="block text-xs font-semibold text-ax-text">
                   Test direct portal URL
@@ -944,7 +952,7 @@ export function AudiencePage({
                       key={s.path}
                       type="button"
                       onClick={() => setTestUrl(s.path)}
-                      className="min-h-6 rounded-[4px] border border-ax-border bg-ax-subtle px-2 py-0.5 text-xs text-ax-text-subtle hover:text-ax-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                      className="min-h-6 rounded-[4px] border border-ax-border-control bg-ax-subtle px-2 py-0.5 text-xs text-ax-text-subtle hover:text-ax-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                     >
                       {s.label}
                     </button>
@@ -954,22 +962,22 @@ export function AudiencePage({
 
               <div aria-live="polite">
                 {!testUrl.trim() ? (
-                  <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
+                  <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
                     Enter a portal article URL or pick a sample above to check access.
                   </div>
                 ) : !hasValidPreviewTarget ? (
-                  <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
+                  <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
                     {scopeMode === 'user'
                       ? 'No synced client user is available to preview. Sync organizations from JSM first.'
                       : 'No organization is selected. Sync organizations from JSM first.'}
                   </div>
                 ) : urlAllowed ? (
-                  <div className="rounded-[4px] border border-ax-success-border bg-ax-success-bg p-3.5 text-xs text-ax-success-text">
+                  <div className="rounded-[6px] border border-ax-success-border bg-ax-success-bg p-3.5 text-xs text-ax-success-text">
                     <strong>200 OK — Accessible:</strong> This page is visible to {activeLabel}{' '}
                     (simulated from last sync).
                   </div>
                 ) : (
-                  <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-4">
+                  <div className="rounded-[6px] border border-ax-border bg-ax-subtle p-4">
                     <p className="font-mono text-xs font-semibold text-ax-text-subtle">404 Not Found</p>
                     <p className="mt-1 text-sm font-semibold text-ax-text">Article not found</p>
                     <p className="mt-1 text-xs text-ax-text-subtle">
@@ -982,7 +990,7 @@ export function AudiencePage({
               </div>
             </div>
           ) : (
-            <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
+            <div className="space-y-4 rounded-[6px] border border-ax-border bg-ax-surface p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[200px] flex-1">
                   <IconSearch
@@ -1017,7 +1025,7 @@ export function AudiencePage({
                     key={term}
                     type="button"
                     onClick={() => setQuery(term)}
-                    className="min-h-6 rounded-[4px] border border-ax-border bg-ax-subtle px-2 py-0.5 text-xs text-ax-text hover:border-ax-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                    className="min-h-6 rounded-[4px] border border-ax-border-control bg-ax-subtle px-2 py-0.5 text-xs text-ax-text hover:border-ax-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                   >
                     {term}
                   </button>
@@ -1052,10 +1060,17 @@ export function AudiencePage({
                       : 'No visible articles for this audience'
                   }
                   description="Either no article matches this search or matching pages belong to another organization or internal audience."
+                  action={
+                    query.trim() ? (
+                      <Button variant="secondary" size="sm" onClick={() => setQuery('')}>
+                        Clear search
+                      </Button>
+                    ) : undefined
+                  }
                 />
               ) : (
                 <div className="grid gap-4 lg:grid-cols-2">
-                  <div className="min-w-0 divide-y divide-ax-border rounded-[4px] border border-ax-border">
+                  <div className="min-w-0 divide-y divide-ax-border rounded-[6px] border border-ax-border">
                     {previewArticles.map((article) => {
                       const selected = activeArticle?.id === article.id;
                       return (
@@ -1095,7 +1110,7 @@ export function AudiencePage({
                     })}
                   </div>
 
-                  <div className="min-w-0 rounded-[4px] border border-ax-border bg-ax-subtle p-4">
+                  <div className="min-w-0 rounded-[6px] border border-ax-border bg-ax-subtle p-4">
                     {activeArticle ? (
                       <article className="space-y-2">
                         <h2 className="text-sm font-semibold text-ax-text">
@@ -1104,13 +1119,13 @@ export function AudiencePage({
                         <p className="text-xs tabular-nums text-ax-text-subtlest">
                           Updated {formatDate(activeArticle.updatedAt)}
                         </p>
-                        <p className="pt-1 text-sm leading-relaxed text-ax-text">
+                        <p className="whitespace-pre-line pt-1 text-sm leading-relaxed text-ax-text">
                           {activeArticle.bodyText}
                         </p>
                       </article>
                     ) : (
                       <p className="text-xs text-ax-text-subtlest">
-                        Select a page on the left to inspect its portal content.
+                        Select a page to inspect its portal content.
                       </p>
                     )}
                   </div>

@@ -16,7 +16,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    'inline-flex items-center justify-center gap-1.5 rounded-[4px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:bg-ax-disabled-bg disabled:text-ax-disabled-text disabled:border-transparent';
+    'inline-flex items-center justify-center gap-1.5 rounded-[4px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent focus-visible:ring-offset-1 focus-visible:ring-offset-ax-surface disabled:cursor-not-allowed disabled:bg-ax-disabled-bg disabled:text-ax-disabled-text disabled:border-transparent';
 
   const sizes: Record<ButtonSize, string> = {
     sm: 'h-8 px-2.5 text-xs',
@@ -24,11 +24,11 @@ export function Button({
   };
 
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-ax-accent text-white hover:bg-ax-accent-hover active:bg-ax-accent-active',
+    primary: 'bg-ax-accent text-ax-on-accent hover:bg-ax-accent-hover active:bg-ax-accent-active',
     secondary:
       'border border-ax-border-control bg-ax-surface text-ax-text hover:bg-ax-subtle active:bg-ax-sunken',
     subtle: 'bg-transparent text-ax-text-subtle hover:bg-ax-hover hover:text-ax-text',
-    danger: 'bg-ax-danger text-white hover:bg-ax-danger-hover active:bg-ax-danger-active',
+    danger: 'bg-ax-danger text-ax-on-danger hover:bg-ax-danger-hover active:bg-ax-danger-active',
   };
 
   return (

@@ -242,6 +242,6 @@ export async function clearDemoData({ tenantId, queryFn }) {
     usersAffected,
     articlesAffected,
     requestsAffected,
-    message: 'Cleared all demo rows (is_demo = true). Real customer data was not touched.',
+    message: 'Sample demo data cleared. Real customer data was not affected.',
   };
 }

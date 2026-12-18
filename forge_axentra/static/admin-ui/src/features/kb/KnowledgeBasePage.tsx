@@ -141,7 +141,11 @@ export function KnowledgeBasePage({
 
       if (orgFilter !== 'all' && !canOrgReadArticle(article.rawLabels, orgFilter)) return false;
 
-      if (q && !article.title.toLowerCase().includes(q)) return false;
+      if (q) {
+        const matchesTitle = article.title.toLowerCase().includes(q);
+        const matchesLabel = article.rawLabels.some((l) => l.toLowerCase().includes(q));
+        if (!matchesTitle && !matchesLabel) return false;
+      }
       return true;
     });
   }, [articles, statusFilter, orgFilter, searchQuery]);
@@ -158,7 +162,6 @@ export function KnowledgeBasePage({
     <section aria-labelledby="kb-heading" className="space-y-5">
       <PageHeroBanner
         headingId="kb-heading"
-        variant="kb"
         icon={<IconFileText size={22} />}
         title="Knowledge base"
         description="Synchronize Confluence pages and audit audience access across organizations."
@@ -258,8 +261,8 @@ export function KnowledgeBasePage({
                 { key: 'all', label: `All (${articles.length})` },
                 { key: 'unlabeled', label: `Unlabeled (${unlabeledCount})` },
                 { key: 'unmatched', label: `Unmatched (${unmatchedCount})` },
-                { key: 'visible', label: 'Visible' },
-                { key: 'internal', label: 'Internal' },
+                { key: 'visible', label: `Visible (${visibleCount})` },
+                { key: 'internal', label: `Internal (${internalCount})` },
               ] as { key: KbStatusFilter; label: string }[]
             ).map(({ key, label }) => {
               const active = statusFilter === key;
@@ -294,7 +297,7 @@ export function KnowledgeBasePage({
             onClick={() => setViewMode('table')}
             className={`inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
               viewMode === 'table'
-                ? 'bg-ax-surface text-ax-accent shadow-2xs'
+                ? 'bg-ax-surface text-ax-accent shadow-[var(--ax-shadow-control)]'
                 : 'text-ax-text-subtle hover:text-ax-text'
             }`}
           >
@@ -307,7 +310,7 @@ export function KnowledgeBasePage({
             onClick={() => setViewMode('matrix')}
             className={`inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
               viewMode === 'matrix'
-                ? 'bg-ax-surface text-ax-accent shadow-2xs'
+                ? 'bg-ax-surface text-ax-accent shadow-[var(--ax-shadow-control)]'
                 : 'text-ax-text-subtle hover:text-ax-text'
             }`}
           >
@@ -411,6 +414,7 @@ export function KnowledgeBasePage({
                           href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
+                          aria-label={`Open ${article.title} in Confluence`}
                           onClick={(e) => openExternalUrl(e, safeUrl)}
                           className="inline-flex min-h-6 items-center gap-1 rounded-[4px] px-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                         >
@@ -454,19 +458,21 @@ export function KnowledgeBasePage({
             <tbody className="divide-y divide-ax-border">
               {filteredArticles.map((article) => {
                 const isUnlabeled = article.visibility === 'hidden_unlabeled';
+                const isUnmatched = article.visibility === 'hidden_unmatched';
+                const rowBg = isUnmatched
+                  ? 'bg-ax-danger-bg hover:bg-ax-danger-bg'
+                  : isUnlabeled
+                    ? 'bg-ax-warning-bg hover:bg-ax-warning-bg'
+                    : 'bg-ax-surface hover:bg-ax-subtle';
+                const stickyBg = isUnmatched
+                  ? 'bg-ax-danger-bg'
+                  : isUnlabeled
+                    ? 'bg-ax-warning-bg'
+                    : 'bg-ax-surface group-hover:bg-ax-subtle';
                 return (
-                  <tr
-                    key={article.id}
-                    className={
-                      isUnlabeled
-                        ? 'bg-ax-warning-bg/40 hover:bg-ax-warning-bg/60'
-                        : 'hover:bg-ax-subtle'
-                    }
-                  >
+                  <tr key={article.id} className={`group ${rowBg}`}>
                     <td
-                      className={`sticky left-0 z-[5] max-w-sm border-r border-ax-border px-4 py-2.5 ${
-                        isUnlabeled ? 'bg-ax-warning-bg' : 'bg-ax-surface'
-                      }`}
+                      className={`sticky left-0 z-[5] max-w-[200px] border-r border-ax-border px-4 py-2.5 sm:max-w-sm ${stickyBg}`}
                     >
                       <div className="truncate font-medium text-ax-text" title={article.title}>
                         {article.title}
@@ -519,6 +525,7 @@ export function KnowledgeBasePage({
                             href={safeUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label={`Open ${article.title} in Confluence`}
                             onClick={(e) => openExternalUrl(e, safeUrl)}
                             className="inline-flex min-h-6 items-center gap-1 rounded-[4px] px-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                           >
@@ -551,7 +558,7 @@ export function KnowledgeBasePage({
             variant="subtle"
             size="sm"
             aria-expanded={showUnanswered}
-            aria-controls="unanswered-questions-panel"
+            aria-controls={showUnanswered ? 'unanswered-questions-panel' : undefined}
             onClick={() => setShowUnanswered((prev) => !prev)}
           >
             {showUnanswered ? 'Hide' : 'Show details'}
@@ -572,7 +579,7 @@ export function KnowledgeBasePage({
                 >
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <AudienceBadge label={`${item.count} asks`} tone="warning" />
+                      <AudienceBadge label={`${item.count}× asked`} tone="info" />
                       <span className="font-medium text-ax-text">{item.normalizedQuestion}</span>
                     </div>
                     <p className="text-xs tabular-nums text-ax-text-subtlest">
@@ -587,6 +594,7 @@ export function KnowledgeBasePage({
                         href={safeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        aria-label={`Write page for ${item.normalizedQuestion} in Confluence`}
                         onClick={(e) => openExternalUrl(e, safeUrl)}
                         className="inline-flex min-h-6 items-center gap-1 rounded-[4px] px-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                       >

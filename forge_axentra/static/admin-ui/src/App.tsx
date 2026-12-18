@@ -1,6 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from './components/ui/Button';
-import { BrandMark, IconAlert, IconRefresh, IconSettings } from './components/ui/Icons';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { BrandMark, IconAlert, IconCheckCircle, IconRefresh, IconSettings } from './components/ui/Icons';
+import { InlineConfirmBar } from './components/ui/InlineConfirmBar';
 import { SkeletonList } from './components/ui/Skeleton';
 import { fetchAdminOverview, triggerInitialSync } from './services/forgeRemote';
 import type {
@@ -35,6 +37,14 @@ const PRIMARY_TABS: { key: Extract<AdminTab, 'overview' | 'kb' | 'audience'>; la
   { key: 'audience', label: 'Audience' },
 ];
 
+const TAB_LABELS: Record<AdminTab, string> = {
+  overview: 'Overview',
+  kb: 'Knowledge base',
+  audience: 'Audience',
+  settings: 'Settings',
+  wizard: 'Setup wizard',
+};
+
 const VALID_TABS = new Set<AdminTab>(['overview', 'kb', 'audience', 'settings', 'wizard']);
 
 function readTabFromHash(): AdminTab | null {
@@ -57,11 +67,18 @@ export function App() {
   const [navOptions, setNavOptions] = useState<AdminNavigateOptions | null>(null);
   const [navNonce, setNavNonce] = useState(0);
   const previousTabRef = useRef<AdminTab>('overview');
+  const settingsDirtyRef = useRef(false);
+  const [pendingNav, setPendingNav] = useState<{
+    nextTab: AdminTab;
+    options?: AdminNavigateOptions;
+  } | null>(null);
+
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [source, setSource] = useState<DataSourceMode>('mock');
   const [loading, setLoading] = useState(true);
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [syncSuccess, setSyncSuccess] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncVersion, setSyncVersion] = useState(0);
   const mountedRef = useRef(true);
@@ -75,43 +92,103 @@ export function App() {
     };
   }, []);
 
-  const loadOverview = useCallback(() => {
+  const loadOverview = useCallback((preserveCurrentTab = false) => {
     const reqId = ++overviewReqIdRef.current;
-    setLoading(true);
+    if (!preserveCurrentTab) {
+      setLoading(true);
+    }
     setRemoteError(null);
     return fetchAdminOverview()
       .then((result) => {
         if (!mountedRef.current || reqId !== overviewReqIdRef.current) return;
         setOverview(result.data);
         setSource(result.source);
-        const initialTab = result.data.setupCompleted
-          ? (readTabFromHash() ?? 'overview')
-          : 'wizard';
-        if (initialTab === 'settings') {
-          previousTabRef.current = 'overview';
+        if (!preserveCurrentTab) {
+          const initialTab = result.data.setupCompleted
+            ? (readTabFromHash() ?? 'overview')
+            : 'wizard';
+          if (initialTab === 'settings') {
+            previousTabRef.current = 'overview';
+          }
+          setTab(initialTab);
+          syncTabToHash(initialTab);
         }
-        setTab(initialTab);
-        syncTabToHash(initialTab);
       })
       .catch((err) => {
         if (!mountedRef.current || reqId !== overviewReqIdRef.current) return;
-        setRemoteError(getFriendlyErrorMessage(err, 'overview'));
+        if (!preserveCurrentTab) {
+          setRemoteError(getFriendlyErrorMessage(err, 'overview'));
+        }
       })
       .finally(() => {
-        if (mountedRef.current && reqId === overviewReqIdRef.current) {
+        if (mountedRef.current && reqId === overviewReqIdRef.current && !preserveCurrentTab) {
           setLoading(false);
         }
       });
   }, []);
 
   useEffect(() => {
-    void loadOverview();
+    void loadOverview(false);
   }, [loadOverview]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = `${TAB_LABELS[tab]} — Axentra Admin`;
+    }
+  }, [tab]);
+
+  useEffect(() => {
+    if (!overview?.setupCompleted) return;
+    function handleHashChange() {
+      const target = readTabFromHash();
+      if (target && target !== tab) {
+        setPendingNav(null);
+        setTab(target);
+      }
+    }
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, [overview?.setupCompleted, tab]);
+
+  const commitNavigate = useCallback(
+    (nextTab: AdminTab, options?: AdminNavigateOptions) => {
+      if (nextTab === 'settings' && tab !== 'settings') {
+        previousTabRef.current = tab;
+      }
+      setPendingNav(null);
+      setNavOptions(options ?? null);
+      if (options) {
+        setNavNonce((n) => n + 1);
+      }
+      setTab(nextTab);
+      syncTabToHash(nextTab);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [tab]
+  );
+
+  const handleNavigate: AdminNavigateFn = useCallback(
+    (nextTab, options) => {
+      if (tab === 'settings' && nextTab !== 'settings' && settingsDirtyRef.current) {
+        setPendingNav({ nextTab, options });
+        return;
+      }
+      commitNavigate(nextTab, options);
+    },
+    [commitNavigate, tab]
+  );
+
+  const handleSettingsDirtyChange = useCallback((dirty: boolean) => {
+    settingsDirtyRef.current = dirty;
+  }, []);
 
   async function handleSyncNow(): Promise<SyncSummary | null> {
     if (syncing) return null;
     setSyncing(true);
     setSyncError(null);
+    setSyncSuccess(null);
     try {
       const { data } = await triggerInitialSync();
       if (!mountedRef.current) return null;
@@ -126,10 +203,12 @@ export function App() {
           : prev
       );
       setSyncVersion((v) => v + 1);
+      setSyncSuccess(
+        `Synchronized ${data.articlesFound} pages and ${data.orgsFound} organizations.`
+      );
       return data;
     } catch (err) {
       if (!mountedRef.current) return null;
-      // Without this, a failed sync (timeout, expired token, sync already running) just stops the spinner.
       setSyncError(getFriendlyErrorMessage(err, 'sync'));
       return null;
     } finally {
@@ -139,35 +218,33 @@ export function App() {
     }
   }
 
-  const handleNavigate: AdminNavigateFn = useCallback(
-    (nextTab, options) => {
-      if (nextTab === 'settings' && tab !== 'settings') {
-        previousTabRef.current = tab;
-      }
-      if (options) {
-        setNavOptions(options);
-        setNavNonce((n) => n + 1);
-      } else {
-        setNavOptions(null);
-      }
-      setTab(nextTab);
-      syncTabToHash(nextTab);
-    },
-    [tab]
-  );
+  const returnTab = previousTabRef.current === 'settings' ? 'overview' : previousTabRef.current;
+  const backToLabel = `Back to ${TAB_LABELS[returnTab].toLowerCase()}`;
 
   return (
-    <div className="min-h-screen bg-ax-subtle text-ax-text">
+    <div className="min-h-screen bg-ax-canvas text-ax-text">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:rounded-[4px] focus:bg-ax-surface focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-ax-accent focus:ring-2 focus:ring-ax-accent"
+      >
+        Skip to main content
+      </a>
+
       {/* Elevated Native Confluence Application Header (Zero Double Sidebar) */}
       <header className="border-b border-ax-border bg-ax-surface">
-        <div className="w-full max-w-[1260px] px-4 pt-3.5 sm:px-6">
+        <div className="mx-auto w-full max-w-[1260px] px-4 pt-3.5 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               <BrandMark size={26} />
               <span className="text-base font-semibold tracking-tight text-ax-text">Axentra</span>
-              <span className="rounded-[4px] bg-ax-accent-subtle px-2 py-0.5 text-[11px] font-medium text-ax-accent">
+              <span className="rounded-[4px] bg-ax-accent-subtle px-2 py-0.5 text-[11px] font-medium text-ax-info-text">
                 Admin Console
               </span>
+              {tab === 'wizard' && (
+                <span className="rounded-[4px] bg-ax-warning-bg px-2 py-0.5 text-[11px] font-medium text-ax-warning-text">
+                  Setup
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -183,7 +260,7 @@ export function App() {
                 variant={tab === 'settings' ? 'secondary' : 'subtle'}
                 size="sm"
                 onClick={() =>
-                  handleNavigate(tab === 'settings' ? previousTabRef.current : 'settings')
+                  handleNavigate(tab === 'settings' ? returnTab : 'settings')
                 }
                 aria-current={tab === 'settings' ? 'page' : undefined}
               >
@@ -221,7 +298,7 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="w-full max-w-[1260px] px-4 py-5 sm:px-6">
+      <main id="main-content" className="mx-auto w-full max-w-[1260px] px-4 py-5 sm:px-6">
         {loading ? (
           <>
             <h1 className="sr-only">Axentra Admin</h1>
@@ -230,7 +307,7 @@ export function App() {
         ) : remoteError || !overview ? (
           <div
             role="alert"
-            className="mx-auto max-w-2xl rounded-[6px] border border-ax-danger-border bg-ax-surface p-6 shadow-[0_1px_2px_rgba(9,30,66,0.04)]"
+            className="mx-auto max-w-2xl rounded-[6px] border border-ax-danger-border bg-ax-surface p-6"
           >
             <div className="flex items-start gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-danger-bg text-ax-danger-text">
@@ -247,7 +324,7 @@ export function App() {
                   The service may be waking up or experiencing a temporary interruption. Wait a few seconds and try again.
                 </p>
                 <div className="pt-2">
-                  <Button variant="primary" size="sm" onClick={() => void loadOverview()}>
+                  <Button variant="primary" size="sm" onClick={() => void loadOverview(false)}>
                     <IconRefresh size={13} />
                     <span>Retry connection</span>
                   </Button>
@@ -261,13 +338,48 @@ export function App() {
               <div
                 role="status"
                 aria-live="polite"
-                className="mb-4 flex items-center gap-2 rounded-[4px] border border-ax-warning-border bg-ax-warning-bg px-3.5 py-2 text-xs text-ax-text"
+                className="mb-4 flex items-center gap-2 rounded-[6px] border border-ax-warning-border bg-ax-warning-bg px-3.5 py-2 text-xs text-ax-text"
               >
                 <IconAlert size={14} className="shrink-0 text-ax-warning-text" />
                 <span>
                   Sample preview mode — changes are stored locally in this browser and are not
                   connected to Confluence or JSM.
                 </span>
+              </div>
+            )}
+            {pendingNav && (
+              <div className="mb-4">
+                <InlineConfirmBar
+                  title="Leave Settings without saving?"
+                  message="You have unsaved changes in Settings. Leaving now discards them."
+                  confirmLabel="Discard & leave"
+                  cancelLabel="Stay in Settings"
+                  confirmVariant="danger"
+                  onConfirm={() => {
+                    settingsDirtyRef.current = false;
+                    commitNavigate(pendingNav.nextTab, pendingNav.options);
+                  }}
+                  onCancel={() => setPendingNav(null)}
+                />
+              </div>
+            )}
+            {syncSuccess && tab !== 'settings' && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-4 flex items-center justify-between gap-3 rounded-[6px] border border-ax-success-border bg-ax-success-bg px-4 py-2.5 text-xs text-ax-success-text"
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <IconCheckCircle size={15} className="shrink-0" />
+                  <span>{syncSuccess}</span>
+                </span>
+                <button
+                  type="button"
+                  className="min-h-6 shrink-0 rounded-[4px] px-1 font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                  onClick={() => setSyncSuccess(null)}
+                >
+                  Dismiss
+                </button>
               </div>
             )}
             {syncError && (
@@ -287,82 +399,98 @@ export function App() {
                 </button>
               </div>
             )}
-            <Suspense fallback={<SkeletonList rows={4} />}>
-              {tab === 'overview' && (
-                <OverviewPage
-                  overview={overview}
-                  source={source}
-                  syncing={syncing}
-                  syncVersion={syncVersion}
-                  onSyncNow={() => void handleSyncNow()}
-                  onNavigate={handleNavigate}
-                />
-              )}
+            <ErrorBoundary resetKey={tab}>
+              <Suspense
+                fallback={
+                  <>
+                    <h1 className="sr-only">Loading {TAB_LABELS[tab]}</h1>
+                    <SkeletonList rows={4} />
+                  </>
+                }
+              >
+                {tab === 'overview' && (
+                  <OverviewPage
+                    overview={overview}
+                    source={source}
+                    syncing={syncing}
+                    syncVersion={syncVersion}
+                    onSyncNow={() => void handleSyncNow()}
+                    onNavigate={handleNavigate}
+                  />
+                )}
 
-              {tab === 'kb' && (
-                <KnowledgeBasePage
-                  overview={overview}
-                  syncing={syncing}
-                  syncVersion={syncVersion}
-                  initialNavOptions={navOptions}
-                  navNonce={navNonce}
-                  onSyncNow={() => void handleSyncNow()}
-                  onNavigate={handleNavigate}
-                />
-              )}
+                {tab === 'kb' && (
+                  <KnowledgeBasePage
+                    overview={overview}
+                    syncing={syncing}
+                    syncVersion={syncVersion}
+                    initialNavOptions={navOptions}
+                    navNonce={navNonce}
+                    onSyncNow={() => void handleSyncNow()}
+                    onNavigate={handleNavigate}
+                  />
+                )}
 
-              {tab === 'audience' && (
-                <AudiencePage
-                  portalSlug={overview.config.slug}
-                  syncing={syncing}
-                  syncVersion={syncVersion}
-                  initialNavOptions={navOptions}
-                  navNonce={navNonce}
-                  onSyncNow={() => void handleSyncNow()}
-                  onNavigate={handleNavigate}
-                />
-              )}
+                {tab === 'audience' && (
+                  <AudiencePage
+                    portalSlug={overview.config.slug}
+                    syncing={syncing}
+                    syncVersion={syncVersion}
+                    initialNavOptions={navOptions}
+                    navNonce={navNonce}
+                    onSyncNow={() => void handleSyncNow()}
+                    onNavigate={handleNavigate}
+                  />
+                )}
 
-              {tab === 'wizard' && (
-                <WizardSection
-                  overview={overview}
-                  onConfigUpdated={(nextConfig) =>
-                    setOverview((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            config: nextConfig,
-                            setupCompleted: nextConfig.setupCompleted,
-                          }
-                        : prev
-                    )
-                  }
-                  onSyncCompleted={(summary) => {
-                    setOverview((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            lastSyncAt: summary.syncedAt,
-                            lastSyncSummary: summary,
-                            setupCompleted: true,
-                          }
-                        : prev
-                    );
-                    setSyncVersion((v) => v + 1);
-                  }}
-                  onNavigate={handleNavigate}
-                />
-              )}
+                {tab === 'wizard' && (
+                  <WizardSection
+                    overview={overview}
+                    onConfigUpdated={(nextConfig) =>
+                      setOverview((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              config: nextConfig,
+                              setupCompleted: nextConfig.setupCompleted,
+                            }
+                          : prev
+                      )
+                    }
+                    onSyncCompleted={(summary) => {
+                      setOverview((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              lastSyncAt: summary.syncedAt,
+                              lastSyncSummary: summary,
+                              setupCompleted: true,
+                            }
+                          : prev
+                      );
+                      setSyncVersion((v) => v + 1);
+                    }}
+                    onNavigate={handleNavigate}
+                  />
+                )}
 
-              {tab === 'settings' && (
-                <SettingsSection
-                  syncing={syncing}
-                  syncVersion={syncVersion}
-                  onSyncNow={handleSyncNow}
-                  onNavigate={handleNavigate}
-                />
-              )}
-            </Suspense>
+                {tab === 'settings' && (
+                  <SettingsSection
+                    syncing={syncing}
+                    syncVersion={syncVersion}
+                    backLabel={backToLabel}
+                    onSyncNow={handleSyncNow}
+                    onNavigate={handleNavigate}
+                    onBack={() => handleNavigate(returnTab)}
+                    onDirtyChange={handleSettingsDirtyChange}
+                    onDemoDataChanged={() => {
+                      setSyncVersion((v) => v + 1);
+                      void loadOverview(true);
+                    }}
+                  />
+                )}
+              </Suspense>
+            </ErrorBoundary>
           </>
         )}
       </main>

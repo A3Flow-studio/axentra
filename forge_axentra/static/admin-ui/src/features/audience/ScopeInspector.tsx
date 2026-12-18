@@ -60,7 +60,7 @@ export function ScopeInspector({
             variant="secondary"
             size="sm"
             aria-expanded={showLeakSim}
-            aria-controls="scope-leak-sim-panel"
+            aria-controls={showLeakSim ? 'scope-leak-sim-panel' : undefined}
             disabled={blockedForInspected.length === 0}
             onClick={onToggleLeakSim}
           >
@@ -84,7 +84,7 @@ export function ScopeInspector({
             <p className="mt-0.5 text-ax-text-subtle">
               Based on locally synced audience rules, if a user from{' '}
               <strong>{inspectedOrg.name}</strong> opens{' '}
-              <code className="rounded bg-ax-surface px-1.5 py-0.5 font-mono text-ax-text">
+              <code className="rounded-[4px] bg-ax-surface px-1.5 py-0.5 font-mono text-ax-text">
                 {firstBlockedPath}
               </code>{' '}
               (“{blockedForInspected[0].title}”), Axentra returns the exact

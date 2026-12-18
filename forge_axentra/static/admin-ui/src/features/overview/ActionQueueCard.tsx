@@ -60,10 +60,10 @@ export function ActionQueueCard({
   }
 
   return (
-    <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+    <div className="rounded-[6px] border border-ax-border bg-ax-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ax-border px-4 py-3.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] bg-ax-accent-subtle text-ax-accent">
             <IconInbox size={15} />
           </span>
           <div className="min-w-0">
@@ -77,7 +77,7 @@ export function ActionQueueCard({
         <div
           role="tablist"
           aria-label="Action queue views"
-          className="inline-flex rounded-[6px] border border-ax-border bg-ax-subtle p-0.5"
+          className="inline-flex rounded-[4px] border border-ax-border bg-ax-subtle p-0.5"
         >
           <button
             ref={visibilityTabRef}
@@ -91,7 +91,7 @@ export function ActionQueueCard({
             onKeyDown={(e) => handleTabKeyDown(e, 'visibility')}
             className={`inline-flex min-h-7 items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
               activeTab === 'visibility'
-                ? 'bg-ax-surface text-ax-text shadow-[0_1px_2px_rgba(9,30,66,0.08)]'
+                ? 'bg-ax-surface text-ax-text shadow-[var(--ax-shadow-control)]'
                 : 'text-ax-text-subtle hover:text-ax-text'
             }`}
           >
@@ -119,7 +119,7 @@ export function ActionQueueCard({
             onKeyDown={(e) => handleTabKeyDown(e, 'gaps')}
             className={`inline-flex min-h-7 items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
               activeTab === 'gaps'
-                ? 'bg-ax-surface text-ax-text shadow-[0_1px_2px_rgba(9,30,66,0.08)]'
+                ? 'bg-ax-surface text-ax-text shadow-[var(--ax-shadow-control)]'
                 : 'text-ax-text-subtle hover:text-ax-text'
             }`}
           >
@@ -158,7 +158,7 @@ export function ActionQueueCard({
             </div>
           ) : (
             <div className="space-y-2.5">
-              {orphanLabels.slice(0, MAX_INLINE_ITEMS).map((label) => (
+              {uncoveredOrphanLabels.slice(0, MAX_INLINE_ITEMS).map((label) => (
                 <div
                   key={label}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg/70 px-3.5 py-2.5"
@@ -168,7 +168,7 @@ export function ActionQueueCard({
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-ax-text">
                         Unmatched Confluence label{' '}
-                        <code className="rounded bg-ax-surface px-1.5 py-0.5 font-mono text-[11px] text-ax-danger-text">
+                        <code className="rounded-[4px] bg-ax-surface px-1.5 py-0.5 font-mono text-[11px] text-ax-danger-text">
                           {label}
                         </code>
                       </div>
@@ -187,14 +187,14 @@ export function ActionQueueCard({
                 </div>
               ))}
 
-              {orphanLabels.length > MAX_INLINE_ITEMS && (
+              {uncoveredOrphanLabels.length > MAX_INLINE_ITEMS && (
                 <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => onNavigate('audience', { audienceSubTab: 'rules' })}
                     className="min-h-6 rounded-[4px] px-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                   >
-                    View all {orphanLabels.length} unmatched labels in Audience →
+                    View all {uncoveredOrphanLabels.length} unmatched labels in Audience →
                   </button>
                 </div>
               )}
@@ -209,7 +209,7 @@ export function ActionQueueCard({
                       <span className="truncate text-sm font-medium text-ax-text">
                         {article.title}
                       </span>
-                      <AudienceBadge label="Hidden (default deny)" tone="warning" />
+                      <AudienceBadge label="Hidden · Unlabeled" tone="warning" />
                     </div>
                     <p className="mt-0.5 text-xs text-ax-text-subtle">
                       Missing <code className="font-mono">aud-all</code> or{' '}
@@ -224,8 +224,9 @@ export function ActionQueueCard({
                           href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
+                          aria-label={`Open ${article.title} in Confluence`}
                           onClick={(e) => openExternalUrl(e, safeUrl)}
-                          className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-ax-border bg-ax-surface px-2.5 text-xs font-medium text-ax-text hover:bg-ax-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                          className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-xs font-medium text-ax-text hover:bg-ax-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                         >
                           <span>Open in Confluence</span>
                           <IconExternalLink size={12} />
@@ -307,9 +308,7 @@ export function ActionQueueCard({
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-full bg-ax-accent-subtle px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ax-accent">
-                      {q.count}× asked
-                    </span>
+                    <AudienceBadge label={`${q.count}× asked`} tone="info" />
                     <span className="text-sm font-medium text-ax-text">
                       {q.normalizedQuestion}
                     </span>
@@ -319,7 +318,7 @@ export function ActionQueueCard({
                     {q.orgs.map((org) => (
                       <span
                         key={org}
-                        className="rounded bg-ax-surface px-1.5 py-0.5 text-[11px] font-medium text-ax-text-subtle ring-1 ring-ax-border"
+                        className="rounded-[4px] bg-ax-surface px-1.5 py-0.5 text-[11px] font-medium text-ax-text-subtle ring-1 ring-ax-border"
                       >
                         {org}
                       </span>
@@ -333,10 +332,11 @@ export function ActionQueueCard({
                       href={safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      aria-label={`Write Confluence page for ${q.normalizedQuestion}`}
                       onClick={(e) => openExternalUrl(e, safeUrl)}
-                      className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-ax-border bg-ax-surface px-2.5 text-xs font-medium text-ax-accent hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                      className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-xs font-medium text-ax-accent hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                     >
-                      <span>Draft page</span>
+                      <span>Write page in Confluence</span>
                       <IconExternalLink size={12} />
                     </a>
                   ) : null;

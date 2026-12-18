@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Button } from './Button';
 import { IconAlert } from './Icons';
 
@@ -8,6 +9,7 @@ interface InlineConfirmBarProps {
   cancelLabel?: string;
   confirmVariant?: 'primary' | 'danger';
   busy?: boolean;
+  autoFocus?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -22,13 +24,23 @@ export function InlineConfirmBar({
   cancelLabel = 'Cancel',
   confirmVariant = 'primary',
   busy = false,
+  autoFocus = true,
   onConfirm,
   onCancel,
 }: InlineConfirmBarProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    containerRef.current?.focus({ preventScroll: false });
+  }, [autoFocus]);
+
   return (
     <div
+      ref={containerRef}
+      tabIndex={-1}
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-ax-warning-border bg-ax-warning-bg px-3.5 py-2.5 text-xs text-ax-text"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-warning-border bg-ax-warning-bg px-3.5 py-2.5 text-xs text-ax-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
     >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
         <IconAlert size={16} className="mt-0.5 shrink-0 text-ax-warning-text" />

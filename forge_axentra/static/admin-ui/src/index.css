@@ -12,12 +12,11 @@
   --ax-disabled-text: #626F86;
 
   --ax-border: #DFE1E6;
-  --ax-border-subtle: #EBECF0;
   --ax-border-control: #758195;
 
   --ax-text: #172B4D;
   --ax-text-subtle: #44546F;
-  --ax-text-subtlest: #626F86;
+  --ax-text-subtlest: #5B687E;
 
   --ax-accent: #0C66E4;
   --ax-accent-hover: #0055CC;
@@ -25,11 +24,11 @@
   --ax-accent-subtle: #E9F2FF;
   --ax-accent-border: #CCE0FF;
   --ax-info-text: #0055CC;
+  --ax-on-accent: #FFFFFF;
 
-  --ax-brand-navy: #051B3E;
+  --ax-brand-mark: #051B3E;
   --ax-brand-cyan: #06BBD6;
-  --ax-dock-text: #85B8FF;
-  --ax-dock-muted: #B3BAC5;
+  --ax-shadow-control: 0 1px 2px rgba(9, 30, 66, 0.08);
 
   --ax-success-bg: #DCFFF1;
   --ax-success-text: #216E4E;
@@ -45,9 +44,9 @@
   --ax-danger-bg: #FFECEB;
   --ax-danger-text: #AE2E24;
   --ax-danger-border: #FFD5D2;
+  --ax-on-danger: #FFFFFF;
 
-  --ax-chart-ai: #0C66E4;
-  --ax-chart-unresolved: #388BFF;
+  --ax-chart-unresolved: #758195;
   --ax-chart-jsm: #B65C02;
   --ax-chart-unlabeled: #946F00;
   --ax-chart-warning: #C25100;
@@ -66,7 +65,6 @@ html.dark {
   --ax-disabled-text: #738496;
 
   --ax-border: #38414A;
-  --ax-border-subtle: #2C333A;
   --ax-border-control: #738496;
 
   --ax-text: #DEE4EA;
@@ -79,11 +77,11 @@ html.dark {
   --ax-accent-subtle: #1C2B41;
   --ax-accent-border: #09326C;
   --ax-info-text: #85B8FF;
+  --ax-on-accent: #1D2125;
 
-  --ax-brand-navy: #051B3E;
+  --ax-brand-mark: #DEE4EA;
   --ax-brand-cyan: #06BBD6;
-  --ax-dock-text: #85B8FF;
-  --ax-dock-muted: #B6C2CF;
+  --ax-shadow-control: 0 1px 2px rgba(0, 0, 0, 0.35);
 
   --ax-success-bg: #1C3329;
   --ax-success-text: #7EE2B8;
@@ -99,9 +97,9 @@ html.dark {
   --ax-danger-bg: #42221F;
   --ax-danger-text: #FD9891;
   --ax-danger-border: #AE2E24;
+  --ax-on-danger: #1D2125;
 
-  --ax-chart-ai: #579DFF;
-  --ax-chart-unresolved: #1D7AFC;
+  --ax-chart-unresolved: #9FADBC;
   --ax-chart-jsm: #FEA362;
   --ax-chart-unlabeled: #E2B203;
   --ax-chart-warning: #FEA362;
@@ -118,7 +116,6 @@ html.dark {
   --color-ax-disabled-bg: var(--ax-disabled-bg);
   --color-ax-disabled-text: var(--ax-disabled-text);
   --color-ax-border: var(--ax-border);
-  --color-ax-border-subtle: var(--ax-border-subtle);
   --color-ax-border-control: var(--ax-border-control);
   --color-ax-text: var(--ax-text);
   --color-ax-text-subtle: var(--ax-text-subtle);
@@ -129,10 +126,8 @@ html.dark {
   --color-ax-accent-subtle: var(--ax-accent-subtle);
   --color-ax-accent-border: var(--ax-accent-border);
   --color-ax-info-text: var(--ax-info-text);
-  --color-ax-brand-navy: var(--ax-brand-navy);
-  --color-ax-brand-cyan: var(--ax-brand-cyan);
-  --color-ax-dock-text: var(--ax-dock-text);
-  --color-ax-dock-muted: var(--ax-dock-muted);
+  --color-ax-on-accent: var(--ax-on-accent);
+  --color-ax-brand-mark: var(--ax-brand-mark);
   --color-ax-success-bg: var(--ax-success-bg);
   --color-ax-success-text: var(--ax-success-text);
   --color-ax-success-border: var(--ax-success-border);
@@ -145,7 +140,7 @@ html.dark {
   --color-ax-danger-bg: var(--ax-danger-bg);
   --color-ax-danger-text: var(--ax-danger-text);
   --color-ax-danger-border: var(--ax-danger-border);
-  --color-ax-chart-ai: var(--ax-chart-ai);
+  --color-ax-on-danger: var(--ax-on-danger);
   --color-ax-chart-unresolved: var(--ax-chart-unresolved);
   --color-ax-chart-jsm: var(--ax-chart-jsm);
   --color-ax-chart-unlabeled: var(--ax-chart-unlabeled);
@@ -167,6 +162,17 @@ html.dark {
     color: var(--ax-text);
   }
 
+  ::selection {
+    background-color: var(--ax-accent-subtle);
+    color: var(--ax-text);
+  }
+
+  input,
+  select,
+  textarea {
+    caret-color: var(--ax-accent);
+  }
+
   button,
   a,
   input,
@@ -184,19 +190,4 @@ html.dark {
       scroll-behavior: auto !important;
     }
   }
-}
-
-@keyframes ax-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.ax-enter {
-  animation: ax-fade-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }

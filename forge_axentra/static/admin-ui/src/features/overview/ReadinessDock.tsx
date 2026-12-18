@@ -39,7 +39,7 @@ export function ReadinessDock({
   onNavigate,
 }: ReadinessDockProps) {
   const [copied, setCopied] = useState(false);
-  const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!copied) return;
@@ -89,7 +89,6 @@ export function ReadinessDock({
   const radius = 17;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - (pct / 100) * circumference;
-  const isExpanded = pct < 100 || detailsExpanded;
 
   const totalArticles = Math.max(1, articles.length);
   const portalPath = `/portal/${overview.config.slug}`;
@@ -98,41 +97,29 @@ export function ReadinessDock({
   const visibleOrgs = orgs.slice(0, 5);
 
   async function handleCopyUrl() {
+    setCopyError(null);
     try {
       await navigator.clipboard.writeText(portalUrl);
       setCopied(true);
     } catch {
       setCopied(false);
+      setCopyError('Clipboard unavailable here. Copy the portal path manually.');
     }
   }
 
   return (
-    <aside aria-label="Portal readiness dock" className="space-y-4">
-      {/* 1. Readiness Progress Dock */}
-      <div className="ax-enter overflow-hidden rounded-[6px] border border-ax-border bg-ax-surface shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
-        <div className="flex items-center justify-between gap-3 bg-ax-brand-navy px-4 py-3.5 text-white">
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-ax-dock-text">Readiness dock</div>
-            <h2 className="mt-0.5 text-sm font-semibold">
-              {pct === 100 ? 'Portal ready' : 'Portal launch checklist'}
-            </h2>
-            <div className="mt-0.5 text-[11px] text-ax-dock-muted tabular-nums">
-              {completedCount} of {steps.length} checks complete
+    <aside aria-label="Portal readiness & scope summary" className="space-y-4">
+      {/* 1. Portal Launch Checklist — shown only while setup/guard checks remain incomplete */}
+      {pct < 100 && (
+        <div className="overflow-hidden rounded-[6px] border border-ax-border bg-ax-surface">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ax-border bg-ax-subtle px-4 py-3 text-ax-text">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold">Portal launch checklist</h2>
+              <div className="mt-0.5 text-[11px] tabular-nums text-ax-text-subtle">
+                {completedCount} of {steps.length} checks complete
+              </div>
             </div>
-          </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            {pct === 100 && (
-              <button
-                type="button"
-                aria-expanded={detailsExpanded}
-                aria-controls="readiness-checklist-body"
-                onClick={() => setDetailsExpanded((prev) => !prev)}
-                className="min-h-7 rounded-[4px] border border-white/25 px-2 py-1 text-[11px] font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                {detailsExpanded ? 'Hide details' : 'Show details'}
-              </button>
-            )}
             <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
               <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" className="-rotate-90">
                 <circle
@@ -140,7 +127,7 @@ export function ReadinessDock({
                   cy="22"
                   r={radius}
                   fill="none"
-                  stroke="rgba(255,255,255,0.18)"
+                  stroke="var(--ax-sunken)"
                   strokeWidth="4"
                 />
                 <circle
@@ -148,20 +135,20 @@ export function ReadinessDock({
                   cy="22"
                   r={radius}
                   fill="none"
-                  stroke="var(--ax-brand-cyan)"
+                  stroke="var(--ax-accent)"
                   strokeWidth="4"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
                   strokeDashoffset={dashOffset}
-                  className="transition-[stroke-dashoffset] duration-300"
+                  className="transition-[stroke-dashoffset] duration-200"
                 />
               </svg>
-              <span className="absolute text-[11px] font-semibold tabular-nums">{pct}%</span>
+              <span className="absolute text-[11px] font-semibold tabular-nums text-ax-text">
+                {pct}%
+              </span>
             </div>
           </div>
-        </div>
 
-        {isExpanded && (
           <ul id="readiness-checklist-body" className="divide-y divide-ax-sunken px-4 py-1">
             {steps.map((step) => (
               <li key={step.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
@@ -189,19 +176,11 @@ export function ReadinessDock({
               </li>
             ))}
           </ul>
-        )}
-
-        <div className="border-t border-ax-sunken bg-ax-subtle px-4 py-2.5 text-xs">
-          <span className="tabular-nums text-ax-text-subtle">
-            {hasSynced
-              ? `Last sync ${formatShortDateTime(overview.lastSyncAt)} · Auto-syncs hourly`
-              : 'No sync recorded yet · Auto-syncs hourly'}
-          </span>
         </div>
-      </div>
+      )}
 
       {/* 2. Organization Scope Snapshot */}
-      <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+      <div className="rounded-[6px] border border-ax-border bg-ax-surface p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ax-text-subtle">
             Organization scope
@@ -229,7 +208,7 @@ export function ReadinessDock({
                         {initial}
                       </span>
                       <span className="truncate font-medium text-ax-text">{org.name}</span>
-                      <code className="shrink-0 rounded bg-ax-subtle px-1.5 py-0.5 font-mono text-[10px] text-ax-text-subtle ring-1 ring-ax-border">
+                      <code className="shrink-0 rounded-[4px] bg-ax-subtle px-1.5 py-0.5 font-mono text-[10px] text-ax-text-subtle ring-1 ring-ax-border">
                         aud-org-{org.code}
                       </code>
                     </div>
@@ -237,9 +216,16 @@ export function ReadinessDock({
                       {org.visibleArticleCount} pages
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-ax-sunken">
+                  <div
+                    role="progressbar"
+                    aria-valuenow={ratio}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${org.name} visible page coverage`}
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-ax-sunken"
+                  >
                     <div
-                      className="h-full rounded-full bg-ax-accent transition-[width] duration-300"
+                      className="h-full rounded-full bg-ax-accent transition-[width] duration-200"
                       style={{ width: `${ratio}%` }}
                     />
                   </div>
@@ -265,19 +251,23 @@ export function ReadinessDock({
         </div>
       </div>
 
-      {/* 3. Portal Endpoint & Environment */}
-      <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+      {/* 3. Portal Endpoint & Sync Status */}
+      <div className="rounded-[6px] border border-ax-border bg-ax-surface p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ax-text-subtle">
             Portal endpoint
           </h2>
           <AudienceBadge
-            label={source === 'remote' ? 'Forge Remote' : 'Mock preview'}
+            label={source === 'remote' ? 'Connected' : 'Sample mode'}
             tone={source === 'remote' ? 'success' : 'neutral'}
           />
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-[6px] border border-ax-border bg-ax-subtle px-2.5 py-1.5">
+        <span className="sr-only" role="status" aria-live="polite">
+          {copied ? 'Portal URL copied to clipboard.' : copyError ?? ''}
+        </span>
+
+        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-[4px] border border-ax-border bg-ax-subtle px-2.5 py-1.5">
           <code className="min-w-0 truncate font-mono text-xs text-ax-text" title={portalUrl}>
             {portalPath}
           </code>
@@ -285,7 +275,7 @@ export function ReadinessDock({
             variant="subtle"
             size="sm"
             onClick={() => void handleCopyUrl()}
-            aria-label="Copy portal URL"
+            aria-label={copied ? 'Portal URL copied' : 'Copy portal URL'}
             className="h-7 shrink-0 px-2 text-xs"
           >
             {copied ? (
@@ -302,9 +292,20 @@ export function ReadinessDock({
           </Button>
         </div>
 
-        <div className="mt-2.5 text-xs text-ax-text-subtle">
-          <span className="block truncate" title={overview.config.portalTitle}>
+        {copyError && (
+          <p role="alert" className="mt-1.5 text-[11px] text-ax-danger-text">
+            {copyError}
+          </p>
+        )}
+
+        <div className="mt-2.5 space-y-1 border-t border-ax-sunken pt-2.5 text-xs text-ax-text-subtle">
+          <span className="block truncate font-medium text-ax-text" title={overview.config.portalTitle}>
             {overview.config.portalTitle}
+          </span>
+          <span className="block text-[11px] tabular-nums text-ax-text-subtlest">
+            {hasSynced
+              ? `Last sync ${formatShortDateTime(overview.lastSyncAt)} · Auto-syncs hourly`
+              : 'No sync recorded yet · Auto-syncs hourly'}
           </span>
         </div>
       </div>

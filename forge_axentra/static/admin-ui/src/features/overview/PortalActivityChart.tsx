@@ -41,9 +41,11 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
     setHoveredIndex(null);
   }, [series]);
 
-  const activeIndex = hoveredIndex ?? selectedIndex;
+  const pinnedSafeIndex = Math.min(selectedIndex, Math.max(0, series.length - 1));
+  const activeIndex = hoveredIndex ?? pinnedSafeIndex;
   const safeIndex = Math.min(activeIndex, Math.max(0, series.length - 1));
   const selected = series[safeIndex];
+  const pinnedSelected = series[pinnedSafeIndex];
 
   const maxValue = useMemo(() => {
     const values = series.map((d) => {
@@ -55,12 +57,15 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
   }, [series, filter]);
 
   const yTicks = useMemo(
-    () => [
-      maxValue,
-      Math.round(maxValue * 0.67),
-      Math.round(maxValue * 0.33),
-      0,
-    ],
+    () =>
+      Array.from(
+        new Set([
+          maxValue,
+          Math.round(maxValue * 0.67),
+          Math.round(maxValue * 0.33),
+          0,
+        ])
+      ),
     [maxValue]
   );
 
@@ -70,11 +75,11 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
       : 0;
 
   return (
-    <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)] sm:p-5">
+    <div className="rounded-[6px] border border-ax-border bg-ax-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
+            <span className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-ax-accent-subtle text-ax-accent">
               <IconTrendingUp size={15} />
             </span>
             <h2 className="text-sm font-semibold text-ax-text">
@@ -82,14 +87,14 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
             </h2>
           </div>
           <p className="mt-1 text-xs text-ax-text-subtle">
-            7-day breakdown of client questions resolved from Confluence vs. escalated to JSM.
+            7-day breakdown of client questions resolved from Confluence vs. escalated to JSM (UTC).
           </p>
         </div>
 
         <div
           role="group"
           aria-label="Filter portal activity series"
-          className="inline-flex rounded-[6px] border border-ax-border bg-ax-subtle p-0.5"
+          className="inline-flex rounded-[4px] border border-ax-border bg-ax-subtle p-0.5"
         >
           {(
             [
@@ -107,7 +112,7 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
                 onClick={() => setFilter(opt.key)}
                 className={`min-h-7 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
                   active
-                    ? 'bg-ax-surface text-ax-text shadow-[0_1px_2px_rgba(9,30,66,0.08)]'
+                    ? 'bg-ax-surface text-ax-text shadow-[var(--ax-shadow-control)]'
                     : 'text-ax-text-subtle hover:text-ax-text'
                 }`}
               >
@@ -124,15 +129,20 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
         </div>
       ) : (
         <>
+          {pinnedSelected && (
+            <span className="sr-only" role="status" aria-live="polite">
+              {`${pinnedSelected.day} ${formatShortDateUtc(pinnedSelected.date)}: ${pinnedSelected.questions} questions, ${pinnedSelected.answeredByAi} AI resolved, ${pinnedSelected.jsmRequests} JSM tickets.`}
+            </span>
+          )}
+
           {/* Selected Day Readout Strip */}
           {selected && (
-            <div
-              aria-live="polite"
-              className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-ax-border bg-ax-subtle px-3 py-2 text-xs"
-            >
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-ax-border bg-ax-subtle px-3 py-2 text-xs">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-ax-text">{selected.day}</span>
-                <span className="text-ax-text-subtlest">({formatShortDateUtc(selected.date)})</span>
+                <span className="text-ax-text-subtlest">
+                  ({formatShortDateUtc(selected.date)} UTC)
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-4 tabular-nums">
                 <span className="text-ax-text-subtle">
@@ -157,8 +167,8 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
               aria-hidden="true"
               className="flex w-7 shrink-0 flex-col justify-between pb-7 pt-2 text-right text-[10px] tabular-nums text-ax-text-subtlest"
             >
-              {yTicks.map((tick, idx) => (
-                <span key={`${idx}-${tick}`}>{tick}</span>
+              {yTicks.map((tick) => (
+                <span key={tick}>{tick}</span>
               ))}
             </div>
 
@@ -168,7 +178,7 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-0 bottom-7 top-0 flex flex-col justify-between"
                 >
-                  {[0, 1, 2, 3].map((line) => (
+                  {yTicks.map((line) => (
                     <div key={line} className="w-full border-b border-dashed border-ax-sunken" />
                   ))}
                 </div>
@@ -178,7 +188,7 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
                   onMouseLeave={() => setHoveredIndex(null)}
                 >
                   {series.map((point, index) => {
-                    const isPinned = index === Math.min(selectedIndex, series.length - 1);
+                    const isPinned = index === pinnedSafeIndex;
                     const isActive = index === safeIndex;
                     const rawAiPct = Math.round((point.answeredByAi / maxValue) * 100);
                     const aiPct =
@@ -202,10 +212,9 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
                         key={point.date || index}
                         type="button"
                         onMouseEnter={() => setHoveredIndex(index)}
-                        onFocus={() => setSelectedIndex(index)}
                         onClick={() => setSelectedIndex(index)}
                         aria-pressed={isPinned}
-                        aria-label={`${point.day} (${formatShortDateUtc(point.date)}): ${point.questions} questions, ${point.answeredByAi} AI answered, ${point.jsmRequests} JSM requests`}
+                        aria-label={`${point.day} (${formatShortDateUtc(point.date)} UTC): ${point.questions} questions, ${point.answeredByAi} AI answered, ${point.jsmRequests} JSM requests`}
                         className={`group flex flex-col items-center rounded-[6px] px-1 pb-1.5 pt-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
                           isActive ? 'bg-ax-accent-subtle' : 'hover:bg-ax-subtle'
                         }`}
@@ -213,18 +222,18 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
                         <div className="flex h-36 w-full items-end justify-center gap-1 px-1">
                           {(filter === 'all' || filter === 'ai') && (
                             <div
-                              className="flex h-full w-full max-w-[20px] flex-col justify-end"
+                              className="flex h-full w-full max-w-[20px] flex-col justify-end gap-[2px]"
                               title={`${point.answeredByAi} AI resolved / ${point.questions} total`}
                             >
                               {filter === 'all' && remPct > 0 && (
                                 <div
-                                  className="w-full rounded-t-[4px] bg-ax-chart-unresolved transition-[height] duration-300"
+                                  className="w-full rounded-t-[4px] bg-ax-chart-unresolved transition-[height] duration-200"
                                   style={{ height: `${remPct}%` }}
                                 />
                               )}
                               {aiPct > 0 && (
                                 <div
-                                  className={`w-full transition-[height] duration-300 ${
+                                  className={`w-full transition-[height] duration-200 ${
                                     filter === 'ai' || remPct === 0 ? 'rounded-t-[4px]' : ''
                                   } rounded-b-[4px] ${isActive ? 'bg-ax-accent-hover' : 'bg-ax-accent'}`}
                                   style={{ height: `${aiPct}%` }}
@@ -240,7 +249,7 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
                             >
                               {jsmPct > 0 && (
                                 <div
-                                  className="w-full rounded-[4px] bg-ax-chart-jsm transition-[height] duration-300"
+                                  className="w-full rounded-[4px] bg-ax-chart-jsm transition-[height] duration-200"
                                   style={{ height: `${jsmPct}%` }}
                                 />
                               )}

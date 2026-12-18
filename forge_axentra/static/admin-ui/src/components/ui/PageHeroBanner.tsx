@@ -4,9 +4,9 @@ interface PageHeroBannerProps {
   headingId?: string;
   icon: ReactNode;
   title: string;
-  description: string;
+  description: ReactNode;
   actions?: ReactNode;
-  variant?: 'audience' | 'kb' | 'overview';
+  badges?: ReactNode;
 }
 
 export function PageHeroBanner({
@@ -15,6 +15,7 @@ export function PageHeroBanner({
   title,
   description,
   actions,
+  badges,
 }: PageHeroBannerProps) {
   return (
     <div className="rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5">
@@ -24,9 +25,12 @@ export function PageHeroBanner({
             {icon}
           </div>
           <div className="min-w-0">
-            <h1 id={headingId} className="text-lg font-semibold tracking-tight text-ax-text">
-              {title}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 id={headingId} className="text-lg font-semibold tracking-tight text-ax-text">
+                {title}
+              </h1>
+              {badges}
+            </div>
             <p className="mt-0.5 text-xs text-ax-text-subtle">{description}</p>
           </div>
         </div>

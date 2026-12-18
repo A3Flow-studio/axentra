@@ -12,6 +12,7 @@ import {
   IconSparkles,
   IconWizard,
 } from '../../components/ui/Icons';
+import { PageHeroBanner } from '../../components/ui/PageHeroBanner';
 import { SkeletonList } from '../../components/ui/Skeleton';
 import {
   fetchAdminArticles,
@@ -28,10 +29,10 @@ import type {
   DataSourceMode,
   UnansweredQuestionGroup,
 } from '../../types/admin';
+import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 import { ActionQueueCard } from './ActionQueueCard';
 import { PortalActivityChart } from './PortalActivityChart';
 import { ReadinessDock } from './ReadinessDock';
-import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 interface OverviewPageProps {
   overview: AdminOverview;
@@ -136,23 +137,21 @@ export function OverviewPage({
 
   return (
     <section aria-labelledby="overview-heading" className="space-y-5">
-      {/* Compact Control Center Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 shadow-[0_1px_2px_rgba(9,30,66,0.04)] sm:px-5">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 id="overview-heading" className="text-lg font-semibold tracking-tight text-ax-text">
-              Control Center
-            </h1>
+      <PageHeroBanner
+        headingId="overview-heading"
+        icon={<IconShield size={22} />}
+        title="Overview"
+        badges={
+          <>
             <AudienceBadge
               label={hasSynced ? 'Synced' : 'Not synced'}
               tone={hasSynced ? 'success' : 'neutral'}
             />
-            <span className="inline-flex items-center gap-1 rounded-full bg-ax-accent-subtle px-2 py-0.5 text-[11px] font-medium text-ax-accent">
-              <IconShield size={11} />
-              Default-Deny Active
-            </span>
-          </div>
-          <p className="text-xs text-ax-text-subtle">
+            <AudienceBadge label="Default-Deny Active" tone="info" />
+          </>
+        }
+        description={
+          <>
             Confluence{' '}
             <strong className="font-medium text-ax-text">
               {selectedSpace ? `${selectedSpace.name} (${selectedSpace.key})` : overview.config.kbSpaceId}
@@ -161,28 +160,29 @@ export function OverviewPage({
             <strong className="font-medium text-ax-text">
               {selectedProject ? `${selectedProject.name} (${selectedProject.key})` : overview.config.jsmProjectKey}
             </strong>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onNavigate('audience', { audienceSubTab: 'preview' })}
-          >
-            <IconEye size={14} />
-            <span>Preview as client</span>
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => onNavigate('wizard')}>
-            <IconWizard size={14} />
-            <span>Setup wizard</span>
-          </Button>
-          <Button variant="primary" size="sm" disabled={syncing} onClick={onSyncNow}>
-            <IconRefresh size={14} className={syncing ? 'animate-spin' : ''} />
-            <span>{syncing ? 'Synchronizing…' : 'Sync now'}</span>
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onNavigate('audience', { audienceSubTab: 'preview' })}
+            >
+              <IconEye size={14} />
+              <span>Preview as client</span>
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => onNavigate('wizard')}>
+              <IconWizard size={14} />
+              <span>Setup wizard</span>
+            </Button>
+            <Button variant="primary" size="sm" disabled={syncing} onClick={onSyncNow}>
+              <IconRefresh size={14} className={syncing ? 'animate-spin' : ''} />
+              <span>{syncing ? 'Synchronizing…' : 'Sync now'}</span>
+            </Button>
+          </>
+        }
+      />
 
       {/* Conditional Setup Banner */}
       {!overview.setupCompleted && (
@@ -222,12 +222,12 @@ export function OverviewPage({
               sync.
             </p>
           )}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             {/* 1. AI Deflection Rate */}
-            <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+            <div className="rounded-[6px] border border-ax-border bg-ax-surface p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-ax-text-subtle">AI Deflection Rate</span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
+                <span className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-ax-accent-subtle text-ax-accent">
                   <IconSparkles size={14} />
                 </span>
               </div>
@@ -258,7 +258,7 @@ export function OverviewPage({
             </div>
 
             {/* 2. Portal Questions (7d) */}
-            <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+            <div className="rounded-[6px] border border-ax-border bg-ax-surface p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-ax-text-subtle">Portal Questions (7d)</span>
                 <span className="rounded-full bg-ax-warning-bg px-2 py-0.5 text-[11px] font-medium tabular-nums text-ax-warning-text">
@@ -293,8 +293,8 @@ export function OverviewPage({
             {/* 3. Visible KB Coverage */}
             <button
               type="button"
-              onClick={() => onNavigate('kb')}
-              className="ax-enter group rounded-[6px] border border-ax-border bg-ax-surface p-4 text-left shadow-[0_1px_2px_rgba(9,30,66,0.04)] transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+              onClick={() => onNavigate('kb', { kbStatusFilter: 'all' })}
+              className="group rounded-[6px] border border-ax-border bg-ax-surface p-4 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-ax-text-subtle">Visible KB Coverage</span>
@@ -305,7 +305,7 @@ export function OverviewPage({
                   {visibleCount}
                   <span className="text-sm font-normal text-ax-text-subtlest">/{totalArticles}</span>
                 </div>
-                <span className="text-xs font-medium text-ax-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                <span className="text-xs font-medium text-ax-accent transition-transform group-hover:translate-x-0.5">
                   Manage →
                 </span>
               </div>
@@ -331,8 +331,8 @@ export function OverviewPage({
             {/* 4. Client Organizations */}
             <button
               type="button"
-              onClick={() => onNavigate('audience')}
-              className="ax-enter group rounded-[6px] border border-ax-border bg-ax-surface p-4 text-left shadow-[0_1px_2px_rgba(9,30,66,0.04)] transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+              onClick={() => onNavigate('audience', { audienceSubTab: 'rules' })}
+              className="group rounded-[6px] border border-ax-border bg-ax-surface p-4 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-ax-text-subtle">Client Organizations</span>
@@ -347,15 +347,20 @@ export function OverviewPage({
                     {totalMembers} total members
                   </div>
                 </div>
-                <div className="flex -space-x-1.5" aria-hidden="true">
-                  {orgs.slice(0, 4).map((org) => (
-                    <span
-                      key={org.id}
-                      className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-ax-surface bg-ax-accent-subtle text-[11px] font-semibold text-ax-accent"
-                    >
-                      {org.name.trim().charAt(0).toUpperCase() || 'O'}
-                    </span>
-                  ))}
+                <div className="flex flex-col items-end gap-1">
+                  <div className="flex -space-x-1.5" aria-hidden="true">
+                    {orgs.slice(0, 4).map((org) => (
+                      <span
+                        key={org.id}
+                        className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-ax-surface bg-ax-accent-subtle text-[11px] font-semibold text-ax-accent"
+                      >
+                        {org.name.trim().charAt(0).toUpperCase() || 'O'}
+                      </span>
+                    ))}
+                  </div>
+                  <span className="text-xs font-medium text-ax-accent transition-transform group-hover:translate-x-0.5">
+                    Inspect →
+                  </span>
                 </div>
               </div>
             </button>
@@ -375,7 +380,7 @@ export function OverviewPage({
               />
 
               {/* Top Articles by Organization */}
-              <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+              <div className="rounded-[6px] border border-ax-border bg-ax-surface">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ax-border px-4 py-3.5 sm:px-5">
                   <div>
                     <h2 className="text-sm font-semibold text-ax-text">
@@ -419,33 +424,43 @@ export function OverviewPage({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-ax-sunken">
-                        {stats.topArticlesByOrg.map((item) => (
-                          <tr key={item.id} className="hover:bg-ax-subtle">
-                            <td className="px-4 py-2.5 font-medium text-ax-text sm:px-5">
-                              {item.title}
-                            </td>
-                            <td className="px-3 py-2.5">
-                              <AudienceBadge
-                                label={item.orgName}
-                                tone={item.orgCode === 'all' ? 'success' : 'neutral'}
-                              />
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-medium tabular-nums text-ax-text">
-                              {item.views}
-                            </td>
-                            <td className="px-4 py-2.5 sm:px-5">
-                              <div className="flex items-center gap-2">
-                                <div className="h-1.5 w-16 overflow-hidden rounded-full bg-ax-sunken">
+                        {stats.topArticlesByOrg.map((item) => {
+                          const helpfulPct = Math.min(100, Math.max(0, item.helpfulRate));
+                          return (
+                            <tr key={item.id} className="hover:bg-ax-subtle">
+                              <td className="px-4 py-2.5 font-medium text-ax-text sm:px-5">
+                                {item.title}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <AudienceBadge
+                                  label={item.orgName}
+                                  tone={item.orgCode === 'all' ? 'success' : 'info'}
+                                />
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-medium tabular-nums text-ax-text">
+                                {item.views}
+                              </td>
+                              <td className="px-4 py-2.5 sm:px-5">
+                                <div className="flex items-center gap-2">
                                   <div
-                                    className="h-full rounded-full bg-ax-success-text"
-                                    style={{ width: `${Math.min(100, Math.max(0, item.helpfulRate))}%` }}
-                                  />
+                                    role="progressbar"
+                                    aria-valuenow={helpfulPct}
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                    aria-label={`${item.title} helpfulness`}
+                                    className="h-1.5 w-16 overflow-hidden rounded-full bg-ax-sunken"
+                                  >
+                                    <div
+                                      className="h-full rounded-full bg-ax-success-text"
+                                      style={{ width: `${helpfulPct}%` }}
+                                    />
+                                  </div>
+                                  <span className="tabular-nums text-ax-text-subtle">{helpfulPct}%</span>
                                 </div>
-                                <span className="tabular-nums text-ax-text-subtle">{item.helpfulRate}%</span>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -453,7 +468,7 @@ export function OverviewPage({
               </div>
             </div>
 
-            {/* Right (4 cols): Progress Dock */}
+            {/* Right (4 cols): Scope & Endpoint Summary */}
             <div className="min-w-0 lg:col-span-4">
               <ReadinessDock
                 overview={overview}

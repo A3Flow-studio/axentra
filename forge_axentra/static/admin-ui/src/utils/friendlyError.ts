@@ -37,7 +37,7 @@ export function getFriendlyErrorMessage(
 ): string {
   if (
     (typeof navigator !== 'undefined' && navigator.onLine === false) ||
-    err instanceof TypeError
+    (err instanceof TypeError && /fetch|network|load failed/i.test(err.message))
   ) {
     return 'Unable to connect right now. Check your internet connection and try again.';
   }

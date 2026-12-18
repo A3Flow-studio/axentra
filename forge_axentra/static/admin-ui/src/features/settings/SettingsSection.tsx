@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { IconAlert, IconRefresh, IconShield } from '../../components/ui/Icons';
 import { InlineConfirmBar } from '../../components/ui/InlineConfirmBar';
@@ -17,15 +17,23 @@ import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 interface SettingsSectionProps {
   syncing: boolean;
   syncVersion?: number;
+  backLabel?: string;
   onSyncNow: () => Promise<SyncSummary | null>;
   onNavigate: AdminNavigateFn;
+  onBack?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  onDemoDataChanged?: () => void;
 }
 
 export function SettingsSection({
   syncing,
   syncVersion = 0,
+  backLabel = 'Back to overview',
   onSyncNow,
   onNavigate,
+  onBack,
+  onDirtyChange,
+  onDemoDataChanged,
 }: SettingsSectionProps) {
   const [settings, setSettings] = useState<AdminSettings | null>(null);
   const [savedSettings, setSavedSettings] = useState<AdminSettings | null>(null);
@@ -39,6 +47,33 @@ export function SettingsSection({
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const mountedRef = useRef(true);
+  const dirtyRef = useRef(false);
+
+  const assistantDirty = Boolean(
+    savedSettings && settings && settings.assistantEnabled !== savedSettings.assistantEnabled
+  );
+  const hasUnsavedChanges = Boolean(
+    savedSettings &&
+      settings &&
+      (assistantDirty ||
+        settings.defaultLanguage !== savedSettings.defaultLanguage ||
+        dailyAiLimitInput.trim() !== String(savedSettings.dailyAiLimit))
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      onDirtyChange?.(false);
+    };
+  }, [onDirtyChange]);
+
+  useEffect(() => {
+    dirtyRef.current = hasUnsavedChanges;
+    onDirtyChange?.(hasUnsavedChanges);
+  }, [hasUnsavedChanges, onDirtyChange]);
 
   useEffect(() => {
     let active = true;
@@ -62,7 +97,40 @@ export function SettingsSection({
     return () => {
       active = false;
     };
-  }, [reloadKey, syncVersion]);
+  }, [reloadKey]);
+
+  useEffect(() => {
+    if (syncVersion === 0) return;
+    let active = true;
+    fetchAdminSettings()
+      .then(({ data }) => {
+        if (!active) return;
+        setSavedSettings(data);
+        if (!dirtyRef.current) {
+          setSettings(data);
+          setDailyAiLimitInput(String(data.dailyAiLimit));
+        } else {
+          setSettings((prev) =>
+            prev ? { ...prev, lastSyncAt: data.lastSyncAt, demoDataLoaded: data.demoDataLoaded } : data
+          );
+        }
+      })
+      .catch(() => {
+        // Keep current form state if background metadata refresh fails
+      });
+    return () => {
+      active = false;
+    };
+  }, [syncVersion]);
+
+  function handleDiscard() {
+    if (!savedSettings) return;
+    setSettings(savedSettings);
+    setDailyAiLimitInput(String(savedSettings.dailyAiLimit));
+    setLimitError(null);
+    setErrorMessage(null);
+    setStatusMessage(null);
+  }
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
@@ -85,14 +153,19 @@ export function SettingsSection({
         defaultLanguage: settings.defaultLanguage,
         dailyAiLimit: parsedLimit,
       });
+      if (!mountedRef.current) return;
       setSettings(data);
       setSavedSettings(data);
       setDailyAiLimitInput(String(data.dailyAiLimit));
       setStatusMessage('Settings saved.');
     } catch (err) {
-      setErrorMessage(getFriendlyErrorMessage(err, 'settings'));
+      if (mountedRef.current) {
+        setErrorMessage(getFriendlyErrorMessage(err, 'settings'));
+      }
     } finally {
-      setSaving(false);
+      if (mountedRef.current) {
+        setSaving(false);
+      }
     }
   }
 
@@ -101,7 +174,7 @@ export function SettingsSection({
     setStatusMessage(null);
     setErrorMessage(null);
     const data = await onSyncNow();
-    if (data) {
+    if (data && mountedRef.current) {
       setSettings((prev) => (prev ? { ...prev, lastSyncAt: data.syncedAt } : prev));
       setSavedSettings((prev) => (prev ? { ...prev, lastSyncAt: data.syncedAt } : prev));
       setStatusMessage(
@@ -115,15 +188,25 @@ export function SettingsSection({
     setStatusMessage(null);
     setErrorMessage(null);
     try {
-      const { data } = await loadDemoDataRemote();
+      await loadDemoDataRemote();
+      if (!mountedRef.current) return;
+      const syncedAt = new Date().toISOString();
       setSettings((prev) =>
-        prev ? { ...prev, demoDataLoaded: true, lastSyncAt: new Date().toISOString() } : prev
+        prev ? { ...prev, demoDataLoaded: true, lastSyncAt: syncedAt } : prev
       );
-      setStatusMessage(data.message);
+      setSavedSettings((prev) =>
+        prev ? { ...prev, demoDataLoaded: true, lastSyncAt: syncedAt } : prev
+      );
+      setStatusMessage('Sample demo data loaded.');
+      onDemoDataChanged?.();
     } catch (err) {
-      setErrorMessage(getFriendlyErrorMessage(err, 'demo'));
+      if (mountedRef.current) {
+        setErrorMessage(getFriendlyErrorMessage(err, 'demo'));
+      }
     } finally {
-      setDemoBusy(false);
+      if (mountedRef.current) {
+        setDemoBusy(false);
+      }
     }
   }
 
@@ -133,34 +216,54 @@ export function SettingsSection({
     setStatusMessage(null);
     setErrorMessage(null);
     try {
-      const { data } = await clearDemoDataRemote();
+      await clearDemoDataRemote();
+      if (!mountedRef.current) return;
       setSettings((prev) => (prev ? { ...prev, demoDataLoaded: false } : prev));
-      setStatusMessage(data.message);
+      setSavedSettings((prev) => (prev ? { ...prev, demoDataLoaded: false } : prev));
+      setStatusMessage('Sample demo data cleared. Real customer data was not affected.');
+      onDemoDataChanged?.();
     } catch (err) {
-      setErrorMessage(getFriendlyErrorMessage(err, 'demo'));
+      if (mountedRef.current) {
+        setErrorMessage(getFriendlyErrorMessage(err, 'demo'));
+      }
     } finally {
-      setDemoBusy(false);
+      if (mountedRef.current) {
+        setDemoBusy(false);
+      }
     }
   }
 
+  const handleBackClick = () => {
+    if (onBack) {
+      onBack();
+    } else {
+      onNavigate('overview');
+    }
+  };
+
   if (loading) {
-    return <SkeletonList rows={3} />;
+    return (
+      <>
+        <h1 className="sr-only">Settings</h1>
+        <SkeletonList rows={3} />
+      </>
+    );
   }
 
   if (loadError || !settings) {
     return (
       <section aria-labelledby="settings-heading" className="max-w-3xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 id="settings-heading" className="text-xl font-semibold text-ax-text">
+          <h1 id="settings-heading" className="text-lg font-semibold text-ax-text">
             Settings
           </h1>
-          <Button variant="subtle" size="sm" onClick={() => onNavigate('overview')}>
-            Back to overview
+          <Button variant="subtle" size="sm" onClick={handleBackClick}>
+            {backLabel}
           </Button>
         </div>
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
         >
           <span className="flex items-center gap-2 font-medium">
             <IconAlert size={15} className="shrink-0" />
@@ -175,29 +278,19 @@ export function SettingsSection({
     );
   }
 
-  const assistantDirty = Boolean(
-    savedSettings && settings.assistantEnabled !== savedSettings.assistantEnabled
-  );
-  const hasUnsavedChanges = Boolean(
-    savedSettings &&
-      (assistantDirty ||
-        settings.defaultLanguage !== savedSettings.defaultLanguage ||
-        dailyAiLimitInput.trim() !== String(savedSettings.dailyAiLimit))
-  );
-
   return (
     <section aria-labelledby="settings-heading" className="max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 id="settings-heading" className="text-xl font-semibold text-ax-text">
+          <h1 id="settings-heading" className="text-lg font-semibold text-ax-text">
             Settings
           </h1>
           <p className="mt-0.5 text-sm text-ax-text-subtle">
             Configure assistant behavior, portal defaults, synchronization, and demo data.
           </p>
         </div>
-        <Button variant="subtle" size="sm" onClick={() => onNavigate('overview')}>
-          Back to overview
+        <Button variant="subtle" size="sm" onClick={handleBackClick}>
+          {backLabel}
         </Button>
       </div>
 
@@ -205,7 +298,7 @@ export function SettingsSection({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-[4px] border border-ax-success-border bg-ax-success-bg px-3.5 py-2.5 text-xs text-ax-success-text"
+          className="rounded-[6px] border border-ax-success-border bg-ax-success-bg px-3.5 py-2.5 text-xs text-ax-success-text"
         >
           {statusMessage}
         </div>
@@ -214,7 +307,7 @@ export function SettingsSection({
       {errorMessage && (
         <div
           role="alert"
-          className="rounded-[4px] border border-ax-danger-border bg-ax-danger-bg px-3.5 py-2.5 text-xs text-ax-danger-text"
+          className="rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-3.5 py-2.5 text-xs text-ax-danger-text"
         >
           {errorMessage}
         </div>
@@ -224,7 +317,7 @@ export function SettingsSection({
       <form
         onSubmit={(e) => void handleSave(e)}
         noValidate
-        className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-5"
+        className="space-y-4 rounded-[6px] border border-ax-border bg-ax-surface p-5"
       >
         <div className="flex items-center justify-between gap-4 border-b border-ax-border pb-4">
           <div>
@@ -249,12 +342,12 @@ export function SettingsSection({
             onClick={() =>
               setSettings({ ...settings, assistantEnabled: !settings.assistantEnabled })
             }
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent focus-visible:ring-offset-1 ${
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent focus-visible:ring-offset-1 focus-visible:ring-offset-ax-surface ${
               settings.assistantEnabled ? 'bg-ax-accent' : 'bg-ax-border-control'
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+              className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-ax-on-accent shadow-xs transition-transform ${
                 settings.assistantEnabled ? 'translate-x-5.5' : 'translate-x-0.5'
               }`}
             />
@@ -309,17 +402,22 @@ export function SettingsSection({
         </div>
 
         <div className="flex items-start gap-2.5 rounded-[4px] border border-ax-border bg-ax-subtle p-3 text-xs text-ax-text-subtle">
-          <IconShield size={15} className="mt-0.5 text-ax-accent" />
+          <IconShield size={15} className="mt-0.5 shrink-0 text-ax-accent" />
           <p>
             <strong className="text-ax-text">Privacy notice:</strong> Only article content allowed
-            by the database audience filter for the signed-in client is sent to the external LLM
-            provider. Internal and unlabeled pages are never sent.
+            by the database audience filter for the signed-in client is sent to the configured AI
+            service. Internal and unlabeled pages are never sent.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
           {hasUnsavedChanges && (
-            <span className="text-xs font-medium text-ax-warning-text">Unsaved changes</span>
+            <>
+              <span className="text-xs font-medium text-ax-warning-text">Unsaved changes</span>
+              <Button type="button" variant="subtle" size="sm" disabled={saving} onClick={handleDiscard}>
+                Discard
+              </Button>
+            </>
           )}
           <Button type="submit" disabled={saving}>
             {saving ? 'Saving…' : 'Save changes'}
@@ -328,7 +426,7 @@ export function SettingsSection({
       </form>
 
       {/* Setup, Sync & Demo Data Rows */}
-      <div className="divide-y divide-ax-border rounded-[4px] border border-ax-border bg-ax-surface text-sm">
+      <div className="divide-y divide-ax-border rounded-[6px] border border-ax-border bg-ax-surface text-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div>
             <p className="font-medium text-ax-text">Setup configuration</p>
