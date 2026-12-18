@@ -106,22 +106,22 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F8F9] text-[#172B4D]">
+    <div className="min-h-screen bg-ax-subtle text-ax-text">
       {/* Elevated Native Confluence Application Header (Zero Double Sidebar) */}
-      <header className="border-b border-[#DFE1E6] bg-white">
+      <header className="border-b border-ax-border bg-ax-surface">
         <div className="w-full max-w-[1260px] px-4 pt-3.5 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <BrandMark size={26} />
-              <span className="text-base font-semibold tracking-tight text-[#172B4D]">Axentra</span>
-              <span className="rounded-[4px] bg-[#E9F2FF] px-2 py-0.5 text-[11px] font-medium text-[#0C66E4]">
+              <span className="text-base font-semibold tracking-tight text-ax-text">Axentra</span>
+              <span className="rounded-[4px] bg-ax-accent-subtle px-2 py-0.5 text-[11px] font-medium text-ax-accent">
                 Admin Console
               </span>
             </div>
 
             <div className="flex items-center gap-2.5">
               {overview && (
-                <code className="hidden rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] px-2 py-1 font-mono text-[11px] text-[#44546F] sm:inline-block">
+                <code className="hidden rounded-[4px] border border-ax-border bg-ax-subtle px-2 py-1 font-mono text-[11px] text-ax-text-subtle sm:inline-block">
                   /portal/{overview.config.slug}
                 </code>
               )}
@@ -150,10 +150,10 @@ export function App() {
                   type="button"
                   onClick={() => setTab(key)}
                   aria-current={active ? 'page' : undefined}
-                  className={`-mb-px border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4] ${
+                  className={`-mb-px border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
                     active
-                      ? 'border-[#0C66E4] text-[#0C66E4]'
-                      : 'border-transparent text-[#44546F] hover:text-[#172B4D]'
+                      ? 'border-ax-accent text-ax-accent'
+                      : 'border-transparent text-ax-text-subtle hover:text-ax-text'
                   }`}
                 >
                   {label}
@@ -171,20 +171,20 @@ export function App() {
         ) : remoteError || !overview ? (
           <div
             role="alert"
-            className="mx-auto max-w-2xl rounded-[8px] border border-[#FFD5D2] bg-white p-6 shadow-[0_1px_2px_rgba(9,30,66,0.04)]"
+            className="mx-auto max-w-2xl rounded-[6px] border border-ax-danger-border bg-ax-surface p-6 shadow-[0_1px_2px_rgba(9,30,66,0.04)]"
           >
             <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-[#FFECEB] text-[#AE2E24]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-danger-bg text-ax-danger-text">
                 <IconAlert size={18} />
               </span>
               <div className="space-y-2">
-                <h1 className="text-base font-semibold text-[#172B4D]">
+                <h1 className="text-base font-semibold text-ax-text">
                   Unable to load workspace
                 </h1>
-                <p className="text-xs leading-relaxed text-[#44546F]">
+                <p className="text-xs leading-relaxed text-ax-text-subtle">
                   {remoteError || 'Workspace overview data is currently unavailable.'}
                 </p>
-                <p className="text-xs text-[#626F86]">
+                <p className="text-xs text-ax-text-subtlest">
                   The service may be waking up or experiencing a temporary interruption. Wait a few seconds and try again.
                 </p>
                 <div className="pt-2">
@@ -202,9 +202,9 @@ export function App() {
               <div
                 role="status"
                 aria-live="polite"
-                className="mb-4 flex items-center gap-2 rounded-[4px] border border-[#F5CD47] bg-[#FFF7D6] px-3.5 py-2 text-xs text-[#172B4D]"
+                className="mb-4 flex items-center gap-2 rounded-[4px] border border-ax-warning-border bg-ax-warning-bg px-3.5 py-2 text-xs text-ax-text"
               >
-                <IconAlert size={14} className="shrink-0 text-[#974F0C]" />
+                <IconAlert size={14} className="shrink-0 text-ax-warning-text" />
                 <span>
                   Sample preview mode — changes are stored locally in this browser and are not
                   connected to Confluence or JSM.
@@ -214,7 +214,7 @@ export function App() {
             {syncError && (
               <div
                 role="alert"
-                className="mb-4 flex items-start justify-between gap-3 rounded-[8px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+                className="mb-4 flex items-start justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
               >
                 <span>
                   <strong className="font-semibold">Sync failed.</strong> {syncError}

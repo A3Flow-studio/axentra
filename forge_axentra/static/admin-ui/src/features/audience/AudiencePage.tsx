@@ -333,17 +333,17 @@ export function AudiencePage({
     <div
       role="tablist"
       aria-label="Audience views"
-      className="inline-flex rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] p-0.5"
+      className="inline-flex rounded-[4px] border border-ax-border bg-ax-subtle p-0.5"
     >
       <button
         type="button"
         role="tab"
         aria-selected={subTab === 'rules'}
         onClick={() => setSubTab('rules')}
-        className={`h-8 rounded-[3px] px-3 text-xs font-medium transition-colors ${
+        className={`h-8 rounded-[4px] px-3 text-xs font-medium transition-colors ${
           subTab === 'rules'
-            ? 'bg-white text-[#0C66E4] shadow-2xs'
-            : 'text-[#44546F] hover:text-[#172B4D]'
+            ? 'bg-ax-surface text-ax-accent shadow-2xs'
+            : 'text-ax-text-subtle hover:text-ax-text'
         }`}
       >
         Organizations &amp; rules
@@ -353,10 +353,10 @@ export function AudiencePage({
         role="tab"
         aria-selected={subTab === 'preview'}
         onClick={() => setSubTab('preview')}
-        className={`h-8 rounded-[3px] px-3 text-xs font-medium transition-colors ${
+        className={`h-8 rounded-[4px] px-3 text-xs font-medium transition-colors ${
           subTab === 'preview'
-            ? 'bg-white text-[#0C66E4] shadow-2xs'
-            : 'text-[#44546F] hover:text-[#172B4D]'
+            ? 'bg-ax-surface text-ax-accent shadow-2xs'
+            : 'text-ax-text-subtle hover:text-ax-text'
         }`}
       >
         Preview as client
@@ -380,57 +380,57 @@ export function AudiencePage({
         <button
           type="button"
           onClick={() => setSubTab('rules')}
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-[#DFE1E6] bg-white px-4 py-3.5 text-left transition-colors hover:border-[#0C66E4]/60 hover:bg-[#F7FAFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+          className="flex items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-[#E9F2FF] text-[#0C66E4]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
               <IconBuilding size={18} />
             </div>
             <div>
-              <div className="text-xs font-medium text-[#44546F]">Organizations</div>
-              <div className="mt-0.5 text-lg font-semibold tabular-nums text-[#172B4D]">
+              <div className="text-xs font-medium text-ax-text-subtle">Organizations</div>
+              <div className="mt-0.5 text-lg font-semibold tabular-nums text-ax-text">
                 {orgs.length}
               </div>
             </div>
           </div>
-          <IconChevronRight size={16} className="text-[#626F86]" />
+          <IconChevronRight size={16} className="text-ax-text-subtlest" />
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('kb')}
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-[#DFE1E6] bg-white px-4 py-3.5 text-left transition-colors hover:border-[#0C66E4]/60 hover:bg-[#F7FAFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+          className="flex items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-[#E9F2FF] text-[#0C66E4]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
               <IconFileText size={18} />
             </div>
             <div>
-              <div className="text-xs font-medium text-[#44546F]">Pages with access rules</div>
-              <div className="mt-0.5 text-lg font-semibold tabular-nums text-[#172B4D]">
+              <div className="text-xs font-medium text-ax-text-subtle">Pages with access rules</div>
+              <div className="mt-0.5 text-lg font-semibold tabular-nums text-ax-text">
                 {visibleArticlesCount}{' '}
-                <span className="text-xs font-normal text-[#626F86]">of {articles.length}</span>
+                <span className="text-xs font-normal text-ax-text-subtlest">of {articles.length}</span>
               </div>
             </div>
           </div>
-          <IconChevronRight size={16} className="text-[#626F86]" />
+          <IconChevronRight size={16} className="text-ax-text-subtlest" />
         </button>
 
         <button
           type="button"
           onClick={() => setSubTab('preview')}
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-[#DFE1E6] bg-white px-4 py-3.5 text-left transition-colors hover:border-[#0C66E4]/60 hover:bg-[#F7FAFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+          className="flex items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 text-left transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-[#E9F2FF] text-[#0C66E4]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
               <IconShield size={18} />
             </div>
             <div>
-              <div className="text-xs font-medium text-[#44546F]">Default visibility</div>
-              <div className="mt-0.5 text-lg font-semibold text-[#172B4D]">Restricted</div>
+              <div className="text-xs font-medium text-ax-text-subtle">Default visibility</div>
+              <div className="mt-0.5 text-lg font-semibold text-ax-text">Restricted</div>
             </div>
           </div>
-          <IconChevronRight size={16} className="text-[#626F86]" />
+          <IconChevronRight size={16} className="text-ax-text-subtlest" />
         </button>
       </div>
 
@@ -439,7 +439,7 @@ export function AudiencePage({
           {orphanLabels.length > 0 && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-[4px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+              className="flex items-start gap-2.5 rounded-[4px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
             >
               <IconAlert size={15} className="mt-0.5 shrink-0" />
               <div>
@@ -457,7 +457,7 @@ export function AudiencePage({
             <div
               role="status"
               aria-live="polite"
-              className="rounded-[4px] border border-[#BAF3DB] bg-[#DCFFF1] px-3.5 py-2 text-xs text-[#216E4E]"
+              className="rounded-[4px] border border-ax-success-border bg-ax-success-bg px-3.5 py-2 text-xs text-ax-success-text"
             >
               {codeFeedback}
             </div>
@@ -483,10 +483,10 @@ export function AudiencePage({
           {/* Table Toolbar */}
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-[#172B4D]">
+              <h2 className="text-base font-semibold text-ax-text">
                 Organizations
               </h2>
-              <p className="mt-0.5 text-xs text-[#44546F]">
+              <p className="mt-0.5 text-xs text-ax-text-subtle">
                 Select an organization row to inspect its exact visible and blocked pages below.
               </p>
             </div>
@@ -495,7 +495,7 @@ export function AudiencePage({
               <div className="relative">
                 <IconSearch
                   size={14}
-                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#626F86]"
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ax-text-subtlest"
                 />
                 <label htmlFor="org-search" className="sr-only">
                   Search organizations
@@ -506,7 +506,7 @@ export function AudiencePage({
                   value={orgSearch}
                   onChange={(e) => setOrgSearch(e.target.value)}
                   placeholder="Search organizations"
-                  className="h-8 w-52 rounded-[3px] border border-[#DFE1E6] bg-white pl-8 pr-2.5 text-xs text-[#172B4D] placeholder:text-[#626F86] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                  className="h-8 w-52 rounded-[4px] border border-ax-border-control bg-ax-surface pl-8 pr-2.5 text-xs text-ax-text placeholder:text-ax-text-subtlest focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
                 />
               </div>
               <Button variant="primary" size="sm" disabled={syncing} onClick={onSyncNow}>
@@ -521,7 +521,7 @@ export function AudiencePage({
           ) : loadError ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
             >
               <span className="flex items-center gap-2 font-medium">
                 <IconAlert size={15} className="shrink-0" />
@@ -542,9 +542,9 @@ export function AudiencePage({
               }
             />
           ) : (
-            <div className="overflow-x-auto rounded-[6px] border border-[#DFE1E6] bg-white">
-              <table className="min-w-full divide-y divide-[#DFE1E6] text-left text-sm">
-                <thead className="bg-[#F7F8F9] text-xs font-semibold text-[#44546F]">
+            <div className="overflow-x-auto rounded-[6px] border border-ax-border bg-ax-surface">
+              <table className="min-w-full divide-y divide-ax-border text-left text-sm">
+                <thead className="bg-ax-subtle text-xs font-semibold text-ax-text-subtle">
                   <tr>
                     <th scope="col" className="px-4 py-2.5">
                       Organization
@@ -566,7 +566,7 @@ export function AudiencePage({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#DFE1E6]">
+                <tbody className="divide-y divide-ax-border">
                   {filteredOrgs.map((org) => {
                     const isEditing = editingId === org.id;
                     const isSelected = inspectedOrg?.id === org.id;
@@ -580,17 +580,17 @@ export function AudiencePage({
                           }
                         }}
                         className={`cursor-pointer transition-colors ${
-                          isSelected ? 'bg-[#E9F2FF]/45' : 'hover:bg-[#F7F8F9]'
+                          isSelected ? 'bg-ax-accent-subtle/45' : 'hover:bg-ax-subtle'
                         }`}
                       >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2.5">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] text-[#44546F]">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-ax-border bg-ax-subtle text-ax-text-subtle">
                               <IconBuilding size={15} />
                             </span>
                             <div>
-                              <div className="font-medium text-[#172B4D]">{org.name}</div>
-                              <div className="text-[11px] text-[#626F86]">
+                              <div className="font-medium text-ax-text">{org.name}</div>
+                              <div className="text-[11px] text-ax-text-subtlest">
                                 JSM · <span className="font-mono">{org.jsmOrgId}</span>
                               </div>
                             </div>
@@ -623,7 +623,7 @@ export function AudiencePage({
                                       setPendingRenameOrg(null);
                                     }
                                   }}
-                                  className="h-8 w-32 rounded-[3px] border border-[#0C66E4] px-2 font-mono text-xs text-[#172B4D] focus:outline-none"
+                                  className="h-8 w-32 rounded-[4px] border border-ax-accent px-2 font-mono text-xs text-ax-text focus:outline-none"
                                 />
                                 <Button type="submit" size="sm" disabled={savingCode}>
                                   {savingCode ? 'Saving…' : 'Save'}
@@ -640,7 +640,7 @@ export function AudiencePage({
                                 </Button>
                               </div>
                               {codeError && (
-                                <p role="alert" className="text-xs text-[#AE2E24]">
+                                <p role="alert" className="text-xs text-ax-danger-text">
                                   {codeError}
                                 </p>
                               )}
@@ -649,23 +649,23 @@ export function AudiencePage({
                             <AudienceBadge label={`aud-org-${org.code}`} tone="info" />
                           )}
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[#44546F]">
+                        <td className="px-4 py-3 tabular-nums text-ax-text-subtle">
                           <span className="inline-flex items-center gap-1.5 text-xs">
-                            <IconUsers size={13} className="text-[#626F86]" />
+                            <IconUsers size={13} className="text-ax-text-subtlest" />
                             {org.memberCount}
                           </span>
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[#172B4D]">
+                        <td className="px-4 py-3 tabular-nums text-ax-text">
                           <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                            <IconFileText size={13} className="text-[#626F86]" />
+                            <IconFileText size={13} className="text-ax-text-subtlest" />
                             {org.visibleArticleCount}
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#172B4D]">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ax-text">
                             <span
                               aria-hidden="true"
-                              className="h-2 w-2 rounded-full bg-[#1F845A]"
+                              className="h-2 w-2 rounded-full bg-ax-success-text"
                             />
                             Active
                           </span>
@@ -711,11 +711,11 @@ export function AudiencePage({
 
           {/* Signature Innovation #1 — Interactive Scope Inspector */}
           {inspectedOrg && (
-            <div className="rounded-[6px] border border-[#DFE1E6] bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DFE1E6] bg-[#F7F8F9] px-4 py-3">
+            <div className="rounded-[6px] border border-ax-border bg-ax-surface">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ax-border bg-ax-subtle px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <IconShield size={16} className="text-[#0C66E4]" />
-                  <h3 className="text-sm font-semibold text-[#172B4D]">
+                  <IconShield size={16} className="text-ax-accent" />
+                  <h3 className="text-sm font-semibold text-ax-text">
                     Scope inspector — {inspectedOrg.name}
                   </h3>
                   <AudienceBadge label={`aud-org-${inspectedOrg.code}`} tone="info" />
@@ -737,16 +737,16 @@ export function AudiencePage({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="flex flex-wrap items-center justify-between gap-3 border-b border-[#CCE0FF] bg-[#E9F2FF] px-4 py-3 text-xs text-[#172B4D]"
+                  className="flex flex-wrap items-center justify-between gap-3 border-b border-ax-accent-border bg-ax-accent-subtle px-4 py-3 text-xs text-ax-text"
                 >
                   <div>
-                    <p className="font-semibold text-[#0055CC]">
+                    <p className="font-semibold text-ax-accent-hover">
                       Expected response: 404 Not Found (simulated from last sync)
                     </p>
-                    <p className="mt-0.5 text-[#44546F]">
+                    <p className="mt-0.5 text-ax-text-subtle">
                       Based on locally synced audience rules, if a user from{' '}
                       <strong>{inspectedOrg.name}</strong> opens{' '}
-                      <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[#172B4D]">
+                      <code className="rounded bg-ax-surface px-1.5 py-0.5 font-mono text-ax-text">
                         /portal/{effectiveSlug}/articles/{blockedForInspected[0].id}
                       </code>{' '}
                       (&ldquo;{blockedForInspected[0].title}&rdquo;), Axentra returns the exact
@@ -770,22 +770,22 @@ export function AudiencePage({
                 </div>
               )}
 
-              <div className="grid divide-y divide-[#DFE1E6] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+              <div className="grid divide-y divide-ax-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
                 {/* Allowed Column */}
                 <div className="p-4">
                   <div className="mb-3 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#216E4E]">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-ax-success-text">
                       <IconCheck size={14} />
                       Visible to {inspectedOrg.name} ({visibleForInspected.length})
                     </span>
-                    <span className="text-[11px] text-[#626F86]">
+                    <span className="text-[11px] text-ax-text-subtlest">
                       aud-all + aud-org-{inspectedOrg.code}
                     </span>
                   </div>
                   {visibleForInspected.length === 0 ? (
-                    <p className="text-xs text-[#626F86]">No articles currently visible.</p>
+                    <p className="text-xs text-ax-text-subtlest">No articles currently visible.</p>
                   ) : (
-                    <ul className="divide-y divide-[#DFE1E6] rounded-[4px] border border-[#DFE1E6]">
+                    <ul className="divide-y divide-ax-border rounded-[4px] border border-ax-border">
                       {visibleForInspected.map((article) => {
                         const lowerLabels = article.rawLabels.map((l) => l.toLowerCase());
                         const orgLabels = lowerLabels.filter((l) => l.startsWith('aud-org-'));
@@ -810,7 +810,7 @@ export function AudiencePage({
                             key={article.id}
                             className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
                           >
-                            <span className="truncate font-medium text-[#172B4D]" title={article.title}>
+                            <span className="truncate font-medium text-ax-text" title={article.title}>
                               {article.title}
                             </span>
                             <AudienceBadge label={badgeLabel} tone={badgeTone} />
@@ -822,18 +822,18 @@ export function AudiencePage({
                 </div>
 
                 {/* Blocked Column */}
-                <div className="bg-[#F7F8F9]/60 p-4">
+                <div className="bg-ax-subtle/60 p-4">
                   <div className="mb-3 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#44546F]">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-ax-text-subtle">
                       <IconLock size={14} />
                       Blocked · 404 enforced ({blockedForInspected.length})
                     </span>
-                    <span className="text-[11px] text-[#626F86]">Never sent to portal or AI</span>
+                    <span className="text-[11px] text-ax-text-subtlest">Never sent to portal or AI</span>
                   </div>
                   {blockedForInspected.length === 0 ? (
-                    <p className="text-xs text-[#626F86]">No blocked pages.</p>
+                    <p className="text-xs text-ax-text-subtlest">No blocked pages.</p>
                   ) : (
-                    <ul className="divide-y divide-[#DFE1E6] rounded-[4px] border border-[#DFE1E6] bg-white">
+                    <ul className="divide-y divide-ax-border rounded-[4px] border border-ax-border bg-ax-surface">
                       {blockedForInspected.map((article) => {
                         const reason = getBlockedReason(article);
                         return (
@@ -841,7 +841,7 @@ export function AudiencePage({
                             key={article.id}
                             className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
                           >
-                            <span className="truncate text-[#44546F]" title={article.title}>
+                            <span className="truncate text-ax-text-subtle" title={article.title}>
                               {article.title}
                             </span>
                             <AudienceBadge label={reason.label} tone={reason.tone} />
@@ -856,9 +856,9 @@ export function AudiencePage({
           )}
 
           {/* Compact Default-Deny Rule Summary */}
-          <div className="rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] p-3.5 text-xs text-[#44546F]">
+          <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <span className="font-semibold text-[#172B4D]">Default-deny rules:</span>
+              <span className="font-semibold text-ax-text">Default-deny rules:</span>
               <span className="inline-flex items-center gap-1.5">
                 <AudienceBadge label="aud-all" tone="success" /> All clients
               </span>
@@ -877,16 +877,16 @@ export function AudiencePage({
       ) : (
         <div className="space-y-4">
           {/* Compact Preview Controls */}
-          <div className="flex flex-wrap items-end justify-between gap-3 rounded-[4px] border border-[#DFE1E6] bg-[#F7F8F9] p-3.5">
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-[4px] border border-ax-border bg-ax-subtle p-3.5">
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <span className="block text-xs font-medium text-[#44546F]">Preview scope</span>
-                <div className="mt-1 inline-flex rounded-[3px] border border-[#DFE1E6] bg-white p-0.5">
+                <span className="block text-xs font-medium text-ax-text-subtle">Preview scope</span>
+                <div className="mt-1 inline-flex rounded-[4px] border border-ax-border bg-ax-surface p-0.5">
                   <button
                     type="button"
                     onClick={() => setScopeMode('org')}
-                    className={`h-7 rounded-[2px] px-2.5 text-xs font-medium ${
-                      scopeMode === 'org' ? 'bg-[#E9F2FF] text-[#0055CC]' : 'text-[#44546F]'
+                    className={`h-7 rounded-[4px] px-2.5 text-xs font-medium ${
+                      scopeMode === 'org' ? 'bg-ax-accent-subtle text-ax-accent-hover' : 'text-ax-text-subtle'
                     }`}
                   >
                     Organization
@@ -894,8 +894,8 @@ export function AudiencePage({
                   <button
                     type="button"
                     onClick={() => setScopeMode('user')}
-                    className={`h-7 rounded-[2px] px-2.5 text-xs font-medium ${
-                      scopeMode === 'user' ? 'bg-[#E9F2FF] text-[#0055CC]' : 'text-[#44546F]'
+                    className={`h-7 rounded-[4px] px-2.5 text-xs font-medium ${
+                      scopeMode === 'user' ? 'bg-ax-accent-subtle text-ax-accent-hover' : 'text-ax-text-subtle'
                     }`}
                   >
                     Client user
@@ -905,7 +905,7 @@ export function AudiencePage({
 
               {scopeMode === 'org' ? (
                 <div>
-                  <label htmlFor="aud-org-select" className="block text-xs font-medium text-[#44546F]">
+                  <label htmlFor="aud-org-select" className="block text-xs font-medium text-ax-text-subtle">
                     Organization
                   </label>
                   {orgs.length > 0 ? (
@@ -913,7 +913,7 @@ export function AudiencePage({
                       id="aud-org-select"
                       value={selectedOrg?.code || ''}
                       onChange={(e) => setSelectedOrgCode(e.target.value)}
-                      className="mt-1 h-8 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs text-[#172B4D]"
+                      className="mt-1 h-8 rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-xs text-ax-text"
                     >
                       {orgs.map((org) => (
                         <option key={org.id} value={org.code}>
@@ -922,14 +922,14 @@ export function AudiencePage({
                       ))}
                     </select>
                   ) : (
-                    <p className="mt-1.5 text-xs text-[#626F86]">
+                    <p className="mt-1.5 text-xs text-ax-text-subtlest">
                       No organizations synced yet.
                     </p>
                   )}
                 </div>
               ) : (
                 <div>
-                  <label htmlFor="aud-user-select" className="block text-xs font-medium text-[#44546F]">
+                  <label htmlFor="aud-user-select" className="block text-xs font-medium text-ax-text-subtle">
                     Client user (multi-org)
                   </label>
                   {previewUsers.length > 0 ? (
@@ -937,7 +937,7 @@ export function AudiencePage({
                       id="aud-user-select"
                       value={selectedUser?.id ?? ''}
                       onChange={(e) => setSelectedUserId(Number(e.target.value))}
-                      className="mt-1 h-8 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs text-[#172B4D]"
+                      className="mt-1 h-8 rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-xs text-ax-text"
                     >
                       {previewUsers.map((u) => (
                         <option key={u.id} value={u.id}>
@@ -946,7 +946,7 @@ export function AudiencePage({
                       ))}
                     </select>
                   ) : (
-                    <p className="mt-1.5 text-xs text-[#626F86]">
+                    <p className="mt-1.5 text-xs text-ax-text-subtlest">
                       No client users synced yet. Run Sync now to import JSM organization members.
                     </p>
                   )}
@@ -954,12 +954,12 @@ export function AudiencePage({
               )}
             </div>
 
-            <div className="inline-flex rounded-[3px] border border-[#DFE1E6] bg-white p-0.5">
+            <div className="inline-flex rounded-[4px] border border-ax-border bg-ax-surface p-0.5">
               <button
                 type="button"
                 onClick={() => setPreviewTestType('search')}
-                className={`h-7 rounded-[2px] px-2.5 text-xs font-medium ${
-                  previewTestType === 'search' ? 'bg-[#E9F2FF] text-[#0055CC]' : 'text-[#44546F]'
+                className={`h-7 rounded-[4px] px-2.5 text-xs font-medium ${
+                  previewTestType === 'search' ? 'bg-ax-accent-subtle text-ax-accent-hover' : 'text-ax-text-subtle'
                 }`}
               >
                 Search preview
@@ -967,8 +967,8 @@ export function AudiencePage({
               <button
                 type="button"
                 onClick={() => setPreviewTestType('url')}
-                className={`h-7 rounded-[2px] px-2.5 text-xs font-medium ${
-                  previewTestType === 'url' ? 'bg-[#E9F2FF] text-[#0055CC]' : 'text-[#44546F]'
+                className={`h-7 rounded-[4px] px-2.5 text-xs font-medium ${
+                  previewTestType === 'url' ? 'bg-ax-accent-subtle text-ax-accent-hover' : 'text-ax-text-subtle'
                 }`}
               >
                 Direct URL check
@@ -979,9 +979,9 @@ export function AudiencePage({
           <PreviewModeBanner orgName={activeLabel} mode={previewTestType} />
 
           {previewTestType === 'url' ? (
-            <div className="space-y-4 rounded-[4px] border border-[#DFE1E6] bg-white p-4">
+            <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
               <div>
-                <label htmlFor="direct-url-input" className="block text-xs font-semibold text-[#172B4D]">
+                <label htmlFor="direct-url-input" className="block text-xs font-semibold text-ax-text">
                   Test direct portal URL
                 </label>
                 <input
@@ -990,7 +990,7 @@ export function AudiencePage({
                   spellCheck={false}
                   value={testUrl}
                   onChange={(e) => setTestUrl(e.target.value)}
-                  className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] px-2.5 font-mono text-xs text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                  className="mt-1 h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 font-mono text-xs text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {sampleUrls.map((s) => (
@@ -998,7 +998,7 @@ export function AudiencePage({
                       key={s.path}
                       type="button"
                       onClick={() => setTestUrl(s.path)}
-                      className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] px-2 py-0.5 text-xs text-[#44546F] hover:text-[#172B4D]"
+                      className="rounded-[4px] border border-ax-border bg-ax-subtle px-2 py-0.5 text-xs text-ax-text-subtle hover:text-ax-text"
                     >
                       {s.label}
                     </button>
@@ -1007,25 +1007,25 @@ export function AudiencePage({
               </div>
 
               {!testUrl.trim() ? (
-                <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] p-3.5 text-xs text-[#44546F]">
+                <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
                   Enter a portal article URL or pick a sample above to check access.
                 </div>
               ) : !hasValidPreviewTarget ? (
-                <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] p-3.5 text-xs text-[#44546F]">
+                <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-3.5 text-xs text-ax-text-subtle">
                   {scopeMode === 'user'
                     ? 'No synced client user is available to preview. Sync organizations from JSM first.'
                     : 'No organization is selected. Sync organizations from JSM first.'}
                 </div>
               ) : urlAllowed ? (
-                <div className="rounded-[3px] border border-[#BAF3DB] bg-[#DCFFF1] p-3.5 text-xs text-[#216E4E]">
+                <div className="rounded-[4px] border border-ax-success-border bg-ax-success-bg p-3.5 text-xs text-ax-success-text">
                   <strong>200 OK — Accessible:</strong> This page is visible to {activeLabel}{' '}
                   (simulated from last sync).
                 </div>
               ) : (
-                <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] p-4">
-                  <p className="font-mono text-xs font-semibold text-[#44546F]">404 Not Found</p>
-                  <p className="mt-1 text-sm font-semibold text-[#172B4D]">Article not found</p>
-                  <p className="mt-1 text-xs text-[#44546F]">
+                <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-4">
+                  <p className="font-mono text-xs font-semibold text-ax-text-subtle">404 Not Found</p>
+                  <p className="mt-1 text-sm font-semibold text-ax-text">Article not found</p>
+                  <p className="mt-1 text-xs text-ax-text-subtle">
                     Simulated from last synced audience rules: out-of-scope, internal, and
                     nonexistent articles return the exact same 404 response without leaking title
                     or audience metadata.
@@ -1034,12 +1034,12 @@ export function AudiencePage({
               )}
             </div>
           ) : (
-            <div className="space-y-4 rounded-[4px] border border-[#DFE1E6] bg-white p-4">
+            <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[200px] flex-1">
                   <IconSearch
                     size={14}
-                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#626F86]"
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ax-text-subtlest"
                   />
                   <label htmlFor="preview-search-box" className="sr-only">
                     Search as client
@@ -1050,7 +1050,7 @@ export function AudiencePage({
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search articles as client"
-                    className="h-9 w-full rounded-[3px] border border-[#DFE1E6] pl-8 pr-3 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+                    className="h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface pl-8 pr-3 text-sm text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
                   />
                 </div>
                 {query && (
@@ -1060,14 +1060,14 @@ export function AudiencePage({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#626F86]">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-ax-text-subtlest">
                 <span>Quick test:</span>
                 {QUICK_QUERIES.map((term) => (
                   <button
                     key={term}
                     type="button"
                     onClick={() => setQuery(term)}
-                    className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] px-2 py-0.5 text-xs text-[#172B4D] hover:border-[#0C66E4]"
+                    className="rounded-[4px] border border-ax-border bg-ax-subtle px-2 py-0.5 text-xs text-ax-text hover:border-ax-accent"
                   >
                     {term}
                   </button>
@@ -1079,7 +1079,7 @@ export function AudiencePage({
               ) : previewError ? (
                 <div
                   role="alert"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
                 >
                   <span className="flex items-center gap-2 font-medium">
                     <IconAlert size={15} className="shrink-0" />
@@ -1105,7 +1105,7 @@ export function AudiencePage({
                 />
               ) : (
                 <div className="grid gap-4 lg:grid-cols-2">
-                  <div className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6]">
+                  <div className="divide-y divide-ax-border rounded-[4px] border border-ax-border">
                     {previewArticles.map((article) => {
                       const selected = activeArticle?.id === article.id;
                       return (
@@ -1114,11 +1114,11 @@ export function AudiencePage({
                           type="button"
                           onClick={() => setActiveArticle(article)}
                           className={`block w-full px-3.5 py-3 text-left transition-colors ${
-                            selected ? 'bg-[#E9F2FF]/70' : 'bg-white hover:bg-[#F7F8F9]'
+                            selected ? 'bg-ax-accent-subtle/70' : 'bg-ax-surface hover:bg-ax-subtle'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <span className="truncate text-sm font-medium text-[#0C66E4]">
+                            <span className="truncate text-sm font-medium text-ax-accent">
                               {article.title}
                             </span>
                             {article.audienceBadge === 'org' &&
@@ -1136,7 +1136,7 @@ export function AudiencePage({
                               <AudienceBadge label="All clients" tone="success" />
                             )}
                           </div>
-                          <p className="mt-1 line-clamp-2 text-xs text-[#44546F]">
+                          <p className="mt-1 line-clamp-2 text-xs text-ax-text-subtle">
                             {article.excerpt}
                           </p>
                         </button>
@@ -1144,21 +1144,21 @@ export function AudiencePage({
                     })}
                   </div>
 
-                  <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] p-4">
+                  <div className="rounded-[4px] border border-ax-border bg-ax-subtle p-4">
                     {activeArticle ? (
                       <article className="space-y-2">
-                        <h3 className="text-sm font-semibold text-[#172B4D]">
+                        <h3 className="text-sm font-semibold text-ax-text">
                           {activeArticle.title}
                         </h3>
-                        <p className="text-xs text-[#626F86]">
+                        <p className="text-xs text-ax-text-subtlest">
                           Updated {new Date(activeArticle.updatedAt).toLocaleDateString()}
                         </p>
-                        <p className="pt-1 text-sm leading-relaxed text-[#172B4D]">
+                        <p className="pt-1 text-sm leading-relaxed text-ax-text">
                           {activeArticle.bodyText}
                         </p>
                       </article>
                     ) : (
-                      <p className="text-xs text-[#626F86]">
+                      <p className="text-xs text-ax-text-subtlest">
                         Select a page on the left to inspect its portal content.
                       </p>
                     )}

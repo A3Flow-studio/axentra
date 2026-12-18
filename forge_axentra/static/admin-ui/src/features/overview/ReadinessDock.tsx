@@ -104,12 +104,12 @@ export function ReadinessDock({
   return (
     <aside aria-label="Portal readiness dock" className="space-y-4">
       {/* 1. Readiness Progress Dock */}
-      <div className="ax-enter overflow-hidden rounded-[8px] border border-[#DFE1E6] bg-white shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
-        <div className="flex items-center justify-between gap-3 bg-[#0B1F3B] px-4 py-3.5 text-white">
+      <div className="ax-enter overflow-hidden rounded-[6px] border border-ax-border bg-ax-surface shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+        <div className="flex items-center justify-between gap-3 bg-ax-brand-navy px-4 py-3.5 text-white">
           <div>
-            <div className="text-xs font-medium text-[#85B8FF]">Readiness dock</div>
+            <div className="text-xs font-medium text-ax-dock-text">Readiness dock</div>
             <div className="mt-0.5 text-sm font-semibold">Portal launch checklist</div>
-            <div className="mt-0.5 text-[11px] text-[#B3BAC5] tabular-nums">
+            <div className="mt-0.5 text-[11px] text-ax-dock-muted tabular-nums">
               {completedCount} of {steps.length} checks complete
             </div>
           </div>
@@ -129,7 +129,7 @@ export function ReadinessDock({
                 cy="22"
                 r={radius}
                 fill="none"
-                stroke="#37C9D0"
+                stroke="var(--ax-brand-cyan)"
                 strokeWidth="4"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -141,16 +141,16 @@ export function ReadinessDock({
           </div>
         </div>
 
-        <ul className="divide-y divide-[#EBECF0] px-4 py-1">
+        <ul className="divide-y divide-ax-sunken px-4 py-1">
           {steps.map((step) => (
             <li key={step.label} className="flex items-center justify-between gap-2 py-2.5 text-xs">
-              <span className="flex items-center gap-2 text-[#172B4D]">
+              <span className="flex items-center gap-2 text-ax-text">
                 {step.done ? (
-                  <IconCheckCircle size={15} className="text-[#1F845A]" />
+                  <IconCheckCircle size={15} className="text-ax-success-text" />
                 ) : (
-                  <span className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-[#C1C7D0]" />
+                  <span className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-ax-border-control" />
                 )}
-                <span className={step.done ? 'font-medium text-[#172B4D]' : 'text-[#44546F]'}>
+                <span className={step.done ? 'font-medium text-ax-text' : 'text-ax-text-subtle'}>
                   {step.label}
                 </span>
               </span>
@@ -160,7 +160,7 @@ export function ReadinessDock({
                   type="button"
                   onClick={step.onClick}
                   disabled={syncing && step.id === 'sync'}
-                  className="shrink-0 font-medium text-[#0C66E4] hover:underline disabled:opacity-50"
+                  className="shrink-0 font-medium text-ax-accent hover:underline disabled:opacity-50"
                 >
                   {step.actionLabel}
                 </button>
@@ -169,8 +169,8 @@ export function ReadinessDock({
           ))}
         </ul>
 
-        <div className="flex items-center justify-between gap-2 border-t border-[#EBECF0] bg-[#F7F8F9] px-4 py-2.5 text-xs">
-          <span className="text-[#44546F]">
+        <div className="flex items-center justify-between gap-2 border-t border-ax-sunken bg-ax-subtle px-4 py-2.5 text-xs">
+          <span className="text-ax-text-subtle">
             {hasSynced
               ? `Last sync ${new Date(overview.lastSyncAt as string).toLocaleString([], {
                   month: 'short',
@@ -184,7 +184,7 @@ export function ReadinessDock({
             type="button"
             onClick={onSyncNow}
             disabled={syncing}
-            className="inline-flex items-center gap-1 font-medium text-[#0C66E4] hover:underline disabled:opacity-50"
+            className="inline-flex items-center gap-1 font-medium text-ax-accent hover:underline disabled:opacity-50"
           >
             <IconRefresh size={12} className={syncing ? 'animate-spin' : ''} />
             <span>{syncing ? 'Syncing…' : 'Sync'}</span>
@@ -193,20 +193,20 @@ export function ReadinessDock({
       </div>
 
       {/* 2. Organization Scope Snapshot */}
-      <div className="ax-enter rounded-[8px] border border-[#DFE1E6] bg-white p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+      <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[#44546F]">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ax-text-subtle">
             Organization scope
           </h3>
           <AudienceBadge label="Default deny" tone="info" />
         </div>
-        <p className="mt-1.5 text-[11px] text-[#626F86]">
+        <p className="mt-1.5 text-[11px] text-ax-text-subtlest">
           Pages visible to each org, including shared public pages.
         </p>
 
         <div className="mt-3 space-y-3">
           {orgs.length === 0 ? (
-            <p className="text-xs text-[#626F86]">No client organizations synced yet.</p>
+            <p className="text-xs text-ax-text-subtlest">No client organizations synced yet.</p>
           ) : (
             orgs.map((org) => {
               const ratio = Math.min(100, Math.round((org.visibleArticleCount / totalArticles) * 100));
@@ -215,21 +215,21 @@ export function ReadinessDock({
                 <div key={org.id} className="space-y-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E9F2FF] text-[11px] font-semibold text-[#0C66E4]">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ax-accent-subtle text-[11px] font-semibold text-ax-accent">
                         {initial}
                       </span>
-                      <span className="truncate font-medium text-[#172B4D]">{org.name}</span>
-                      <code className="rounded bg-[#F7F8F9] px-1.5 py-0.5 font-mono text-[10px] text-[#44546F] ring-1 ring-[#DFE1E6]">
+                      <span className="truncate font-medium text-ax-text">{org.name}</span>
+                      <code className="rounded bg-ax-subtle px-1.5 py-0.5 font-mono text-[10px] text-ax-text-subtle ring-1 ring-ax-border">
                         aud-org-{org.code}
                       </code>
                     </div>
-                    <span className="shrink-0 tabular-nums text-[#44546F]">
+                    <span className="shrink-0 tabular-nums text-ax-text-subtle">
                       {org.visibleArticleCount} pages
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EBECF0]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-ax-sunken">
                     <div
-                      className="h-full rounded-full bg-[#0C66E4] transition-all duration-300"
+                      className="h-full rounded-full bg-ax-accent transition-all duration-300"
                       style={{ width: `${ratio}%` }}
                     />
                   </div>
@@ -239,11 +239,11 @@ export function ReadinessDock({
           )}
         </div>
 
-        <div className="mt-3.5 border-t border-[#EBECF0] pt-3">
+        <div className="mt-3.5 border-t border-ax-sunken pt-3">
           <button
             type="button"
             onClick={() => onNavigate('audience')}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0C66E4] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
           >
             <IconShield size={13} />
             <span>Open Scope Inspector →</span>
@@ -252,9 +252,9 @@ export function ReadinessDock({
       </div>
 
       {/* 3. Portal Endpoint & Environment */}
-      <div className="ax-enter rounded-[8px] border border-[#DFE1E6] bg-white p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+      <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[#44546F]">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ax-text-subtle">
             Portal endpoint
           </h3>
           <AudienceBadge
@@ -263,8 +263,8 @@ export function ReadinessDock({
           />
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-[6px] border border-[#DFE1E6] bg-[#F7F8F9] px-2.5 py-1.5">
-          <code className="truncate font-mono text-xs text-[#172B4D]">{portalPath}</code>
+        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-[6px] border border-ax-border bg-ax-subtle px-2.5 py-1.5">
+          <code className="truncate font-mono text-xs text-ax-text">{portalPath}</code>
           <Button
             variant="subtle"
             size="sm"
@@ -274,8 +274,8 @@ export function ReadinessDock({
           >
             {copied ? (
               <>
-                <IconCheck size={12} className="text-[#1F845A]" />
-                <span className="text-[#1F845A]">Copied</span>
+                <IconCheck size={12} className="text-ax-success-text" />
+                <span className="text-ax-success-text">Copied</span>
               </>
             ) : (
               <>
@@ -286,12 +286,12 @@ export function ReadinessDock({
           </Button>
         </div>
 
-        <div className="mt-3 flex items-center justify-between text-xs text-[#44546F]">
+        <div className="mt-3 flex items-center justify-between text-xs text-ax-text-subtle">
           <span className="truncate">{overview.config.portalTitle}</span>
           <button
             type="button"
             onClick={() => onNavigate('settings')}
-            className="inline-flex items-center gap-1 font-medium text-[#0C66E4] hover:underline"
+            className="inline-flex items-center gap-1 font-medium text-ax-accent hover:underline"
           >
             <IconSettings size={12} />
             <span>Settings</span>

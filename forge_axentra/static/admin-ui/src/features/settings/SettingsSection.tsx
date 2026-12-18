@@ -150,7 +150,7 @@ export function SettingsSection({
     return (
       <section aria-labelledby="settings-heading" className="max-w-3xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 id="settings-heading" className="text-xl font-semibold text-[#172B4D]">
+          <h1 id="settings-heading" className="text-xl font-semibold text-ax-text">
             Settings
           </h1>
           <Button variant="subtle" size="sm" onClick={() => onNavigate('overview')}>
@@ -159,7 +159,7 @@ export function SettingsSection({
         </div>
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
         >
           <span className="flex items-center gap-2 font-medium">
             <IconAlert size={15} className="shrink-0" />
@@ -188,10 +188,10 @@ export function SettingsSection({
     <section aria-labelledby="settings-heading" className="max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 id="settings-heading" className="text-xl font-semibold text-[#172B4D]">
+          <h1 id="settings-heading" className="text-xl font-semibold text-ax-text">
             Settings
           </h1>
-          <p className="mt-0.5 text-sm text-[#44546F]">
+          <p className="mt-0.5 text-sm text-ax-text-subtle">
             Configure assistant behavior, portal defaults, synchronization, and demo data.
           </p>
         </div>
@@ -204,7 +204,7 @@ export function SettingsSection({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-[3px] border border-[#BAF3DB] bg-[#DCFFF1] px-3.5 py-2.5 text-xs text-[#216E4E]"
+          className="rounded-[4px] border border-ax-success-border bg-ax-success-bg px-3.5 py-2.5 text-xs text-ax-success-text"
         >
           {statusMessage}
         </div>
@@ -213,7 +213,7 @@ export function SettingsSection({
       {errorMessage && (
         <div
           role="alert"
-          className="rounded-[3px] border border-[#FFD5D2] bg-[#FFECEB] px-3.5 py-2.5 text-xs text-[#AE2E24]"
+          className="rounded-[4px] border border-ax-danger-border bg-ax-danger-bg px-3.5 py-2.5 text-xs text-ax-danger-text"
         >
           {errorMessage}
         </div>
@@ -223,19 +223,19 @@ export function SettingsSection({
       <form
         onSubmit={(e) => void handleSave(e)}
         noValidate
-        className="space-y-4 rounded-[3px] border border-[#DFE1E6] bg-white p-5"
+        className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-5"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-[#DFE1E6] pb-4">
+        <div className="flex items-center justify-between gap-4 border-b border-ax-border pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-[#172B4D]">AI assistant</h2>
+              <h2 className="text-sm font-semibold text-ax-text">AI assistant</h2>
               {assistantDirty && (
-                <span className="rounded-[3px] bg-[#FFF7D6] px-1.5 py-0.5 text-[11px] font-medium text-[#974F0C]">
+                <span className="rounded-[4px] bg-ax-warning-bg px-1.5 py-0.5 text-[11px] font-medium text-ax-warning-text">
                   Unsaved
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-[#44546F]">
+            <p className="mt-0.5 text-xs text-ax-text-subtle">
               When turned off, clients can still search pages and submit JSM requests. Save changes
               to apply.
             </p>
@@ -248,8 +248,8 @@ export function SettingsSection({
             onClick={() =>
               setSettings({ ...settings, assistantEnabled: !settings.assistantEnabled })
             }
-            className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4] focus-visible:ring-offset-1 ${
-              settings.assistantEnabled ? 'bg-[#0C66E4]' : 'bg-[#DFE1E6]'
+            className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent focus-visible:ring-offset-1 ${
+              settings.assistantEnabled ? 'bg-ax-accent' : 'bg-ax-border-control'
             }`}
           >
             <span
@@ -262,7 +262,7 @@ export function SettingsSection({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="settings-lang" className="block text-xs font-semibold text-[#172B4D]">
+            <label htmlFor="settings-lang" className="block text-xs font-semibold text-ax-text">
               Default portal language
             </label>
             <select
@@ -271,7 +271,7 @@ export function SettingsSection({
               onChange={(e) =>
                 setSettings({ ...settings, defaultLanguage: e.target.value as 'en' | 'id' })
               }
-              className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+              className="mt-1 h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-sm text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
             >
               <option value="en">English</option>
               <option value="id">Bahasa Indonesia</option>
@@ -279,7 +279,7 @@ export function SettingsSection({
           </div>
 
           <div>
-            <label htmlFor="settings-limit" className="block text-xs font-semibold text-[#172B4D]">
+            <label htmlFor="settings-limit" className="block text-xs font-semibold text-ax-text">
               Daily AI question limit
             </label>
             <input
@@ -294,20 +294,20 @@ export function SettingsSection({
                 setDailyAiLimitInput(e.target.value);
                 if (limitError) setLimitError(null);
               }}
-              className="mt-1 h-9 w-full rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-sm tabular-nums text-[#172B4D] focus-visible:border-[#0C66E4] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0C66E4]"
+              className="mt-1 h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-sm tabular-nums text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
             />
             {limitError && (
-              <p id="settings-limit-error" role="alert" className="mt-1 text-xs text-[#AE2E24]">
+              <p id="settings-limit-error" role="alert" className="mt-1 text-xs text-ax-danger-text">
                 {limitError}
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] p-3 text-xs text-[#44546F]">
-          <IconShield size={15} className="mt-0.5 text-[#0C66E4]" />
+        <div className="flex items-start gap-2.5 rounded-[4px] border border-ax-border bg-ax-subtle p-3 text-xs text-ax-text-subtle">
+          <IconShield size={15} className="mt-0.5 text-ax-accent" />
           <p>
-            <strong className="text-[#172B4D]">Privacy notice:</strong> Only article content allowed
+            <strong className="text-ax-text">Privacy notice:</strong> Only article content allowed
             by the database audience filter for the signed-in client is sent to the external LLM
             provider. Internal and unlabeled pages are never sent.
           </p>
@@ -315,7 +315,7 @@ export function SettingsSection({
 
         <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
           {hasUnsavedChanges && (
-            <span className="text-xs font-medium text-[#974F0C]">Unsaved changes</span>
+            <span className="text-xs font-medium text-ax-warning-text">Unsaved changes</span>
           )}
           <Button type="submit" disabled={saving}>
             {saving ? 'Saving…' : 'Save changes'}
@@ -324,11 +324,11 @@ export function SettingsSection({
       </form>
 
       {/* Setup, Sync & Demo Data Rows */}
-      <div className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6] bg-white text-sm">
+      <div className="divide-y divide-ax-border rounded-[4px] border border-ax-border bg-ax-surface text-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div>
-            <p className="font-medium text-[#172B4D]">Setup configuration</p>
-            <p className="text-xs text-[#44546F]">
+            <p className="font-medium text-ax-text">Setup configuration</p>
+            <p className="text-xs text-ax-text-subtle">
               Change the connected Confluence space, JSM project, or portal slug.
             </p>
           </div>
@@ -339,8 +339,8 @@ export function SettingsSection({
 
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div>
-            <p className="font-medium text-[#172B4D]">Synchronization</p>
-            <p className="text-xs text-[#44546F]">
+            <p className="font-medium text-ax-text">Synchronization</p>
+            <p className="text-xs text-ax-text-subtle">
               Last synced:{' '}
               {settings.lastSyncAt ? new Date(settings.lastSyncAt).toLocaleString() : 'Never'} ·
               Auto-syncs hourly
@@ -355,8 +355,8 @@ export function SettingsSection({
         <div className="space-y-3 px-4 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="font-medium text-[#172B4D]">Demo dataset</p>
-              <p className="text-xs text-[#44546F]">
+              <p className="font-medium text-ax-text">Demo dataset</p>
+              <p className="text-xs text-ax-text-subtle">
                 Load or clear sample organizations and pages for testing.
               </p>
             </div>

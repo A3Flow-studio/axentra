@@ -28,13 +28,13 @@ export function InlineConfirmBar({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#F5CD47] bg-[#FFF7D6] px-3.5 py-2.5 text-xs text-[#172B4D]"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-ax-warning-border bg-ax-warning-bg px-3.5 py-2.5 text-xs text-ax-text"
     >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
-        <IconAlert size={16} className="mt-0.5 shrink-0 text-[#974F0C]" />
+        <IconAlert size={16} className="mt-0.5 shrink-0 text-ax-warning-text" />
         <div className="min-w-0">
-          {title && <p className="font-semibold text-[#172B4D]">{title}</p>}
-          <p className="text-[#44546F]">{message}</p>
+          {title && <p className="font-semibold text-ax-text">{title}</p>}
+          <p className="text-ax-text-subtle">{message}</p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">

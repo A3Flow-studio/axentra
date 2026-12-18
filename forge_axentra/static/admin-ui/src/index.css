@@ -1,29 +1,170 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
-  --color-atl-blue: #0C66E4;
-  --color-atl-blue-hover: #0055CC;
-  --color-atl-blue-subtle: #E9F2FF;
-  --color-atl-bg: #FFFFFF;
-  --color-atl-subtle: #F7F8F9;
-  --color-atl-canvas: #F7F8F9;
-  --color-atl-navy: #0B1F3B;
-  --color-atl-emerald: #1F845A;
-  --color-atl-amber: #CF9F02;
-  --color-atl-text: #172B4D;
-  --color-atl-text-subtle: #44546F;
-  --color-atl-text-subtlest: #626F86;
-  --color-atl-border: #DFE1E6;
+:root {
+  --ax-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  --ax-canvas: #F7F8F9;
+  --ax-surface: #FFFFFF;
+  --ax-subtle: #F7F8F9;
+  --ax-sunken: #EBECF0;
+  --ax-hover: #F1F2F4;
+  --ax-neutral-bg: #F1F2F4;
+  --ax-disabled-bg: #F4F5F7;
+  --ax-disabled-text: #626F86;
+
+  --ax-border: #DFE1E6;
+  --ax-border-subtle: #EBECF0;
+  --ax-border-control: #758195;
+
+  --ax-text: #172B4D;
+  --ax-text-subtle: #44546F;
+  --ax-text-subtlest: #626F86;
+
+  --ax-accent: #0C66E4;
+  --ax-accent-hover: #0055CC;
+  --ax-accent-active: #09326C;
+  --ax-accent-subtle: #E9F2FF;
+  --ax-accent-border: #CCE0FF;
+  --ax-info-text: #0055CC;
+
+  --ax-brand-navy: #051B3E;
+  --ax-brand-cyan: #06BBD6;
+  --ax-dock-text: #85B8FF;
+  --ax-dock-muted: #B3BAC5;
+
+  --ax-success-bg: #DCFFF1;
+  --ax-success-text: #216E4E;
+  --ax-success-border: #BAF3DB;
+
+  --ax-warning-bg: #FFF7D6;
+  --ax-warning-text: #974F0C;
+  --ax-warning-border: #F5CD47;
+
+  --ax-danger: #CA3521;
+  --ax-danger-hover: #AE2E24;
+  --ax-danger-active: #5D1F1A;
+  --ax-danger-bg: #FFECEB;
+  --ax-danger-text: #AE2E24;
+  --ax-danger-border: #FFD5D2;
+
+  --ax-chart-ai: #0C66E4;
+  --ax-chart-unresolved: #388BFF;
+  --ax-chart-jsm: #B65C02;
+  --ax-chart-unlabeled: #946F00;
+  --ax-chart-warning: #C25100;
+}
+
+:root[data-color-mode="dark"],
+html.dark {
+  color-scheme: dark;
+  --ax-canvas: #1D2125;
+  --ax-surface: #22272B;
+  --ax-subtle: #282E33;
+  --ax-sunken: #161A1D;
+  --ax-hover: #2C333A;
+  --ax-neutral-bg: #2C333A;
+  --ax-disabled-bg: #282E33;
+  --ax-disabled-text: #738496;
+
+  --ax-border: #38414A;
+  --ax-border-subtle: #2C333A;
+  --ax-border-control: #738496;
+
+  --ax-text: #DEE4EA;
+  --ax-text-subtle: #B6C2CF;
+  --ax-text-subtlest: #8C9BAB;
+
+  --ax-accent: #579DFF;
+  --ax-accent-hover: #85B8FF;
+  --ax-accent-active: #CCE0FF;
+  --ax-accent-subtle: #1C2B41;
+  --ax-accent-border: #09326C;
+  --ax-info-text: #85B8FF;
+
+  --ax-brand-navy: #051B3E;
+  --ax-brand-cyan: #06BBD6;
+  --ax-dock-text: #85B8FF;
+  --ax-dock-muted: #B6C2CF;
+
+  --ax-success-bg: #1C3329;
+  --ax-success-text: #7EE2B8;
+  --ax-success-border: #216E4E;
+
+  --ax-warning-bg: #332E1B;
+  --ax-warning-text: #F5CD47;
+  --ax-warning-border: #7F5F01;
+
+  --ax-danger: #F87168;
+  --ax-danger-hover: #FD9891;
+  --ax-danger-active: #FFD5D2;
+  --ax-danger-bg: #42221F;
+  --ax-danger-text: #FD9891;
+  --ax-danger-border: #AE2E24;
+
+  --ax-chart-ai: #579DFF;
+  --ax-chart-unresolved: #1D7AFC;
+  --ax-chart-jsm: #FEA362;
+  --ax-chart-unlabeled: #E2B203;
+  --ax-chart-warning: #FEA362;
+}
+
+@theme inline {
+  --font-sans: var(--ax-font-sans);
+  --color-ax-canvas: var(--ax-canvas);
+  --color-ax-surface: var(--ax-surface);
+  --color-ax-subtle: var(--ax-subtle);
+  --color-ax-sunken: var(--ax-sunken);
+  --color-ax-hover: var(--ax-hover);
+  --color-ax-neutral-bg: var(--ax-neutral-bg);
+  --color-ax-disabled-bg: var(--ax-disabled-bg);
+  --color-ax-disabled-text: var(--ax-disabled-text);
+  --color-ax-border: var(--ax-border);
+  --color-ax-border-subtle: var(--ax-border-subtle);
+  --color-ax-border-control: var(--ax-border-control);
+  --color-ax-text: var(--ax-text);
+  --color-ax-text-subtle: var(--ax-text-subtle);
+  --color-ax-text-subtlest: var(--ax-text-subtlest);
+  --color-ax-accent: var(--ax-accent);
+  --color-ax-accent-hover: var(--ax-accent-hover);
+  --color-ax-accent-active: var(--ax-accent-active);
+  --color-ax-accent-subtle: var(--ax-accent-subtle);
+  --color-ax-accent-border: var(--ax-accent-border);
+  --color-ax-info-text: var(--ax-info-text);
+  --color-ax-brand-navy: var(--ax-brand-navy);
+  --color-ax-brand-cyan: var(--ax-brand-cyan);
+  --color-ax-dock-text: var(--ax-dock-text);
+  --color-ax-dock-muted: var(--ax-dock-muted);
+  --color-ax-success-bg: var(--ax-success-bg);
+  --color-ax-success-text: var(--ax-success-text);
+  --color-ax-success-border: var(--ax-success-border);
+  --color-ax-warning-bg: var(--ax-warning-bg);
+  --color-ax-warning-text: var(--ax-warning-text);
+  --color-ax-warning-border: var(--ax-warning-border);
+  --color-ax-danger: var(--ax-danger);
+  --color-ax-danger-hover: var(--ax-danger-hover);
+  --color-ax-danger-active: var(--ax-danger-active);
+  --color-ax-danger-bg: var(--ax-danger-bg);
+  --color-ax-danger-text: var(--ax-danger-text);
+  --color-ax-danger-border: var(--ax-danger-border);
+  --color-ax-chart-ai: var(--ax-chart-ai);
+  --color-ax-chart-unresolved: var(--ax-chart-unresolved);
+  --color-ax-chart-jsm: var(--ax-chart-jsm);
+  --color-ax-chart-unlabeled: var(--ax-chart-unlabeled);
+  --color-ax-chart-warning: var(--ax-chart-warning);
 }
 
 @layer base {
   html {
-    font-family: var(--font-sans);
-    background-color: var(--color-atl-canvas);
-    color: var(--color-atl-text);
-    font-size: 14px;
+    font-family: var(--ax-font-sans);
+    background-color: var(--ax-canvas);
+    color: var(--ax-text);
+    font-size: 16px;
+  }
+
+  body {
+    font-size: 0.875rem;
     line-height: 1.4286;
+    background-color: var(--ax-canvas);
+    color: var(--ax-text);
   }
 
   @media (prefers-reduced-motion: reduce) {

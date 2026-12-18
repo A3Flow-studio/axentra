@@ -137,28 +137,28 @@ export function OverviewPage({
   return (
     <section aria-labelledby="overview-heading" className="space-y-5">
       {/* Compact Control Center Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[8px] border border-[#DFE1E6] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(9,30,66,0.04)] sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[6px] border border-ax-border bg-ax-surface px-4 py-3.5 shadow-[0_1px_2px_rgba(9,30,66,0.04)] sm:px-5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 id="overview-heading" className="text-lg font-semibold tracking-tight text-[#172B4D]">
+            <h1 id="overview-heading" className="text-lg font-semibold tracking-tight text-ax-text">
               Control Center
             </h1>
             <AudienceBadge
               label={hasSynced ? 'Synced' : 'Not synced'}
               tone={hasSynced ? 'success' : 'neutral'}
             />
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#E9F2FF] px-2 py-0.5 text-[11px] font-medium text-[#0C66E4]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-ax-accent-subtle px-2 py-0.5 text-[11px] font-medium text-ax-accent">
               <IconShield size={11} />
               Default-Deny Active
             </span>
           </div>
-          <p className="text-xs text-[#44546F]">
+          <p className="text-xs text-ax-text-subtle">
             Confluence{' '}
-            <strong className="font-medium text-[#172B4D]">
+            <strong className="font-medium text-ax-text">
               {selectedSpace ? `${selectedSpace.name} (${selectedSpace.key})` : overview.config.kbSpaceId}
             </strong>{' '}
             <span aria-hidden="true">↔</span> JSM{' '}
-            <strong className="font-medium text-[#172B4D]">
+            <strong className="font-medium text-ax-text">
               {selectedProject ? `${selectedProject.name} (${selectedProject.key})` : overview.config.jsmProjectKey}
             </strong>
           </p>
@@ -182,9 +182,9 @@ export function OverviewPage({
 
       {/* Conditional Setup Banner */}
       {!overview.setupCompleted && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#CCE0FF] bg-[#E9F2FF] px-4 py-3 text-xs text-[#172B4D]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-accent-border bg-ax-accent-subtle px-4 py-3 text-xs text-ax-text">
           <span className="flex items-center gap-2 font-medium">
-            <IconAlert size={15} className="text-[#0C66E4]" />
+            <IconAlert size={15} className="text-ax-accent" />
             Complete the 4-step setup wizard to connect your Confluence space, JSM project, and run an initial sync.
           </span>
           <Button size="sm" onClick={() => onNavigate('wizard')}>
@@ -198,7 +198,7 @@ export function OverviewPage({
       ) : loadError || !stats ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#FFD5D2] bg-[#FFECEB] px-4 py-3 text-xs text-[#AE2E24]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg px-4 py-3 text-xs text-ax-danger-text"
         >
           <span className="flex items-center gap-2 font-medium">
             <IconAlert size={15} />
@@ -213,37 +213,37 @@ export function OverviewPage({
         <>
           {/* 4-Card KPI Bento Row */}
           {source !== 'remote' && (
-            <p className="mb-2 text-[11px] text-[#626F86]">
+            <p className="mb-2 text-[11px] text-ax-text-subtlest">
               Sample figures — real stats appear after connecting Confluence/JSM and running a
               sync.
             </p>
           )}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
             {/* 1. AI Deflection Rate */}
-            <div className="ax-enter rounded-[8px] border border-[#DFE1E6] bg-white p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+            <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#44546F]">AI Deflection Rate</span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#E9F2FF] text-[#0C66E4]">
+                <span className="text-xs font-medium text-ax-text-subtle">AI Deflection Rate</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
                   <IconSparkles size={14} />
                 </span>
               </div>
               <div className="mt-2.5 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-2xl font-semibold tracking-tight tabular-nums text-[#172B4D]">
+                  <div className="text-2xl font-semibold tracking-tight tabular-nums text-ax-text">
                     {stats.answeredRatePct}%
                   </div>
-                  <div className="mt-0.5 text-xs tabular-nums text-[#626F86]">
+                  <div className="mt-0.5 text-xs tabular-nums text-ax-text-subtlest">
                     {answeredCount} of {stats.questionsLast7Days} resolved
                   </div>
                 </div>
                 <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true" className="-rotate-90 shrink-0">
-                  <circle cx="19" cy="19" r={ringRadius} fill="none" stroke="#EBECF0" strokeWidth="4" />
+                  <circle cx="19" cy="19" r={ringRadius} fill="none" stroke="var(--ax-sunken)" strokeWidth="4" />
                   <circle
                     cx="19"
                     cy="19"
                     r={ringRadius}
                     fill="none"
-                    stroke="#0C66E4"
+                    stroke="var(--ax-accent)"
                     strokeWidth="4"
                     strokeLinecap="round"
                     strokeDasharray={ringCircumference}
@@ -254,19 +254,19 @@ export function OverviewPage({
             </div>
 
             {/* 2. Portal Questions (7d) */}
-            <div className="ax-enter rounded-[8px] border border-[#DFE1E6] bg-white p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+            <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface p-4 shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#44546F]">Portal Questions (7d)</span>
-                <span className="rounded-full bg-[#DCFFF1] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#1F845A]">
+                <span className="text-xs font-medium text-ax-text-subtle">Portal Questions (7d)</span>
+                <span className="rounded-full bg-ax-warning-bg px-2 py-0.5 text-[11px] font-medium tabular-nums text-ax-warning-text">
                   {stats.requestsCreated7Days} JSM
                 </span>
               </div>
               <div className="mt-2.5 flex items-end justify-between gap-3">
                 <div>
-                  <div className="text-2xl font-semibold tracking-tight tabular-nums text-[#172B4D]">
+                  <div className="text-2xl font-semibold tracking-tight tabular-nums text-ax-text">
                     {stats.questionsLast7Days}
                   </div>
-                  <div className="mt-0.5 text-xs tabular-nums text-[#626F86]">
+                  <div className="mt-0.5 text-xs tabular-nums text-ax-text-subtlest">
                     {stats.requestsCreated7Days} escalated to JSM
                   </div>
                 </div>
@@ -274,8 +274,8 @@ export function OverviewPage({
                   {sparkBars.map((val, idx) => (
                     <span
                       key={idx}
-                      className={`w-1.5 rounded-t-[2px] ${
-                        idx === sparkBars.length - 1 ? 'bg-[#0C66E4]' : 'bg-[#CCE0FF]'
+                      className={`w-1.5 rounded-t-[4px] ${
+                        idx === sparkBars.length - 1 ? 'bg-ax-accent' : 'bg-ax-chart-unresolved'
                       }`}
                       style={{
                         height: `${val > 0 ? Math.max(8, Math.round((val / maxSpark) * 100)) : 0}%`,
@@ -290,28 +290,28 @@ export function OverviewPage({
             <button
               type="button"
               onClick={() => onNavigate('kb')}
-              className="ax-enter group rounded-[8px] border border-[#DFE1E6] bg-white p-4 text-left shadow-[0_1px_2px_rgba(9,30,66,0.04)] transition-colors hover:border-[#0C66E4]/60 hover:bg-[#FAFCFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+              className="ax-enter group rounded-[6px] border border-ax-border bg-ax-surface p-4 text-left shadow-[0_1px_2px_rgba(9,30,66,0.04)] transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#44546F]">Visible KB Coverage</span>
-                <IconFileText size={15} className="text-[#0C66E4]" />
+                <span className="text-xs font-medium text-ax-text-subtle">Visible KB Coverage</span>
+                <IconFileText size={15} className="text-ax-accent" />
               </div>
               <div className="mt-2.5 flex items-baseline justify-between gap-2">
-                <div className="text-2xl font-semibold tracking-tight tabular-nums text-[#172B4D]">
+                <div className="text-2xl font-semibold tracking-tight tabular-nums text-ax-text">
                   {visibleCount}
-                  <span className="text-sm font-normal text-[#626F86]">/{totalArticles}</span>
+                  <span className="text-sm font-normal text-ax-text-subtlest">/{totalArticles}</span>
                 </div>
-                <span className="text-xs font-medium text-[#0C66E4] opacity-0 transition-opacity group-hover:opacity-100">
+                <span className="text-xs font-medium text-ax-accent opacity-0 transition-opacity group-hover:opacity-100">
                   Manage →
                 </span>
               </div>
-              <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-[#EBECF0]">
-                {visiblePct > 0 && <div className="bg-[#0C66E4]" style={{ width: `${visiblePct}%` }} />}
-                {internalPct > 0 && <div className="bg-[#626F86]" style={{ width: `${internalPct}%` }} />}
-                {unlabeledPct > 0 && <div className="bg-[#CF9F02]" style={{ width: `${unlabeledPct}%` }} />}
-                {unmatchedPct > 0 && <div className="bg-[#CA3521]" style={{ width: `${unmatchedPct}%` }} />}
+              <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-ax-sunken">
+                {visiblePct > 0 && <div className="bg-ax-accent" style={{ width: `${visiblePct}%` }} />}
+                {internalPct > 0 && <div className="bg-ax-text-subtlest" style={{ width: `${internalPct}%` }} />}
+                {unlabeledPct > 0 && <div className="bg-ax-chart-unlabeled" style={{ width: `${unlabeledPct}%` }} />}
+                {unmatchedPct > 0 && <div className="bg-ax-danger" style={{ width: `${unmatchedPct}%` }} />}
               </div>
-              <div className="mt-1.5 text-xs tabular-nums text-[#626F86]">
+              <div className="mt-1.5 text-xs tabular-nums text-ax-text-subtlest">
                 {unlabeledCount} unlabeled · {internalCount} internal
                 {unmatchedCount > 0 ? ` · ${unmatchedCount} unmatched` : ''}
               </div>
@@ -321,18 +321,18 @@ export function OverviewPage({
             <button
               type="button"
               onClick={() => onNavigate('audience')}
-              className="ax-enter group rounded-[8px] border border-[#DFE1E6] bg-white p-4 text-left shadow-[0_1px_2px_rgba(9,30,66,0.04)] transition-colors hover:border-[#0C66E4]/60 hover:bg-[#FAFCFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+              className="ax-enter group rounded-[6px] border border-ax-border bg-ax-surface p-4 text-left shadow-[0_1px_2px_rgba(9,30,66,0.04)] transition-colors hover:border-ax-accent/60 hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#44546F]">Client Organizations</span>
-                <IconBuilding size={15} className="text-[#0C66E4]" />
+                <span className="text-xs font-medium text-ax-text-subtle">Client Organizations</span>
+                <IconBuilding size={15} className="text-ax-accent" />
               </div>
               <div className="mt-2.5 flex items-center justify-between gap-2">
                 <div>
-                  <div className="text-2xl font-semibold tracking-tight tabular-nums text-[#172B4D]">
+                  <div className="text-2xl font-semibold tracking-tight tabular-nums text-ax-text">
                     {orgs.length}
                   </div>
-                  <div className="mt-0.5 text-xs tabular-nums text-[#626F86]">
+                  <div className="mt-0.5 text-xs tabular-nums text-ax-text-subtlest">
                     {totalMembers} total members
                   </div>
                 </div>
@@ -340,7 +340,7 @@ export function OverviewPage({
                   {orgs.slice(0, 4).map((org) => (
                     <span
                       key={org.id}
-                      className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#E9F2FF] text-[11px] font-semibold text-[#0C66E4]"
+                      className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-ax-accent-subtle text-[11px] font-semibold text-ax-accent"
                     >
                       {org.name.replace(/^PT\s+/i, '').charAt(0).toUpperCase() || 'O'}
                     </span>
@@ -364,20 +364,20 @@ export function OverviewPage({
               />
 
               {/* Top Articles by Organization */}
-              <div className="ax-enter rounded-[8px] border border-[#DFE1E6] bg-white shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DFE1E6] px-4 py-3.5 sm:px-5">
+              <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ax-border px-4 py-3.5 sm:px-5">
                   <div>
-                    <h2 className="text-sm font-semibold text-[#172B4D]">
+                    <h2 className="text-sm font-semibold text-ax-text">
                       Top articles by organization
                     </h2>
-                    <p className="text-xs text-[#44546F]">
+                    <p className="text-xs text-ax-text-subtle">
                       Most viewed portal documentation and client helpfulness score.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onNavigate('kb')}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                   >
                     <span>All pages</span>
                     <IconArrowRight size={12} />
@@ -385,14 +385,14 @@ export function OverviewPage({
                 </div>
 
                 {stats.topArticlesByOrg.length === 0 ? (
-                  <div className="px-5 py-6 text-xs text-[#626F86]">
+                  <div className="px-5 py-6 text-xs text-ax-text-subtlest">
                     No client article view telemetry recorded yet.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-[#EBECF0] bg-[#F7F8F9] text-[#44546F]">
+                        <tr className="border-b border-ax-sunken bg-ax-subtle text-ax-text-subtle">
                           <th scope="col" className="px-4 py-2.5 font-semibold sm:px-5">
                             Article
                           </th>
@@ -407,30 +407,30 @@ export function OverviewPage({
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#EBECF0]">
+                      <tbody className="divide-y divide-ax-sunken">
                         {stats.topArticlesByOrg.map((item) => (
-                          <tr key={item.id} className="hover:bg-[#FAFBFC]">
-                            <td className="px-4 py-2.5 font-medium text-[#172B4D] sm:px-5">
+                          <tr key={item.id} className="hover:bg-ax-subtle">
+                            <td className="px-4 py-2.5 font-medium text-ax-text sm:px-5">
                               {item.title}
                             </td>
                             <td className="px-3 py-2.5">
                               <AudienceBadge
                                 label={item.orgName}
-                                tone={item.orgCode === 'all' ? 'info' : 'neutral'}
+                                tone={item.orgCode === 'all' ? 'success' : 'neutral'}
                               />
                             </td>
-                            <td className="px-3 py-2.5 text-right font-medium tabular-nums text-[#172B4D]">
+                            <td className="px-3 py-2.5 text-right font-medium tabular-nums text-ax-text">
                               {item.views}
                             </td>
                             <td className="px-4 py-2.5 sm:px-5">
                               <div className="flex items-center gap-2">
-                                <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[#EBECF0]">
+                                <div className="h-1.5 w-16 overflow-hidden rounded-full bg-ax-sunken">
                                   <div
-                                    className="h-full rounded-full bg-[#1F845A]"
+                                    className="h-full rounded-full bg-ax-success-text"
                                     style={{ width: `${Math.min(100, Math.max(0, item.helpfulRate))}%` }}
                                   />
                                 </div>
-                                <span className="tabular-nums text-[#44546F]">{item.helpfulRate}%</span>
+                                <span className="tabular-nums text-ax-text-subtle">{item.helpfulRate}%</span>
                               </div>
                             </td>
                           </tr>

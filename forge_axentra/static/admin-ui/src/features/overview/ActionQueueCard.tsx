@@ -41,15 +41,15 @@ export function ActionQueueCard({
   );
 
   return (
-    <div className="ax-enter rounded-[8px] border border-[#DFE1E6] bg-white shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DFE1E6] px-4 py-3.5 sm:px-5">
+    <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ax-border px-4 py-3.5 sm:px-5">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#E9F2FF] text-[#0C66E4]">
+          <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
             <IconInbox size={15} />
           </span>
           <div>
-            <h2 className="text-sm font-semibold text-[#172B4D]">Action queue</h2>
-            <p className="text-xs text-[#44546F]">
+            <h2 className="text-sm font-semibold text-ax-text">Action queue</h2>
+            <p className="text-xs text-ax-text-subtle">
               Review hidden Confluence pages and client knowledge gaps.
             </p>
           </div>
@@ -58,25 +58,25 @@ export function ActionQueueCard({
         <div
           role="tablist"
           aria-label="Action queue views"
-          className="inline-flex rounded-[6px] border border-[#DFE1E6] bg-[#F7F8F9] p-0.5"
+          className="inline-flex rounded-[6px] border border-ax-border bg-ax-subtle p-0.5"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'visibility'}
             onClick={() => setActiveTab('visibility')}
-            className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4] ${
+            className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
               activeTab === 'visibility'
-                ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(9,30,66,0.08)]'
-                : 'text-[#44546F] hover:text-[#172B4D]'
+                ? 'bg-ax-surface text-ax-text shadow-[0_1px_2px_rgba(9,30,66,0.08)]'
+                : 'text-ax-text-subtle hover:text-ax-text'
             }`}
           >
             <span>Visibility review</span>
             <span
               className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
                 visibilityCount > 0
-                  ? 'bg-[#FFF7D6] text-[#974F0C]'
-                  : 'bg-[#DCFFF1] text-[#1F845A]'
+                  ? 'bg-ax-warning-bg text-ax-warning-text'
+                  : 'bg-ax-success-bg text-ax-success-text'
               }`}
             >
               {visibilityCount}
@@ -88,14 +88,14 @@ export function ActionQueueCard({
             role="tab"
             aria-selected={activeTab === 'gaps'}
             onClick={() => setActiveTab('gaps')}
-            className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4] ${
+            className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
               activeTab === 'gaps'
-                ? 'bg-white text-[#172B4D] shadow-[0_1px_2px_rgba(9,30,66,0.08)]'
-                : 'text-[#44546F] hover:text-[#172B4D]'
+                ? 'bg-ax-surface text-ax-text shadow-[0_1px_2px_rgba(9,30,66,0.08)]'
+                : 'text-ax-text-subtle hover:text-ax-text'
             }`}
           >
             <span>Knowledge gaps</span>
-            <span className="rounded-full bg-[#E9F2FF] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#0C66E4]">
+            <span className="rounded-full bg-ax-accent-subtle px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ax-accent">
               {questions.length}
             </span>
           </button>
@@ -105,15 +105,15 @@ export function ActionQueueCard({
       <div className="p-4 sm:p-5">
         {activeTab === 'visibility' ? (
           visibilityCount === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#BAF3DB] bg-[#DCFFF1]/60 px-4 py-3 text-xs text-[#164B35]">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-success-border bg-ax-success-bg/60 px-4 py-3 text-xs text-ax-success-text">
               <span className="flex items-center gap-2 font-medium">
-                <IconCheckCircle size={16} className="text-[#1F845A]" />
+                <IconCheckCircle size={16} className="text-ax-success-text" />
                 All synced Confluence pages have valid audience labels and matching JSM organization codes.
               </span>
               <button
                 type="button"
                 onClick={() => onNavigate('kb')}
-                className="font-medium text-[#0C66E4] hover:underline"
+                className="font-medium text-ax-accent hover:underline"
               >
                 Browse Knowledge base
               </button>
@@ -123,18 +123,18 @@ export function ActionQueueCard({
               {orphanLabels.map((label) => (
                 <div
                   key={label}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#FFD5D2] bg-[#FFECEB]/70 px-3.5 py-2.5"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg/70 px-3.5 py-2.5"
                 >
                   <div className="flex items-start gap-2.5">
-                    <IconAlert size={15} className="mt-0.5 text-[#AE2E24]" />
+                    <IconAlert size={15} className="mt-0.5 text-ax-danger-text" />
                     <div>
-                      <div className="text-xs font-semibold text-[#172B4D]">
+                      <div className="text-xs font-semibold text-ax-text">
                         Unmatched Confluence label{' '}
-                        <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-[#AE2E24]">
+                        <code className="rounded bg-ax-surface px-1.5 py-0.5 font-mono text-[11px] text-ax-danger-text">
                           {label}
                         </code>
                       </div>
-                      <p className="mt-0.5 text-xs text-[#44546F]">
+                      <p className="mt-0.5 text-xs text-ax-text-subtle">
                         No JSM organization uses this code. Pages with only this label remain hidden.
                       </p>
                     </div>
@@ -148,16 +148,16 @@ export function ActionQueueCard({
               {unlabeledArticles.map((article) => (
                 <div
                   key={article.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#DFE1E6] bg-[#FAFBFC] px-3.5 py-2.5 transition-colors hover:border-[#C1C7D0]"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-subtle px-3.5 py-2.5 transition-colors hover:border-ax-border-control"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium text-[#172B4D]">
+                      <span className="truncate text-sm font-medium text-ax-text">
                         {article.title}
                       </span>
                       <AudienceBadge label="Hidden (default deny)" tone="warning" />
                     </div>
-                    <p className="mt-0.5 text-xs text-[#44546F]">
+                    <p className="mt-0.5 text-xs text-ax-text-subtle">
                       Missing <code className="font-mono">aud-all</code> or{' '}
                       <code className="font-mono">aud-org-&lt;code&gt;</code> label in Confluence.
                     </p>
@@ -170,7 +170,7 @@ export function ActionQueueCard({
                           href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs font-medium text-[#172B4D] hover:bg-[#F7F8F9]"
+                          className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-ax-border bg-ax-surface px-2.5 text-xs font-medium text-ax-text hover:bg-ax-subtle"
                         >
                           <span>Open in Confluence</span>
                           <IconExternalLink size={12} />
@@ -187,16 +187,16 @@ export function ActionQueueCard({
               {unmatchedArticles.map((article) => (
                 <div
                   key={article.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#DFE1E6] bg-[#FAFBFC] px-3.5 py-2.5"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-subtle px-3.5 py-2.5"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium text-[#172B4D]">
+                      <span className="truncate text-sm font-medium text-ax-text">
                         {article.title}
                       </span>
                       <AudienceBadge label="Unmatched label" tone="danger" />
                     </div>
-                    <p className="mt-0.5 text-xs text-[#44546F]">
+                    <p className="mt-0.5 text-xs text-ax-text-subtle">
                       Labels: {article.rawLabels.join(', ')}
                     </p>
                   </div>
@@ -208,7 +208,7 @@ export function ActionQueueCard({
             </div>
           )
         ) : questions.length === 0 ? (
-          <div className="rounded-[6px] border border-[#DFE1E6] bg-[#F7F8F9] px-4 py-4 text-xs text-[#44546F]">
+          <div className="rounded-[6px] border border-ax-border bg-ax-subtle px-4 py-4 text-xs text-ax-text-subtle">
             No unanswered client questions logged in the last 7 days.
           </div>
         ) : (
@@ -216,23 +216,23 @@ export function ActionQueueCard({
             {questions.slice(0, 3).map((q) => (
               <div
                 key={q.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#DFE1E6] bg-[#FAFBFC] px-3.5 py-2.5 transition-colors hover:border-[#C1C7D0]"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-subtle px-3.5 py-2.5 transition-colors hover:border-ax-border-control"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-full bg-[#E9F2FF] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#0C66E4]">
+                    <span className="inline-flex items-center rounded-full bg-ax-accent-subtle px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ax-accent">
                       {q.count}× asked
                     </span>
-                    <span className="text-sm font-medium text-[#172B4D]">
+                    <span className="text-sm font-medium text-ax-text">
                       {q.normalizedQuestion}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#626F86]">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ax-text-subtlest">
                     <span>Requested by:</span>
                     {q.orgs.map((org) => (
                       <span
                         key={org}
-                        className="rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-[#44546F] ring-1 ring-[#DFE1E6]"
+                        className="rounded bg-ax-surface px-1.5 py-0.5 text-[11px] font-medium text-ax-text-subtle ring-1 ring-ax-border"
                       >
                         {org}
                       </span>
@@ -246,7 +246,7 @@ export function ActionQueueCard({
                       href={safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs font-medium text-[#0C66E4] hover:bg-[#F7FAFF]"
+                      className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-ax-border bg-ax-surface px-2.5 text-xs font-medium text-ax-accent hover:bg-ax-accent-subtle"
                     >
                       <span>Draft page</span>
                       <IconExternalLink size={12} />
@@ -260,7 +260,7 @@ export function ActionQueueCard({
               <button
                 type="button"
                 onClick={() => onNavigate('kb')}
-                className="text-xs font-medium text-[#0C66E4] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+                className="text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
               >
                 View all in Knowledge base →
               </button>

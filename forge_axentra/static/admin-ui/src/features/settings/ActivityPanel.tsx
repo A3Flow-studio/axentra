@@ -3,9 +3,9 @@ import { fetchAiUsage, fetchSyncRuns, type AiUsageSummary, type SyncRunRecord } 
 import { getFriendlySyncRunNote } from '../../utils/friendlyError';
 
 const STATUS_STYLE: Record<string, string> = {
-  success: 'bg-[#DCFFF1] text-[#216E4E]',
-  failed: 'bg-[#FFECEB] text-[#AE2E24]',
-  running: 'bg-[#E9F2FF] text-[#0055CC]',
+  success: 'bg-ax-success-bg text-ax-success-text',
+  failed: 'bg-ax-danger-bg text-ax-danger-text',
+  running: 'bg-ax-accent-subtle text-ax-accent-hover',
 };
 
 function formatWhen(value: string | null): string {
@@ -18,15 +18,15 @@ function UsageBar({ label, used, limit, percent }: { label: string; used: number
   const pct = Math.max(0, Math.min(100, percent || 0));
   return (
     <div>
-      <div className="flex items-center justify-between text-xs text-[#44546F]">
+      <div className="flex items-center justify-between text-xs text-ax-text-subtle">
         <span>{label}</span>
         <span>
           {used} / {limit > 0 ? limit : 'no limit'}
         </span>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#DFE1E6]">
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ax-border">
         <div
-          className={`h-full ${pct >= 90 ? 'bg-[#C9372C]' : pct >= 70 ? 'bg-[#E56910]' : 'bg-[#1F845A]'}`}
+          className={`h-full ${pct >= 90 ? 'bg-ax-danger' : pct >= 70 ? 'bg-ax-chart-warning' : 'bg-ax-success-text'}`}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -59,7 +59,7 @@ export function ActivityPanel({ syncVersion = 0 }: { syncVersion?: number } = {}
 
   if (failed) {
     return (
-      <p className="rounded-[3px] border border-[#DFE1E6] bg-white p-4 text-xs text-[#626F86]">
+      <p className="rounded-[4px] border border-ax-border bg-ax-surface p-4 text-xs text-ax-text-subtlest">
         Sync history and AI usage could not be loaded.
       </p>
     );
@@ -68,10 +68,10 @@ export function ActivityPanel({ syncVersion = 0 }: { syncVersion?: number } = {}
   if (runs.length === 0 && !usage) return null;
 
   return (
-    <div className="space-y-4 rounded-[3px] border border-[#DFE1E6] bg-white p-4">
+    <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
       {usage && (usage.tenantDaily || usage.globalMonthly) && (
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-[#172B4D]">AI assistant usage</h3>
+          <h3 className="text-sm font-semibold text-ax-text">AI assistant usage</h3>
           {usage.tenantDaily && (
             <UsageBar
               label="Today (this portal)"
@@ -93,24 +93,24 @@ export function ActivityPanel({ syncVersion = 0 }: { syncVersion?: number } = {}
 
       {runs.length > 0 && (
         <div>
-          <h3 className="text-sm font-semibold text-[#172B4D]">Recent syncs</h3>
-          <ul className="mt-2 divide-y divide-[#DFE1E6] text-xs">
+          <h3 className="text-sm font-semibold text-ax-text">Recent syncs</h3>
+          <ul className="mt-2 divide-y divide-ax-border text-xs">
             {runs.map((run) => (
               <li key={run.id} className="py-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`rounded-[3px] px-1.5 py-0.5 font-semibold ${STATUS_STYLE[run.status] ?? 'bg-[#F1F2F4] text-[#44546F]'}`}
+                    className={`rounded-[4px] px-1.5 py-0.5 font-semibold ${STATUS_STYLE[run.status] ?? 'bg-ax-neutral-bg text-ax-text-subtle'}`}
                   >
                     {run.status}
                   </span>
-                  <span className="text-[#44546F]">{formatWhen(run.startedAt)}</span>
-                  <span className="text-[#626F86]">
+                  <span className="text-ax-text-subtle">{formatWhen(run.startedAt)}</span>
+                  <span className="text-ax-text-subtlest">
                     {run.articlesSeen} articles ({run.articlesVisible} visible) · {run.orgsSeen} orgs
                   </span>
                 </div>
                 {(() => {
                   const note = getFriendlySyncRunNote(run.errorMessage);
-                  return note ? <p className="mt-1 break-words text-[#AE2E24]">{note}</p> : null;
+                  return note ? <p className="mt-1 break-words text-ax-danger-text">{note}</p> : null;
                 })()}
               </li>
             ))}
