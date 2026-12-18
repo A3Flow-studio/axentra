@@ -8,6 +8,7 @@ import {
   IconInbox,
 } from '../../components/ui/Icons';
 import type { AdminArticle, AdminTab, UnansweredQuestionGroup } from '../../types/admin';
+import { safeExternalUrl } from '../../utils/urlSafety';
 
 type QueueTab = 'visibility' | 'gaps';
 
@@ -26,7 +27,14 @@ export function ActionQueueCard({
 }: ActionQueueCardProps) {
   const unlabeledArticles = articles.filter((a) => a.visibility === 'hidden_unlabeled');
   const unmatchedArticles = articles.filter((a) => a.visibility === 'hidden_unmatched');
-  const visibilityCount = unlabeledArticles.length + unmatchedArticles.length + orphanLabels.length;
+  const uncoveredOrphanLabels = orphanLabels.filter(
+    (label) =>
+      !unmatchedArticles.some((a) =>
+        a.rawLabels.some((raw) => raw.toLowerCase() === label.toLowerCase())
+      )
+  );
+  const visibilityCount =
+    unlabeledArticles.length + unmatchedArticles.length + uncoveredOrphanLabels.length;
 
   const [activeTab, setActiveTab] = useState<QueueTab>(
     visibilityCount > 0 ? 'visibility' : 'gaps'
@@ -155,15 +163,20 @@ export function ActionQueueCard({
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <a
-                      href={article.confluenceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs font-medium text-[#172B4D] hover:bg-[#F7F8F9]"
-                    >
-                      <span>Open in Confluence</span>
-                      <IconExternalLink size={12} />
-                    </a>
+                    {(() => {
+                      const safeUrl = safeExternalUrl(article.confluenceUrl);
+                      return safeUrl ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs font-medium text-[#172B4D] hover:bg-[#F7F8F9]"
+                        >
+                          <span>Open in Confluence</span>
+                          <IconExternalLink size={12} />
+                        </a>
+                      ) : null;
+                    })()}
                     <Button variant="subtle" size="sm" onClick={() => onNavigate('kb')}>
                       Manage in KB
                     </Button>
@@ -226,15 +239,20 @@ export function ActionQueueCard({
                     ))}
                   </div>
                 </div>
-                <a
-                  href={q.createArticleUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs font-medium text-[#0C66E4] hover:bg-[#F7FAFF]"
-                >
-                  <span>Draft page</span>
-                  <IconExternalLink size={12} />
-                </a>
+                {(() => {
+                  const safeUrl = safeExternalUrl(q.createArticleUrl);
+                  return safeUrl ? (
+                    <a
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-[#DFE1E6] bg-white px-2.5 text-xs font-medium text-[#0C66E4] hover:bg-[#F7FAFF]"
+                    >
+                      <span>Draft page</span>
+                      <IconExternalLink size={12} />
+                    </a>
+                  ) : null;
+                })()}
               </div>
             ))}
 

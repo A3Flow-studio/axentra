@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { PreviewModeBanner } from '../../components/PreviewModeBanner';
-import { AudienceBadge, resolveLabelTone } from '../../components/ui/AudienceBadge';
+import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import {
@@ -279,13 +279,16 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
     );
   }, [articles, testUrl]);
 
+  const hasValidPreviewTarget =
+    scopeMode === 'org' ? Boolean(selectedOrg) : Boolean(selectedUser);
+
   const urlAllowed = useMemo(() => {
-    if (!matchedArticleForUrl) return false;
+    if (!matchedArticleForUrl || !hasValidPreviewTarget) return false;
     return activeOrgCodes.length > 0
       ? activeOrgCodes.some((code) => isArticleVisibleToOrg(matchedArticleForUrl, code))
       : matchedArticleForUrl.rawLabels.map((l) => l.toLowerCase()).includes('aud-all') &&
           !matchedArticleForUrl.rawLabels.map((l) => l.toLowerCase()).includes('aud-internal');
-  }, [matchedArticleForUrl, activeOrgCodes]);
+  }, [matchedArticleForUrl, hasValidPreviewTarget, activeOrgCodes]);
 
   const subTabSwitcher = (
     <div
@@ -662,7 +665,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                     onClick={() => setShowLeakSim((prev) => !prev)}
                   >
                     <IconLock size={13} />
-                    {showLeakSim ? 'Hide leak test' : 'Simulate leak test (404)'}
+                    {showLeakSim ? 'Hide preview' : 'Preview blocked URL (404)'}
                   </Button>
                 </div>
               </div>
@@ -675,10 +678,11 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                 >
                   <div>
                     <p className="font-semibold text-[#0055CC]">
-                      Zero-leakage test passed (404 Not Found)
+                      Expected response: 404 Not Found (simulated from last sync)
                     </p>
                     <p className="mt-0.5 text-[#44546F]">
-                      If a user from <strong>{inspectedOrg.name}</strong> opens{' '}
+                      Based on locally synced audience rules, if a user from{' '}
+                      <strong>{inspectedOrg.name}</strong> opens{' '}
                       <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[#172B4D]">
                         /portal/{effectiveSlug}/articles/{blockedForInspected[0].id}
                       </code>{' '}
@@ -693,6 +697,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                     onClick={() => {
                       setSelectedOrgCode(inspectedOrg.code);
                       setScopeMode('org');
+                      setTestUrl(`/portal/${effectiveSlug}/articles/${blockedForInspected[0].id}`);
                       setPreviewTestType('url');
                       setSubTab('preview');
                     }}
@@ -719,9 +724,24 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                   ) : (
                     <ul className="divide-y divide-[#DFE1E6] rounded-[4px] border border-[#DFE1E6]">
                       {visibleForInspected.map((article) => {
-                        const isOrgSpecific = article.rawLabels
-                          .map((l) => l.toLowerCase())
-                          .includes(`aud-org-${inspectedOrg.code.toLowerCase()}`);
+                        const lowerLabels = article.rawLabels.map((l) => l.toLowerCase());
+                        const orgLabels = lowerLabels.filter((l) => l.startsWith('aud-org-'));
+                        const hasAll = lowerLabels.includes('aud-all');
+                        const isOrgSpecific = orgLabels.includes(
+                          `aud-org-${inspectedOrg.code.toLowerCase()}`
+                        );
+                        let badgeLabel = 'All clients';
+                        let badgeTone: 'success' | 'info' = 'success';
+                        if (hasAll) {
+                          badgeLabel = 'All clients';
+                          badgeTone = 'success';
+                        } else if (isOrgSpecific && orgLabels.length > 1) {
+                          badgeLabel = `Shared (${orgLabels.length} orgs)`;
+                          badgeTone = 'info';
+                        } else if (isOrgSpecific) {
+                          badgeLabel = 'Exclusive';
+                          badgeTone = 'info';
+                        }
                         return (
                           <li
                             key={article.id}
@@ -730,10 +750,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                             <span className="truncate font-medium text-[#172B4D]" title={article.title}>
                               {article.title}
                             </span>
-                            <AudienceBadge
-                              label={isOrgSpecific ? 'Exclusive' : 'All clients'}
-                              tone={isOrgSpecific ? 'info' : 'success'}
-                            />
+                            <AudienceBadge label={badgeLabel} tone={badgeTone} />
                           </li>
                         );
                       })}
@@ -896,7 +913,7 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
             </div>
           </div>
 
-          <PreviewModeBanner orgName={activeLabel} />
+          <PreviewModeBanner orgName={activeLabel} mode={previewTestType} />
 
           {previewTestType === 'url' ? (
             <div className="space-y-4 rounded-[4px] border border-[#DFE1E6] bg-white p-4">
@@ -926,17 +943,29 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                 </div>
               </div>
 
-              {urlAllowed ? (
+              {!testUrl.trim() ? (
+                <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] p-3.5 text-xs text-[#44546F]">
+                  Enter a portal article URL or pick a sample above to check access.
+                </div>
+              ) : !hasValidPreviewTarget ? (
+                <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] p-3.5 text-xs text-[#44546F]">
+                  {scopeMode === 'user'
+                    ? 'No synced client user is available to preview. Sync organizations from JSM first.'
+                    : 'No organization is selected. Sync organizations from JSM first.'}
+                </div>
+              ) : urlAllowed ? (
                 <div className="rounded-[3px] border border-[#BAF3DB] bg-[#DCFFF1] p-3.5 text-xs text-[#216E4E]">
-                  <strong>200 OK — Accessible:</strong> This page is visible to {activeLabel}.
+                  <strong>200 OK — Accessible:</strong> This page is visible to {activeLabel}{' '}
+                  (simulated from last sync).
                 </div>
               ) : (
                 <div className="rounded-[3px] border border-[#DFE1E6] bg-[#F7F8F9] p-4">
                   <p className="font-mono text-xs font-semibold text-[#44546F]">404 Not Found</p>
                   <p className="mt-1 text-sm font-semibold text-[#172B4D]">Article not found</p>
                   <p className="mt-1 text-xs text-[#44546F]">
-                    Out-of-scope, internal, and nonexistent articles return the exact same 404
-                    response without leaking title or audience metadata.
+                    Simulated from last synced audience rules: out-of-scope, internal, and
+                    nonexistent articles return the exact same 404 response without leaking title
+                    or audience metadata.
                   </p>
                 </div>
               )}
@@ -1004,7 +1033,11 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                 </div>
               ) : previewArticles.length === 0 ? (
                 <EmptyState
-                  title={`No visible articles for "${query}"`}
+                  title={
+                    query.trim()
+                      ? `No visible articles for “${query.trim()}”`
+                      : 'No visible articles for this audience'
+                  }
                   description="Either no article matches this search or matching pages belong to another organization or internal audience."
                 />
               ) : (
@@ -1012,10 +1045,6 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                   <div className="divide-y divide-[#DFE1E6] rounded-[3px] border border-[#DFE1E6]">
                     {previewArticles.map((article) => {
                       const selected = activeArticle?.id === article.id;
-                      const badgeLabel =
-                        article.audienceBadge === 'org'
-                          ? `aud-org-${article.matchedOrgCodes.join(', ')}`
-                          : 'All clients';
                       return (
                         <button
                           key={article.id}
@@ -1029,10 +1058,20 @@ export function AudiencePage({ portalSlug, syncing, onSyncNow, onNavigate }: Aud
                             <span className="truncate text-sm font-medium text-[#0C66E4]">
                               {article.title}
                             </span>
-                            <AudienceBadge
-                              label={badgeLabel}
-                              tone={resolveLabelTone(badgeLabel)}
-                            />
+                            {article.audienceBadge === 'org' &&
+                            article.matchedOrgCodes.length > 0 ? (
+                              <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                                {article.matchedOrgCodes.map((code) => (
+                                  <AudienceBadge
+                                    key={code}
+                                    label={`aud-org-${code}`}
+                                    tone="info"
+                                  />
+                                ))}
+                              </div>
+                            ) : (
+                              <AudienceBadge label="All clients" tone="success" />
+                            )}
                           </div>
                           <p className="mt-1 line-clamp-2 text-xs text-[#44546F]">
                             {article.excerpt}

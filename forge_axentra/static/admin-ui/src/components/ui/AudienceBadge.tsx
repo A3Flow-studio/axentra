@@ -2,7 +2,7 @@ export type LozengeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
 export function resolveLabelTone(label: string): LozengeTone {
   const lower = label.toLowerCase();
-  if (lower === 'aud-all' || lower === 'general' || lower === 'public') return 'success';
+  if (lower === 'aud-all' || lower === 'all clients' || lower === 'general' || lower === 'public') return 'success';
   if (lower === 'aud-internal' || lower === 'internal') return 'neutral';
   if (lower.startsWith('aud-org-') || lower.includes('only')) return 'info';
   return 'neutral';

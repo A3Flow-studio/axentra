@@ -106,11 +106,16 @@ export function OverviewPage({
   const visibleCount = articles.filter((a) => a.visibility === 'visible').length;
   const internalCount = articles.filter((a) => a.visibility === 'hidden_internal').length;
   const unlabeledCount = articles.filter((a) => a.visibility === 'hidden_unlabeled').length;
+  const unmatchedCount = articles.filter((a) => a.visibility === 'hidden_unmatched').length;
   const totalArticles = articles.length;
 
   const visiblePct = totalArticles > 0 ? Math.round((visibleCount / totalArticles) * 100) : 0;
   const internalPct = totalArticles > 0 ? Math.round((internalCount / totalArticles) * 100) : 0;
-  const unlabeledPct = totalArticles > 0 ? Math.max(0, 100 - visiblePct - internalPct) : 0;
+  const unmatchedPct = totalArticles > 0 ? Math.round((unmatchedCount / totalArticles) * 100) : 0;
+  const unlabeledPct =
+    totalArticles > 0 && unlabeledCount > 0
+      ? Math.max(0, 100 - visiblePct - internalPct - unmatchedPct)
+      : 0;
 
   const totalMembers = orgs.reduce((sum, o) => sum + o.memberCount, 0);
   const answeredCount = stats
@@ -300,9 +305,11 @@ export function OverviewPage({
                 {visiblePct > 0 && <div className="bg-[#0C66E4]" style={{ width: `${visiblePct}%` }} />}
                 {internalPct > 0 && <div className="bg-[#626F86]" style={{ width: `${internalPct}%` }} />}
                 {unlabeledPct > 0 && <div className="bg-[#CF9F02]" style={{ width: `${unlabeledPct}%` }} />}
+                {unmatchedPct > 0 && <div className="bg-[#CA3521]" style={{ width: `${unmatchedPct}%` }} />}
               </div>
               <div className="mt-1.5 text-xs tabular-nums text-[#626F86]">
                 {unlabeledCount} unlabeled · {internalCount} internal
+                {unmatchedCount > 0 ? ` · ${unmatchedCount} unmatched` : ''}
               </div>
             </button>
 

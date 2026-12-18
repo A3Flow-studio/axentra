@@ -33,8 +33,9 @@ import type {
   UnansweredQuestionGroup,
 } from '../../types/admin';
 import { getFriendlyErrorMessage } from '../../utils/friendlyError';
+import { safeExternalUrl } from '../../utils/urlSafety';
 
-type StatusFilter = 'all' | 'unlabeled' | 'visible' | 'internal';
+type StatusFilter = 'all' | 'unlabeled' | 'unmatched' | 'visible' | 'internal';
 type ViewMode = 'table' | 'matrix';
 
 interface KnowledgeBasePageProps {
@@ -105,11 +106,16 @@ export function KnowledgeBasePage({
     () => articles.filter((a) => a.visibility === 'visible').length,
     [articles]
   );
+  const unmatchedCount = useMemo(
+    () => articles.filter((a) => a.visibility === 'hidden_unmatched').length,
+    [articles]
+  );
 
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return articles.filter((article) => {
       if (statusFilter === 'unlabeled' && article.visibility !== 'hidden_unlabeled') return false;
+      if (statusFilter === 'unmatched' && article.visibility !== 'hidden_unmatched') return false;
       if (statusFilter === 'visible' && article.visibility !== 'visible') return false;
       if (statusFilter === 'internal' && article.visibility !== 'hidden_internal') return false;
 
@@ -177,10 +183,10 @@ export function KnowledgeBasePage({
         <div className="rounded-[6px] border border-[#DFE1E6] bg-white px-4 py-3">
           <div className="text-xs font-medium text-[#44546F]">Hidden (default deny)</div>
           <div className="mt-1 text-lg font-semibold tabular-nums text-[#172B4D]">
-            {unlabeledCount + internalCount}
+            {unlabeledCount + internalCount + unmatchedCount}
           </div>
           <div className="mt-0.5 text-xs text-[#626F86] tabular-nums">
-            {unlabeledCount} unlabeled · {internalCount} internal
+            {unlabeledCount} unlabeled · {internalCount} internal · {unmatchedCount} unmatched
           </div>
         </div>
       </div>
@@ -228,6 +234,7 @@ export function KnowledgeBasePage({
               [
                 { key: 'all', label: `All (${articles.length})` },
                 { key: 'unlabeled', label: `Unlabeled (${unlabeledCount})` },
+                { key: 'unmatched', label: `Unmatched (${unmatchedCount})` },
                 { key: 'visible', label: 'Visible' },
                 { key: 'internal', label: 'Internal' },
               ] as { key: StatusFilter; label: string }[]
@@ -374,15 +381,22 @@ export function KnowledgeBasePage({
                     {new Date(article.syncedAt).toLocaleString()}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                    <a
-                      href={article.confluenceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
-                    >
-                      <span>Open</span>
-                      <IconExternalLink size={12} />
-                    </a>
+                    {(() => {
+                      const safeUrl = safeExternalUrl(article.confluenceUrl);
+                      return safeUrl ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+                        >
+                          <span>Open</span>
+                          <IconExternalLink size={12} />
+                        </a>
+                      ) : (
+                        <span className="text-xs text-[#626F86]">Unavailable</span>
+                      );
+                    })()}
                   </td>
                 </tr>
               ))}
@@ -467,15 +481,22 @@ export function KnowledgeBasePage({
                     })}
 
                     <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                      <a
-                        href={article.confluenceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline"
-                      >
-                        <span>Open</span>
-                        <IconExternalLink size={12} />
-                      </a>
+                      {(() => {
+                        const safeUrl = safeExternalUrl(article.confluenceUrl);
+                        return safeUrl ? (
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline"
+                          >
+                            <span>Open</span>
+                            <IconExternalLink size={12} />
+                          </a>
+                        ) : (
+                          <span className="text-xs text-[#626F86]">Unavailable</span>
+                        );
+                      })()}
                     </td>
                   </tr>
                 );
@@ -525,15 +546,22 @@ export function KnowledgeBasePage({
                       {new Date(item.lastAskedAt).toLocaleDateString()}
                     </p>
                   </div>
-                  <a
-                    href={item.createArticleUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline"
-                  >
-                    <span>Write page in Confluence</span>
-                    <IconExternalLink size={12} />
-                  </a>
+                  {(() => {
+                    const safeUrl = safeExternalUrl(item.createArticleUrl);
+                    return safeUrl ? (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#0C66E4] hover:underline"
+                      >
+                        <span>Write page in Confluence</span>
+                        <IconExternalLink size={12} />
+                      </a>
+                    ) : (
+                      <span className="text-xs text-[#626F86]">Unavailable</span>
+                    );
+                  })()}
                 </div>
               ))
             )}

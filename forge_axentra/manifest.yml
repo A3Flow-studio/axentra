@@ -19,6 +19,7 @@ modules:
     - key: kb-sync-hourly
       endpoint: kb-endpoint-sync
       interval: hour
+  # Requires AXENTRA_WEBTRIGGER_SECRET env var + x-axentra-sync-secret header
   webtrigger:
     - key: kb-sync-now
       function: kb-sync-now-fn

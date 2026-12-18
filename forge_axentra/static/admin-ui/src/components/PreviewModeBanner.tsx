@@ -1,6 +1,12 @@
 import { IconShield } from './ui/Icons';
 
-export function PreviewModeBanner({ orgName }: { orgName: string }) {
+export function PreviewModeBanner({
+  orgName,
+  mode = 'search',
+}: {
+  orgName: string;
+  mode?: 'search' | 'url';
+}) {
   return (
     <div
       role="status"
@@ -13,7 +19,11 @@ export function PreviewModeBanner({ orgName }: { orgName: string }) {
           Previewing client portal visibility as <strong className="font-semibold">{orgName}</strong>.
         </span>
       </div>
-      <span className="text-[#44546F]">Uses the same audience filter as live portal</span>
+      <span className="text-[#44546F]">
+        {mode === 'url'
+          ? 'Simulated locally from last synced audience rules'
+          : 'Uses the same audience filter as live portal'}
+      </span>
     </div>
   );
 }

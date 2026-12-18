@@ -10,8 +10,8 @@
 | **Dalam Proses** | 2 | 12 jam |
 | **Belum mulai (Notion)** | 3 | 7 jam |
 | **Audit Frontend (`FE-01` s/d `FE-09` — 0 Belum Mulai, 9 Selesai)** | 0 | 0 jam |
-| **Audit Forge Admin (`FG-01` s/d `FG-07` — 6 Dalam Proses, 0 Belum Mulai, 1 Selesai)** | 6 | 13 jam |
-| **Total Aktif** | **11** | **32 jam** |
+| **Audit Forge Admin (`FG-01` s/d `FG-07` — 5 Dalam Proses, 0 Belum Mulai, 2 Selesai)** | 5 | 11 jam |
+| **Total Aktif** | **10** | **30 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
@@ -29,7 +29,7 @@
 | [x] | **FE-08** Poles UX, Aksesibilitas & Pembersihan Kode Mati (`frontend_axentra`) | Selesai | Rendah | Frontend Portal | 2026-12-19 -> 2026-12-19 | 1 j |
 | [x] | **FE-09** Workspace Rule & Handler Peringatan Ramah Pengguna (FE + BE) Tanpa Istilah Kode | Selesai | Sedang | Frontend + Backend | 2026-12-19 -> 2026-12-19 | 2 j |
 | [x] | **FG-01** Kegagalan Async Senyap (Infinite Skeleton), Friendly Errors & Validasi Wizard | Selesai | Kritis | Forge Admin + Backend | 2026-12-18 -> 2026-12-19 | 3 j |
-| [ ] | **FG-02** Simulasi Keamanan, Isolasi Client-Side, `hidden_unmatched` & Auth Webtrigger | Dalam Proses | Kritis | Forge Admin + Backend | 2026-12-18 -> 2026-12-19 | 2 j |
+| [x] | **FG-02** Simulasi Keamanan, Isolasi Client-Side, `hidden_unmatched` & Auth Webtrigger | Selesai | Kritis | Forge Admin + Backend | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | **FG-03** Refresh Pasca-Sync, Race Condition `PUT /orgs`, Konfirmasi Aman & Retry `POST` | Dalam Proses | Tinggi | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | **FG-04** Hapus Mock/Dev URL dari Bundle Produksi, Grafik Fallback & Optimasi Performa | Dalam Proses | Tinggi | Forge Admin + Infra | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | **FG-05** Standarisasi Token Visual, Fix `font-size: 14px`, Kontras WCAG & Dark Mode | Dalam Proses | Tinggi | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 3 j |
@@ -279,7 +279,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ---
 
-## 4. Task Audit Forge Admin Console (`FG-01` s/d `FG-07` — 1 Selesai, 6 Dalam Proses)
+## 4. Task Audit Forge Admin Console (`FG-01` s/d `FG-07` — 2 Selesai, 5 Dalam Proses)
 
 > Dihasilkan dari review dual-agent Impeccable (`17/40` Heuristik / `8/20` Audit Teknis — Poor), audit **Web Interface Guidelines**, kepatuhan [friendly-errors.md](file:///d:/Project/axentra/.agents/rules/friendly-errors.md), dan **CodeRabbit CLI** (`0` temuan terkonfirmasi, `1` `unverified_finding` pada `manifest.yml:33` yang sudah terverifikasi ada di `dist/Axentra.svg`) terhadap [forge_axentra](file:///d:/Project/axentra/forge_axentra) pada **18 Desember 2026**.  
 > **Urutan Prioritas Pengerjaan:** **`FG-01` → `FG-02` → `FG-03` → `FG-04` → `FG-05` → `FG-06` → `FG-07`** (mulai dari bug fungsional P0 & keamanan, lalu keandalan sync & bundle P1, kemudian konsistensi visual P1, layout P2, dan polish A11y/WIG P3).
@@ -302,7 +302,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ### FG-02 Perbaiki Simulasi Keamanan, Isolasi Client-Side, Hitungan `hidden_unmatched` & Auth Webtrigger
 
-- **Status:** Dalam Proses | **Prioritas:** Kritis (Urutan #2 — P0) | **Estimasi:** 2 jam
+- **Status:** Selesai | **Prioritas:** Kritis (Urutan #2 — P0) | **Estimasi:** 2 jam
 - **Bagian:** Forge Admin + Backend | **Terkait:** Q03
 - **File Target:** `forge_axentra/static/admin-ui/src/features/audience/AudiencePage.tsx`, `forge_axentra/static/admin-ui/src/components/PreviewModeBanner.tsx`, `forge_axentra/static/admin-ui/src/features/kb/KnowledgeBasePage.tsx`, `forge_axentra/static/admin-ui/src/features/overview/OverviewPage.tsx`, `forge_axentra/static/admin-ui/src/features/overview/ActionQueueCard.tsx`, `forge_axentra/manifest.yml`, `forge_axentra/src/index.js`
 - **Selesai Bila:** Uji isolasi/preview tidak pernah memberi hasil *false positive*, label artikel multi-org akurat, hitungan `Visible + Hidden = Total` di KB konsisten, tautan eksternal aman, dan webtrigger `kb-sync-now` terproteksi.
