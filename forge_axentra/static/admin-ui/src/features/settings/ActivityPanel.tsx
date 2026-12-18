@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchAiUsage, fetchSyncRuns, type AiUsageSummary, type SyncRunRecord } from '../../services/forgeRemote';
+import { formatDateTime } from '../../utils/formatDate';
 import { getFriendlySyncRunNote } from '../../utils/friendlyError';
 
 const STATUS_STYLE: Record<string, string> = {
@@ -8,19 +9,13 @@ const STATUS_STYLE: Record<string, string> = {
   running: 'bg-ax-accent-subtle text-ax-accent-hover',
 };
 
-function formatWhen(value: string | null): string {
-  if (!value) return '-';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '-' : d.toLocaleString();
-}
-
 function UsageBar({ label, used, limit, percent }: { label: string; used: number; limit: number; percent: number }) {
   const pct = Math.max(0, Math.min(100, percent || 0));
   return (
     <div>
       <div className="flex items-center justify-between text-xs text-ax-text-subtle">
         <span>{label}</span>
-        <span>
+        <span className="tabular-nums">
           {used} / {limit > 0 ? limit : 'no limit'}
         </span>
       </div>
@@ -71,7 +66,7 @@ export function ActivityPanel({ syncVersion = 0 }: { syncVersion?: number } = {}
     <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
       {usage && (usage.tenantDaily || usage.globalMonthly) && (
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-ax-text">AI assistant usage</h3>
+          <h2 className="text-sm font-semibold text-ax-text">AI assistant usage</h2>
           {usage.tenantDaily && (
             <UsageBar
               label="Today (this portal)"
@@ -93,7 +88,7 @@ export function ActivityPanel({ syncVersion = 0 }: { syncVersion?: number } = {}
 
       {runs.length > 0 && (
         <div>
-          <h3 className="text-sm font-semibold text-ax-text">Recent syncs</h3>
+          <h2 className="text-sm font-semibold text-ax-text">Recent syncs</h2>
           <ul className="mt-2 divide-y divide-ax-border text-xs">
             {runs.map((run) => (
               <li key={run.id} className="py-2">
@@ -103,8 +98,8 @@ export function ActivityPanel({ syncVersion = 0 }: { syncVersion?: number } = {}
                   >
                     {run.status}
                   </span>
-                  <span className="text-ax-text-subtle">{formatWhen(run.startedAt)}</span>
-                  <span className="text-ax-text-subtlest">
+                  <span className="tabular-nums text-ax-text-subtle">{formatDateTime(run.startedAt)}</span>
+                  <span className="tabular-nums text-ax-text-subtlest">
                     {run.articlesSeen} articles ({run.articlesVisible} visible) · {run.orgsSeen} orgs
                   </span>
                 </div>

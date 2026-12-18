@@ -16,6 +16,7 @@ import type {
   UnansweredQuestionGroup,
   WizardConfig,
 } from '../types/admin';
+import { canOrgReadArticle } from '../utils/audienceFilter';
 
 const STORAGE_KEY = 'axentra_admin_wizard_mock_v1';
 const ORGS_STORAGE_KEY = 'axentra_admin_orgs_mock_v1';
@@ -265,11 +266,9 @@ export async function mockGetOrgs(): Promise<OrgsResponse> {
   const validCodes = new Set(orgSeeds.map((o) => o.code.toLowerCase()));
 
   const orgs: ClientOrg[] = orgSeeds.map((org) => {
-    const visibleArticleCount = MOCK_ARTICLE_SEEDS.filter((article) => {
-      const labels = article.rawLabels.map((l) => l.toLowerCase());
-      if (labels.includes('aud-internal')) return false;
-      return labels.includes('aud-all') || labels.includes(`aud-org-${org.code.toLowerCase()}`);
-    }).length;
+    const visibleArticleCount = MOCK_ARTICLE_SEEDS.filter((article) =>
+      canOrgReadArticle(article.rawLabels, org.code)
+    ).length;
     return { ...org, visibleArticleCount };
   });
 

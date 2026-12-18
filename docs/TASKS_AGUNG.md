@@ -10,8 +10,8 @@
 | **Dalam Proses** | 2 | 12 jam |
 | **Belum mulai (Notion)** | 3 | 7 jam |
 | **Audit Frontend (`FE-01` s/d `FE-09` — 0 Belum Mulai, 9 Selesai)** | 0 | 0 jam |
-| **Audit Forge Admin (`FG-01` s/d `FG-07` — 2 Dalam Proses, 0 Belum Mulai, 5 Selesai)** | 2 | 4 jam |
-| **Total Aktif** | **7** | **23 jam** |
+| **Audit Forge Admin (`FG-01` s/d `FG-07` — 0 Dalam Proses, 0 Belum Mulai, 7 Selesai)** | 0 | 0 jam |
+| **Total Aktif** | **5** | **19 jam** |
 
 ## Ringkasan Cepat (Urut Status & Tenggat)
 
@@ -33,8 +33,8 @@
 | [x] | **FG-03** Refresh Pasca-Sync, Race Condition `PUT /orgs`, Konfirmasi Aman & Retry `POST` | Selesai | Tinggi | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 2 j |
 | [x] | **FG-04** Hapus Mock/Dev URL dari Bundle Produksi, Grafik Fallback & Optimasi Performa | Selesai | Tinggi | Forge Admin + Infra | 2026-12-18 -> 2026-12-19 | 2 j |
 | [x] | **FG-05** Standarisasi Token Visual, Fix `font-size: 14px`, Kontras WCAG & Dark Mode | Selesai | Tinggi | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 3 j |
-| [ ] | **FG-06** Deep-Link Antar Tab, Skalabilitas Matrix/Overview & Responsivitas Iframe | Dalam Proses | Sedang | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 2 j |
-| [ ] | **FG-07** Kepatuhan Web Interface Guidelines, A11y Lanjutan, Copy & Pembersihan Kode | Dalam Proses | Rendah | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 2 j |
+| [x] | **FG-06** Deep-Link Antar Tab, Skalabilitas Matrix/Overview & Responsivitas Iframe | Selesai | Sedang | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 2 j |
+| [x] | **FG-07** Kepatuhan Web Interface Guidelines, A11y Lanjutan, Copy & Pembersihan Kode | Selesai | Rendah | Forge Admin UI | 2026-12-18 -> 2026-12-19 | 2 j |
 | [ ] | [Q06 Bekukan kode dan deploy production terakhir](https://app.notion.com/p/42b9281641a98043bd24c2f6c26d88c2) | Belum mulai | Tinggi | Manajemen | 2026-12-20 -> 2026-12-20 | 1 j |
 | [ ] | [V02 Rekam dan edit video tanpa musik berhak cipta](https://app.notion.com/p/42b9281641a980afa570d80a85e69a0b) | Belum mulai | Tinggi | Video | 2026-12-20 -> 2026-12-21 | 5 j |
 | [ ] | [V06 Uji link instalasi terakhir kali](https://app.notion.com/p/42b9281641a980eca195d0562316174a) | Belum mulai | Tinggi | Forge | 2026-12-21 -> 2026-12-21 | 1 j |
@@ -279,7 +279,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ---
 
-## 4. Task Audit Forge Admin Console (`FG-01` s/d `FG-07` — 5 Selesai, 2 Dalam Proses)
+## 4. Task Audit Forge Admin Console (`FG-01` s/d `FG-07` — 7 Selesai, 0 Dalam Proses)
 
 > Dihasilkan dari review dual-agent Impeccable (`17/40` Heuristik / `8/20` Audit Teknis — Poor), audit **Web Interface Guidelines**, kepatuhan [friendly-errors.md](file:///d:/Project/axentra/.agents/rules/friendly-errors.md), dan **CodeRabbit CLI** (`0` temuan terkonfirmasi, `1` `unverified_finding` pada `manifest.yml:33` yang sudah terverifikasi ada di `dist/Axentra.svg`) terhadap [forge_axentra](file:///d:/Project/axentra/forge_axentra) pada **18 Desember 2026**.  
 > **Urutan Prioritas Pengerjaan:** **`FG-01` → `FG-02` → `FG-03` → `FG-04` → `FG-05` → `FG-06` → `FG-07`** (mulai dari bug fungsional P0 & keamanan, lalu keandalan sync & bundle P1, kemudian konsistensi visual P1, layout P2, dan polish A11y/WIG P3).
@@ -367,7 +367,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ### FG-06 Perbaiki Navigasi Deep-Link, Skalabilitas Matrix/Overview & Responsivitas Iframe Confluence
 
-- **Status:** Dalam Proses | **Prioritas:** Sedang (Urutan #6 — P2) | **Estimasi:** 2 jam
+- **Status:** Selesai | **Prioritas:** Sedang (Urutan #6 — P2) | **Estimasi:** 2 jam
 - **Bagian:** Forge Admin UI | **Terkait:** Q03
 - **File Target:** `forge_axentra/static/admin-ui/src/App.tsx`, `forge_axentra/static/admin-ui/src/features/overview/OverviewPage.tsx`, `forge_axentra/static/admin-ui/src/features/overview/ReadinessDock.tsx`, `forge_axentra/static/admin-ui/src/features/overview/ActionQueueCard.tsx`, `forge_axentra/static/admin-ui/src/features/overview/PortalActivityChart.tsx`, `forge_axentra/static/admin-ui/src/features/kb/KnowledgeBasePage.tsx`, `forge_axentra/static/admin-ui/src/features/audience/AudiencePage.tsx`, `forge_axentra/static/admin-ui/src/features/wizard/WizardSection.tsx`, `forge_axentra/static/admin-ui/src/components/ui/PageHeroBanner.tsx`
 - **Selesai Bila:** Semua tautan lintas-tab mendarat di sub-tab/filter yang tepat, daftar Overview tidak memanjang tanpa batas, KB Access Matrix punya sticky header/kolom, tidak ada duplikasi kontrol di Overview, dan layout tetap rapi di lebar iframe Confluence laptop (`~900–1100px`) maupun mobile.
@@ -383,7 +383,7 @@ Pastikan link final bekerja setelah semua perubahan terakhir.
 
 ### FG-07 Kepatuhan Web Interface Guidelines, A11y Lanjutan, Copy & Pembersihan Kode
 
-- **Status:** Dalam Proses | **Prioritas:** Rendah (Urutan #7 — P3) | **Estimasi:** 2 jam
+- **Status:** Selesai | **Prioritas:** Rendah (Urutan #7 — P3) | **Estimasi:** 2 jam
 - **Bagian:** Forge Admin UI | **Terkait:** Q03
 - **File Target:** `forge_axentra/static/admin-ui/src/components/ui/Icons.tsx`, `forge_axentra/static/admin-ui/src/App.tsx`, `forge_axentra/static/admin-ui/src/index.css`, `forge_axentra/static/admin-ui/src/features/overview/{OverviewPage,ActionQueueCard,ReadinessDock,PortalActivityChart}.tsx`, `forge_axentra/static/admin-ui/src/features/kb/KnowledgeBasePage.tsx`, `forge_axentra/static/admin-ui/src/features/audience/AudiencePage.tsx`, `forge_axentra/static/admin-ui/src/features/settings/{SettingsSection,ActivityPanel}.tsx`, `forge_axentra/static/admin-ui/src/features/wizard/WizardSection.tsx`, `forge_axentra/static/admin-ui/tsconfig.json`, `forge_axentra/static/admin-ui/package.json`, `forge_axentra/manifest.yml`
 - **Selesai Bila:** Seluruh checklist Web Interface Guidelines terpenuhi (keyboard, ARIA, touch target WCAG 2.5.8 `>= 24px`, `tabular-nums`, form attributes, no `transition-all`), copy konsisten tanpa istilah mock/Indonesia nyasar, dan kode bersih dari dead code.

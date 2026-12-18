@@ -10,14 +10,15 @@ import {
   loadDemoDataRemote,
   updateAdminSettings,
 } from '../../services/forgeRemote';
-import type { AdminSettings, AdminTab, SyncSummary } from '../../types/admin';
+import type { AdminNavigateFn, AdminSettings, SyncSummary } from '../../types/admin';
+import { formatDateTime } from '../../utils/formatDate';
 import { getFriendlyErrorMessage } from '../../utils/friendlyError';
 
 interface SettingsSectionProps {
   syncing: boolean;
   syncVersion?: number;
   onSyncNow: () => Promise<SyncSummary | null>;
-  onNavigate: (tab: AdminTab) => void;
+  onNavigate: AdminNavigateFn;
 }
 
 export function SettingsSection({
@@ -248,13 +249,13 @@ export function SettingsSection({
             onClick={() =>
               setSettings({ ...settings, assistantEnabled: !settings.assistantEnabled })
             }
-            className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent focus-visible:ring-offset-1 ${
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent focus-visible:ring-offset-1 ${
               settings.assistantEnabled ? 'bg-ax-accent' : 'bg-ax-border-control'
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-4 w-4 translate-y-0.5 rounded-full bg-white transition-transform ${
-                settings.assistantEnabled ? 'translate-x-5' : 'translate-x-0.5'
+              className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                settings.assistantEnabled ? 'translate-x-5.5' : 'translate-x-0.5'
               }`}
             />
           </button>
@@ -267,6 +268,7 @@ export function SettingsSection({
             </label>
             <select
               id="settings-lang"
+              name="defaultLanguage"
               value={settings.defaultLanguage}
               onChange={(e) =>
                 setSettings({ ...settings, defaultLanguage: e.target.value as 'en' | 'id' })
@@ -284,7 +286,9 @@ export function SettingsSection({
             </label>
             <input
               id="settings-limit"
+              name="dailyAiLimit"
               type="number"
+              autoComplete="off"
               min={10}
               max={5000}
               value={dailyAiLimitInput}
@@ -340,9 +344,9 @@ export function SettingsSection({
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div>
             <p className="font-medium text-ax-text">Synchronization</p>
-            <p className="text-xs text-ax-text-subtle">
+            <p className="text-xs tabular-nums text-ax-text-subtle">
               Last synced:{' '}
-              {settings.lastSyncAt ? new Date(settings.lastSyncAt).toLocaleString() : 'Never'} ·
+              {settings.lastSyncAt ? formatDateTime(settings.lastSyncAt, 'Never') : 'Never'} ·
               Auto-syncs hourly
             </p>
           </div>

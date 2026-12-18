@@ -21,8 +21,8 @@ import {
 } from '../../services/forgeRemote';
 import type {
   AdminArticle,
+  AdminNavigateFn,
   AdminOverview,
-  AdminTab,
   ClientOrg,
   DashboardStats,
   DataSourceMode,
@@ -39,7 +39,7 @@ interface OverviewPageProps {
   syncing: boolean;
   syncVersion?: number;
   onSyncNow: () => void;
-  onNavigate: (tab: AdminTab) => void;
+  onNavigate: AdminNavigateFn;
 }
 
 export function OverviewPage({
@@ -165,7 +165,11 @@ export function OverviewPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => onNavigate('audience')}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => onNavigate('audience', { audienceSubTab: 'preview' })}
+          >
             <IconEye size={14} />
             <span>Preview as client</span>
           </Button>
@@ -301,11 +305,18 @@ export function OverviewPage({
                   {visibleCount}
                   <span className="text-sm font-normal text-ax-text-subtlest">/{totalArticles}</span>
                 </div>
-                <span className="text-xs font-medium text-ax-accent opacity-0 transition-opacity group-hover:opacity-100">
+                <span className="text-xs font-medium text-ax-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                   Manage →
                 </span>
               </div>
-              <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-ax-sunken">
+              <div
+                role="progressbar"
+                aria-valuenow={visiblePct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Visible knowledge base coverage"
+                className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-ax-sunken"
+              >
                 {visiblePct > 0 && <div className="bg-ax-accent" style={{ width: `${visiblePct}%` }} />}
                 {internalPct > 0 && <div className="bg-ax-text-subtlest" style={{ width: `${internalPct}%` }} />}
                 {unlabeledPct > 0 && <div className="bg-ax-chart-unlabeled" style={{ width: `${unlabeledPct}%` }} />}
@@ -340,9 +351,9 @@ export function OverviewPage({
                   {orgs.slice(0, 4).map((org) => (
                     <span
                       key={org.id}
-                      className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-ax-accent-subtle text-[11px] font-semibold text-ax-accent"
+                      className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-ax-surface bg-ax-accent-subtle text-[11px] font-semibold text-ax-accent"
                     >
-                      {org.name.replace(/^PT\s+/i, '').charAt(0).toUpperCase() || 'O'}
+                      {org.name.trim().charAt(0).toUpperCase() || 'O'}
                     </span>
                   ))}
                 </div>
@@ -351,9 +362,9 @@ export function OverviewPage({
           </div>
 
           {/* Asymmetric 12-Column Control Center Grid */}
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
             {/* Left (8 cols): Admin Desk */}
-            <div className="space-y-4 xl:col-span-8">
+            <div className="min-w-0 space-y-4 lg:col-span-8">
               <PortalActivityChart stats={stats} />
 
               <ActionQueueCard
@@ -376,8 +387,8 @@ export function OverviewPage({
                   </div>
                   <button
                     type="button"
-                    onClick={() => onNavigate('kb')}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                    onClick={() => onNavigate('kb', { kbStatusFilter: 'all' })}
+                    className="inline-flex min-h-6 items-center gap-1 rounded-[4px] px-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                   >
                     <span>All pages</span>
                     <IconArrowRight size={12} />
@@ -443,7 +454,7 @@ export function OverviewPage({
             </div>
 
             {/* Right (4 cols): Progress Dock */}
-            <div className="xl:col-span-4">
+            <div className="min-w-0 lg:col-span-4">
               <ReadinessDock
                 overview={overview}
                 source={source}

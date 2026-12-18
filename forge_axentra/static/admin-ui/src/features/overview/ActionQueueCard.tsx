@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { AudienceBadge } from '../../components/ui/AudienceBadge';
 import { Button } from '../../components/ui/Button';
 import {
@@ -7,8 +7,8 @@ import {
   IconExternalLink,
   IconInbox,
 } from '../../components/ui/Icons';
-import type { AdminArticle, AdminTab, UnansweredQuestionGroup } from '../../types/admin';
-import { safeExternalUrl } from '../../utils/urlSafety';
+import type { AdminArticle, AdminNavigateFn, UnansweredQuestionGroup } from '../../types/admin';
+import { openExternalUrl, safeExternalUrl } from '../../utils/urlSafety';
 
 type QueueTab = 'visibility' | 'gaps';
 
@@ -16,8 +16,10 @@ interface ActionQueueCardProps {
   articles: AdminArticle[];
   orphanLabels: string[];
   questions: UnansweredQuestionGroup[];
-  onNavigate: (tab: AdminTab) => void;
+  onNavigate: AdminNavigateFn;
 }
+
+const MAX_INLINE_ITEMS = 5;
 
 export function ActionQueueCard({
   articles,
@@ -39,15 +41,32 @@ export function ActionQueueCard({
   const [activeTab, setActiveTab] = useState<QueueTab>(
     visibilityCount > 0 ? 'visibility' : 'gaps'
   );
+  const visibilityTabRef = useRef<HTMLButtonElement>(null);
+  const gapsTabRef = useRef<HTMLButtonElement>(null);
+
+  function handleTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, current: QueueTab) {
+    let next: QueueTab | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      next = current === 'visibility' ? 'gaps' : 'visibility';
+    } else if (e.key === 'Home') {
+      next = 'visibility';
+    } else if (e.key === 'End') {
+      next = 'gaps';
+    }
+    if (!next) return;
+    e.preventDefault();
+    setActiveTab(next);
+    (next === 'visibility' ? visibilityTabRef : gapsTabRef).current?.focus();
+  }
 
   return (
     <div className="ax-enter rounded-[6px] border border-ax-border bg-ax-surface shadow-[0_1px_2px_rgba(9,30,66,0.04)]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ax-border px-4 py-3.5 sm:px-5">
-        <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-ax-accent-subtle text-ax-accent">
             <IconInbox size={15} />
           </span>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold text-ax-text">Action queue</h2>
             <p className="text-xs text-ax-text-subtle">
               Review hidden Confluence pages and client knowledge gaps.
@@ -61,11 +80,16 @@ export function ActionQueueCard({
           className="inline-flex rounded-[6px] border border-ax-border bg-ax-subtle p-0.5"
         >
           <button
+            ref={visibilityTabRef}
+            id="action-queue-tab-visibility"
             type="button"
             role="tab"
+            tabIndex={activeTab === 'visibility' ? 0 : -1}
             aria-selected={activeTab === 'visibility'}
+            aria-controls="action-queue-panel"
             onClick={() => setActiveTab('visibility')}
-            className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+            onKeyDown={(e) => handleTabKeyDown(e, 'visibility')}
+            className={`inline-flex min-h-7 items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
               activeTab === 'visibility'
                 ? 'bg-ax-surface text-ax-text shadow-[0_1px_2px_rgba(9,30,66,0.08)]'
                 : 'text-ax-text-subtle hover:text-ax-text'
@@ -84,11 +108,16 @@ export function ActionQueueCard({
           </button>
 
           <button
+            ref={gapsTabRef}
+            id="action-queue-tab-gaps"
             type="button"
             role="tab"
+            tabIndex={activeTab === 'gaps' ? 0 : -1}
             aria-selected={activeTab === 'gaps'}
+            aria-controls="action-queue-panel"
             onClick={() => setActiveTab('gaps')}
-            className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+            onKeyDown={(e) => handleTabKeyDown(e, 'gaps')}
+            className={`inline-flex min-h-7 items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
               activeTab === 'gaps'
                 ? 'bg-ax-surface text-ax-text shadow-[0_1px_2px_rgba(9,30,66,0.08)]'
                 : 'text-ax-text-subtle hover:text-ax-text'
@@ -102,7 +131,16 @@ export function ActionQueueCard({
         </div>
       </div>
 
-      <div className="p-4 sm:p-5">
+      <div
+        id="action-queue-panel"
+        role="tabpanel"
+        aria-labelledby={
+          activeTab === 'visibility'
+            ? 'action-queue-tab-visibility'
+            : 'action-queue-tab-gaps'
+        }
+        className="p-4 sm:p-5"
+      >
         {activeTab === 'visibility' ? (
           visibilityCount === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-success-border bg-ax-success-bg/60 px-4 py-3 text-xs text-ax-success-text">
@@ -112,22 +150,22 @@ export function ActionQueueCard({
               </span>
               <button
                 type="button"
-                onClick={() => onNavigate('kb')}
-                className="font-medium text-ax-accent hover:underline"
+                onClick={() => onNavigate('kb', { kbStatusFilter: 'all' })}
+                className="min-h-6 rounded-[4px] px-1 font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
               >
                 Browse Knowledge base
               </button>
             </div>
           ) : (
             <div className="space-y-2.5">
-              {orphanLabels.map((label) => (
+              {orphanLabels.slice(0, MAX_INLINE_ITEMS).map((label) => (
                 <div
                   key={label}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-danger-border bg-ax-danger-bg/70 px-3.5 py-2.5"
                 >
-                  <div className="flex items-start gap-2.5">
-                    <IconAlert size={15} className="mt-0.5 text-ax-danger-text" />
-                    <div>
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    <IconAlert size={15} className="mt-0.5 shrink-0 text-ax-danger-text" />
+                    <div className="min-w-0">
                       <div className="text-xs font-semibold text-ax-text">
                         Unmatched Confluence label{' '}
                         <code className="rounded bg-ax-surface px-1.5 py-0.5 font-mono text-[11px] text-ax-danger-text">
@@ -139,13 +177,29 @@ export function ActionQueueCard({
                       </p>
                     </div>
                   </div>
-                  <Button variant="secondary" size="sm" onClick={() => onNavigate('audience')}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onNavigate('audience', { audienceSubTab: 'rules' })}
+                  >
                     Fix org codes
                   </Button>
                 </div>
               ))}
 
-              {unlabeledArticles.map((article) => (
+              {orphanLabels.length > MAX_INLINE_ITEMS && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('audience', { audienceSubTab: 'rules' })}
+                    className="min-h-6 rounded-[4px] px-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                  >
+                    View all {orphanLabels.length} unmatched labels in Audience →
+                  </button>
+                </div>
+              )}
+
+              {unlabeledArticles.slice(0, MAX_INLINE_ITEMS).map((article) => (
                 <div
                   key={article.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-subtle px-3.5 py-2.5 transition-colors hover:border-ax-border-control"
@@ -170,21 +224,38 @@ export function ActionQueueCard({
                           href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-ax-border bg-ax-surface px-2.5 text-xs font-medium text-ax-text hover:bg-ax-subtle"
+                          onClick={(e) => openExternalUrl(e, safeUrl)}
+                          className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-ax-border bg-ax-surface px-2.5 text-xs font-medium text-ax-text hover:bg-ax-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                         >
                           <span>Open in Confluence</span>
                           <IconExternalLink size={12} />
                         </a>
                       ) : null;
                     })()}
-                    <Button variant="subtle" size="sm" onClick={() => onNavigate('kb')}>
+                    <Button
+                      variant="subtle"
+                      size="sm"
+                      onClick={() => onNavigate('kb', { kbStatusFilter: 'unlabeled' })}
+                    >
                       Manage in KB
                     </Button>
                   </div>
                 </div>
               ))}
 
-              {unmatchedArticles.map((article) => (
+              {unlabeledArticles.length > MAX_INLINE_ITEMS && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('kb', { kbStatusFilter: 'unlabeled' })}
+                    className="min-h-6 rounded-[4px] px-1 text-xs font-medium tabular-nums text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                  >
+                    View all {unlabeledArticles.length} unlabeled pages →
+                  </button>
+                </div>
+              )}
+
+              {unmatchedArticles.slice(0, MAX_INLINE_ITEMS).map((article) => (
                 <div
                   key={article.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ax-border bg-ax-subtle px-3.5 py-2.5"
@@ -200,11 +271,27 @@ export function ActionQueueCard({
                       Labels: {article.rawLabels.join(', ')}
                     </p>
                   </div>
-                  <Button variant="secondary" size="sm" onClick={() => onNavigate('audience')}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onNavigate('audience', { audienceSubTab: 'rules' })}
+                  >
                     Map org code
                   </Button>
                 </div>
               ))}
+
+              {unmatchedArticles.length > MAX_INLINE_ITEMS && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('kb', { kbStatusFilter: 'unmatched' })}
+                    className="min-h-6 rounded-[4px] px-1 text-xs font-medium tabular-nums text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                  >
+                    View all {unmatchedArticles.length} unmatched pages →
+                  </button>
+                </div>
+              )}
             </div>
           )
         ) : questions.length === 0 ? (
@@ -246,7 +333,8 @@ export function ActionQueueCard({
                       href={safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-ax-border bg-ax-surface px-2.5 text-xs font-medium text-ax-accent hover:bg-ax-accent-subtle"
+                      onClick={(e) => openExternalUrl(e, safeUrl)}
+                      className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-ax-border bg-ax-surface px-2.5 text-xs font-medium text-ax-accent hover:bg-ax-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                     >
                       <span>Draft page</span>
                       <IconExternalLink size={12} />
@@ -259,8 +347,8 @@ export function ActionQueueCard({
             <div className="flex justify-end pt-1">
               <button
                 type="button"
-                onClick={() => onNavigate('kb')}
-                className="text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
+                onClick={() => onNavigate('kb', { kbExpandUnanswered: true })}
+                className="min-h-6 rounded-[4px] px-1 text-xs font-medium text-ax-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
               >
                 View all in Knowledge base →
               </button>

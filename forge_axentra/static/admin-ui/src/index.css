@@ -167,6 +167,15 @@ html.dark {
     color: var(--ax-text);
   }
 
+  button,
+  a,
+  input,
+  select,
+  [role="tab"],
+  [role="switch"] {
+    touch-action: manipulation;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;

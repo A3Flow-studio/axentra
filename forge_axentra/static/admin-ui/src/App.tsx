@@ -3,7 +3,14 @@ import { Button } from './components/ui/Button';
 import { BrandMark, IconAlert, IconRefresh, IconSettings } from './components/ui/Icons';
 import { SkeletonList } from './components/ui/Skeleton';
 import { fetchAdminOverview, triggerInitialSync } from './services/forgeRemote';
-import type { AdminOverview, AdminTab, DataSourceMode, SyncSummary } from './types/admin';
+import type {
+  AdminNavigateFn,
+  AdminNavigateOptions,
+  AdminOverview,
+  AdminTab,
+  DataSourceMode,
+  SyncSummary,
+} from './types/admin';
 import { getFriendlyErrorMessage } from './utils/friendlyError';
 
 const OverviewPage = lazy(() =>
@@ -28,8 +35,28 @@ const PRIMARY_TABS: { key: Extract<AdminTab, 'overview' | 'kb' | 'audience'>; la
   { key: 'audience', label: 'Audience' },
 ];
 
+const VALID_TABS = new Set<AdminTab>(['overview', 'kb', 'audience', 'settings', 'wizard']);
+
+function readTabFromHash(): AdminTab | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.location.hash.replace(/^#/, '');
+  return VALID_TABS.has(raw as AdminTab) ? (raw as AdminTab) : null;
+}
+
+function syncTabToHash(nextTab: AdminTab): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.history.replaceState(null, '', `#${nextTab}`);
+  } catch {
+    // Ignore history restriction inside sandboxed iframes
+  }
+}
+
 export function App() {
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [navOptions, setNavOptions] = useState<AdminNavigateOptions | null>(null);
+  const [navNonce, setNavNonce] = useState(0);
+  const previousTabRef = useRef<AdminTab>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [source, setSource] = useState<DataSourceMode>('mock');
   const [loading, setLoading] = useState(true);
@@ -57,7 +84,14 @@ export function App() {
         if (!mountedRef.current || reqId !== overviewReqIdRef.current) return;
         setOverview(result.data);
         setSource(result.source);
-        setTab(result.data.setupCompleted ? 'overview' : 'wizard');
+        const initialTab = result.data.setupCompleted
+          ? (readTabFromHash() ?? 'overview')
+          : 'wizard';
+        if (initialTab === 'settings') {
+          previousTabRef.current = 'overview';
+        }
+        setTab(initialTab);
+        syncTabToHash(initialTab);
       })
       .catch((err) => {
         if (!mountedRef.current || reqId !== overviewReqIdRef.current) return;
@@ -105,13 +139,30 @@ export function App() {
     }
   }
 
+  const handleNavigate: AdminNavigateFn = useCallback(
+    (nextTab, options) => {
+      if (nextTab === 'settings' && tab !== 'settings') {
+        previousTabRef.current = tab;
+      }
+      if (options) {
+        setNavOptions(options);
+        setNavNonce((n) => n + 1);
+      } else {
+        setNavOptions(null);
+      }
+      setTab(nextTab);
+      syncTabToHash(nextTab);
+    },
+    [tab]
+  );
+
   return (
     <div className="min-h-screen bg-ax-subtle text-ax-text">
       {/* Elevated Native Confluence Application Header (Zero Double Sidebar) */}
       <header className="border-b border-ax-border bg-ax-surface">
         <div className="w-full max-w-[1260px] px-4 pt-3.5 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               <BrandMark size={26} />
               <span className="text-base font-semibold tracking-tight text-ax-text">Axentra</span>
               <span className="rounded-[4px] bg-ax-accent-subtle px-2 py-0.5 text-[11px] font-medium text-ax-accent">
@@ -120,15 +171,20 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-2.5">
-              {overview && (
-                <code className="hidden rounded-[4px] border border-ax-border bg-ax-subtle px-2 py-1 font-mono text-[11px] text-ax-text-subtle sm:inline-block">
+              {overview && tab !== 'overview' && (
+                <code
+                  title={`/portal/${overview.config.slug}`}
+                  className="hidden max-w-[180px] truncate rounded-[4px] border border-ax-border bg-ax-subtle px-2 py-1 font-mono text-[11px] text-ax-text-subtle sm:inline-block"
+                >
                   /portal/{overview.config.slug}
                 </code>
               )}
               <Button
                 variant={tab === 'settings' ? 'secondary' : 'subtle'}
                 size="sm"
-                onClick={() => setTab(tab === 'settings' ? 'overview' : 'settings')}
+                onClick={() =>
+                  handleNavigate(tab === 'settings' ? previousTabRef.current : 'settings')
+                }
                 aria-current={tab === 'settings' ? 'page' : undefined}
               >
                 <IconSettings size={14} />
@@ -140,7 +196,7 @@ export function App() {
           {/* 3 Primary Navigation Tabs */}
           <nav
             aria-label="Axentra administration"
-            className="mt-2.5 flex items-center gap-5"
+            className="mt-2.5 flex items-center gap-5 overflow-x-auto"
           >
             {PRIMARY_TABS.map(({ key, label }) => {
               const active = tab === key;
@@ -148,9 +204,9 @@ export function App() {
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setTab(key)}
+                  onClick={() => handleNavigate(key)}
                   aria-current={active ? 'page' : undefined}
-                  className={`-mb-px border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+                  className={`-mb-px shrink-0 whitespace-nowrap border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
                     active
                       ? 'border-ax-accent text-ax-accent'
                       : 'border-transparent text-ax-text-subtle hover:text-ax-text'
@@ -167,7 +223,10 @@ export function App() {
       {/* Main Content */}
       <main className="w-full max-w-[1260px] px-4 py-5 sm:px-6">
         {loading ? (
-          <SkeletonList rows={4} />
+          <>
+            <h1 className="sr-only">Axentra Admin</h1>
+            <SkeletonList rows={4} />
+          </>
         ) : remoteError || !overview ? (
           <div
             role="alert"
@@ -221,7 +280,7 @@ export function App() {
                 </span>
                 <button
                   type="button"
-                  className="shrink-0 font-semibold underline"
+                  className="min-h-6 shrink-0 rounded-[4px] px-1 font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent"
                   onClick={() => setSyncError(null)}
                 >
                   Dismiss
@@ -236,7 +295,7 @@ export function App() {
                   syncing={syncing}
                   syncVersion={syncVersion}
                   onSyncNow={() => void handleSyncNow()}
-                  onNavigate={setTab}
+                  onNavigate={handleNavigate}
                 />
               )}
 
@@ -245,8 +304,10 @@ export function App() {
                   overview={overview}
                   syncing={syncing}
                   syncVersion={syncVersion}
+                  initialNavOptions={navOptions}
+                  navNonce={navNonce}
                   onSyncNow={() => void handleSyncNow()}
-                  onNavigate={setTab}
+                  onNavigate={handleNavigate}
                 />
               )}
 
@@ -255,8 +316,10 @@ export function App() {
                   portalSlug={overview.config.slug}
                   syncing={syncing}
                   syncVersion={syncVersion}
+                  initialNavOptions={navOptions}
+                  navNonce={navNonce}
                   onSyncNow={() => void handleSyncNow()}
-                  onNavigate={setTab}
+                  onNavigate={handleNavigate}
                 />
               )}
 
@@ -287,7 +350,7 @@ export function App() {
                     );
                     setSyncVersion((v) => v + 1);
                   }}
-                  onNavigate={setTab}
+                  onNavigate={handleNavigate}
                 />
               )}
 
@@ -296,7 +359,7 @@ export function App() {
                   syncing={syncing}
                   syncVersion={syncVersion}
                   onSyncNow={handleSyncNow}
-                  onNavigate={setTab}
+                  onNavigate={handleNavigate}
                 />
               )}
             </Suspense>

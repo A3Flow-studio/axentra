@@ -1,4 +1,4 @@
-# Acuan awal manifest.yml (sesuaikan app.id dari `forge register` / `forge create` dan cek dengan `forge lint`)
+# Initial manifest.yml reference (set app.id from 'forge register' / 'forge create' and verify with 'forge lint')
 modules:
   endpoint:
     - key: kb-endpoint-sync

@@ -1,3 +1,6 @@
+import type { MouseEvent } from 'react';
+import { router } from '@forge/bridge';
+
 /**
  * Returns a normalized HTTPS URL string or undefined if empty/invalid/non-HTTPS.
  */
@@ -10,5 +13,39 @@ export function safeExternalUrl(raw: string | null | undefined): string | undefi
     return parsed.protocol === 'https:' ? parsed.href : undefined;
   } catch {
     return undefined;
+  }
+}
+
+export function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
+/**
+ * Opens an external HTTPS URL via Forge bridge router when running inside a Confluence iframe,
+ * falling back to standard anchor/window behavior outside the iframe.
+ */
+export function openExternalUrl(event: MouseEvent<HTMLAnchorElement>, rawUrl: string): void {
+  const safe = safeExternalUrl(rawUrl);
+  if (!safe) {
+    event.preventDefault();
+    return;
+  }
+  try {
+    if (typeof window !== 'undefined' && window.self !== window.top) {
+      event.preventDefault();
+      void router.open(safe).catch(() => {
+        window.open(safe, '_blank', 'noopener,noreferrer');
+      });
+    }
+  } catch {
+    // Cross-origin frame access throws SecurityError when inside an iframe; attempt bridge open.
+    event.preventDefault();
+    void router.open(safe).catch(() => {
+      window.open(safe, '_blank', 'noopener,noreferrer');
+    });
   }
 }

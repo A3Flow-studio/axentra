@@ -1,28 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { IconTrendingUp } from '../../components/ui/Icons';
 import type { DailyActivityPoint, DashboardStats } from '../../types/admin';
+import { formatShortDateUtc, formatWeekdayUtc } from '../../utils/formatDate';
 
 type ChartFilter = 'all' | 'ai' | 'jsm';
 
 interface PortalActivityChartProps {
   stats: DashboardStats;
-}
-
-/** Derive the weekday label from an ISO date so day/date pairs can never drift. */
-function weekdayFromDate(date: string): string {
-  const parsed = new Date(`${date}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
-}
-
-function formatShortDate(date: string): string {
-  const parsed = new Date(`${date}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return date;
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(parsed);
 }
 
 function deriveDailySeries(stats: DashboardStats): DailyActivityPoint[] {
@@ -31,7 +15,7 @@ function deriveDailySeries(stats: DashboardStats): DailyActivityPoint[] {
   }
   return stats.dailyActivity.map((point) => ({
     ...point,
-    day: weekdayFromDate(point.date) || point.day,
+    day: formatWeekdayUtc(point.date) || point.day,
   }));
 }
 
@@ -121,7 +105,7 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setFilter(opt.key)}
-                className={`rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+                className={`min-h-7 rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
                   active
                     ? 'bg-ax-surface text-ax-text shadow-[0_1px_2px_rgba(9,30,66,0.08)]'
                     : 'text-ax-text-subtle hover:text-ax-text'
@@ -142,10 +126,13 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
         <>
           {/* Selected Day Readout Strip */}
           {selected && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-ax-border bg-ax-subtle px-3 py-2 text-xs">
+            <div
+              aria-live="polite"
+              className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-ax-border bg-ax-subtle px-3 py-2 text-xs"
+            >
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-ax-text">{selected.day}</span>
-                <span className="text-ax-text-subtlest">({formatShortDate(selected.date)})</span>
+                <span className="text-ax-text-subtlest">({formatShortDateUtc(selected.date)})</span>
               </div>
               <div className="flex flex-wrap items-center gap-4 tabular-nums">
                 <span className="text-ax-text-subtle">
@@ -175,103 +162,105 @@ export function PortalActivityChart({ stats }: PortalActivityChartProps) {
               ))}
             </div>
 
-            <div className="relative min-w-0 flex-1">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-7 top-0 flex flex-col justify-between"
-              >
-                {[0, 1, 2, 3].map((line) => (
-                  <div key={line} className="w-full border-b border-dashed border-ax-sunken" />
-                ))}
-              </div>
+            <div className="relative min-w-0 flex-1 overflow-x-auto">
+              <div className="relative min-w-[360px]">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-7 top-0 flex flex-col justify-between"
+                >
+                  {[0, 1, 2, 3].map((line) => (
+                    <div key={line} className="w-full border-b border-dashed border-ax-sunken" />
+                  ))}
+                </div>
 
-              <div
-                className="relative grid grid-cols-7 gap-2 pt-2"
-                onMouseLeave={() => setHoveredIndex(null)}
-              >
-                {series.map((point, index) => {
-                  const isPinned = index === Math.min(selectedIndex, series.length - 1);
-                  const isActive = index === safeIndex;
-                  const rawAiPct = Math.round((point.answeredByAi / maxValue) * 100);
-                  const aiPct =
-                    point.answeredByAi > 0 ? Math.min(100, Math.max(rawAiPct, 2)) : 0;
-                  const otherQuestions = Math.max(0, point.questions - point.answeredByAi);
-                  const totalHeightPct = Math.min(
-                    100,
-                    Math.round((point.questions / maxValue) * 100)
-                  );
-                  const rawRemPct = Math.max(0, totalHeightPct - aiPct);
-                  const remPct =
-                    otherQuestions > 0
-                      ? Math.min(100 - aiPct, Math.max(rawRemPct, 2))
-                      : 0;
-                  const rawJsmPct = Math.round((point.jsmRequests / maxValue) * 100);
-                  const jsmPct =
-                    point.jsmRequests > 0 ? Math.min(100, Math.max(rawJsmPct, 2)) : 0;
+                <div
+                  className="relative grid grid-cols-7 gap-2 pt-2"
+                  onMouseLeave={() => setHoveredIndex(null)}
+                >
+                  {series.map((point, index) => {
+                    const isPinned = index === Math.min(selectedIndex, series.length - 1);
+                    const isActive = index === safeIndex;
+                    const rawAiPct = Math.round((point.answeredByAi / maxValue) * 100);
+                    const aiPct =
+                      point.answeredByAi > 0 ? Math.min(100, Math.max(rawAiPct, 2)) : 0;
+                    const otherQuestions = Math.max(0, point.questions - point.answeredByAi);
+                    const totalHeightPct = Math.min(
+                      100,
+                      Math.round((point.questions / maxValue) * 100)
+                    );
+                    const rawRemPct = Math.max(0, totalHeightPct - aiPct);
+                    const remPct =
+                      otherQuestions > 0
+                        ? Math.min(100 - aiPct, Math.max(rawRemPct, 2))
+                        : 0;
+                    const rawJsmPct = Math.round((point.jsmRequests / maxValue) * 100);
+                    const jsmPct =
+                      point.jsmRequests > 0 ? Math.min(100, Math.max(rawJsmPct, 2)) : 0;
 
-                  return (
-                    <button
-                      key={point.date || index}
-                      type="button"
-                      onMouseEnter={() => setHoveredIndex(index)}
-                      onFocus={() => setSelectedIndex(index)}
-                      onClick={() => setSelectedIndex(index)}
-                      aria-pressed={isPinned}
-                      aria-label={`${point.day} (${formatShortDate(point.date)}): ${point.questions} questions, ${point.answeredByAi} AI answered, ${point.jsmRequests} JSM requests`}
-                      className={`group flex flex-col items-center rounded-[6px] px-1 pb-1.5 pt-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
-                        isActive ? 'bg-ax-accent-subtle' : 'hover:bg-ax-subtle'
-                      }`}
-                    >
-                      <div className="flex h-36 w-full items-end justify-center gap-1 px-1">
-                        {(filter === 'all' || filter === 'ai') && (
-                          <div
-                            className="flex h-full w-full max-w-[20px] flex-col justify-end"
-                            title={`${point.answeredByAi} AI resolved / ${point.questions} total`}
-                          >
-                            {filter === 'all' && remPct > 0 && (
-                              <div
-                                className="w-full rounded-t-[4px] bg-ax-chart-unresolved transition-all duration-300"
-                                style={{ height: `${remPct}%` }}
-                              />
-                            )}
-                            {aiPct > 0 && (
-                              <div
-                                className={`w-full transition-all duration-300 ${
-                                  filter === 'ai' || remPct === 0 ? 'rounded-t-[4px]' : ''
-                                } rounded-b-[4px] ${isActive ? 'bg-ax-accent-hover' : 'bg-ax-accent'}`}
-                                style={{ height: `${aiPct}%` }}
-                              />
-                            )}
-                          </div>
-                        )}
-
-                        {(filter === 'all' || filter === 'jsm') && (
-                          <div
-                            className="flex h-full w-full max-w-[12px] flex-col justify-end"
-                            title={`${point.jsmRequests} JSM tickets`}
-                          >
-                            {jsmPct > 0 && (
-                              <div
-                                className="w-full rounded-[4px] bg-ax-chart-jsm transition-all duration-300"
-                                style={{ height: `${jsmPct}%` }}
-                              />
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      <span
-                        className={`mt-2 text-[11px] font-medium ${
-                          isActive
-                            ? 'text-ax-accent'
-                            : 'text-ax-text-subtlest group-hover:text-ax-text'
+                    return (
+                      <button
+                        key={point.date || index}
+                        type="button"
+                        onMouseEnter={() => setHoveredIndex(index)}
+                        onFocus={() => setSelectedIndex(index)}
+                        onClick={() => setSelectedIndex(index)}
+                        aria-pressed={isPinned}
+                        aria-label={`${point.day} (${formatShortDateUtc(point.date)}): ${point.questions} questions, ${point.answeredByAi} AI answered, ${point.jsmRequests} JSM requests`}
+                        className={`group flex flex-col items-center rounded-[6px] px-1 pb-1.5 pt-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ax-accent ${
+                          isActive ? 'bg-ax-accent-subtle' : 'hover:bg-ax-subtle'
                         }`}
                       >
-                        {point.day}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <div className="flex h-36 w-full items-end justify-center gap-1 px-1">
+                          {(filter === 'all' || filter === 'ai') && (
+                            <div
+                              className="flex h-full w-full max-w-[20px] flex-col justify-end"
+                              title={`${point.answeredByAi} AI resolved / ${point.questions} total`}
+                            >
+                              {filter === 'all' && remPct > 0 && (
+                                <div
+                                  className="w-full rounded-t-[4px] bg-ax-chart-unresolved transition-[height] duration-300"
+                                  style={{ height: `${remPct}%` }}
+                                />
+                              )}
+                              {aiPct > 0 && (
+                                <div
+                                  className={`w-full transition-[height] duration-300 ${
+                                    filter === 'ai' || remPct === 0 ? 'rounded-t-[4px]' : ''
+                                  } rounded-b-[4px] ${isActive ? 'bg-ax-accent-hover' : 'bg-ax-accent'}`}
+                                  style={{ height: `${aiPct}%` }}
+                                />
+                              )}
+                            </div>
+                          )}
+
+                          {(filter === 'all' || filter === 'jsm') && (
+                            <div
+                              className="flex h-full w-full max-w-[12px] flex-col justify-end"
+                              title={`${point.jsmRequests} JSM tickets`}
+                            >
+                              {jsmPct > 0 && (
+                                <div
+                                  className="w-full rounded-[4px] bg-ax-chart-jsm transition-[height] duration-300"
+                                  style={{ height: `${jsmPct}%` }}
+                                />
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        <span
+                          className={`mt-2 text-[11px] font-medium ${
+                            isActive
+                              ? 'text-ax-accent'
+                              : 'text-ax-text-subtlest group-hover:text-ax-text'
+                          }`}
+                        >
+                          {point.day}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>

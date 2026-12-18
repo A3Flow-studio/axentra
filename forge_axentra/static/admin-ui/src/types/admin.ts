@@ -1,5 +1,15 @@
 export type AdminTab = 'overview' | 'kb' | 'audience' | 'settings' | 'wizard';
 
+export type KbStatusFilter = 'all' | 'unlabeled' | 'unmatched' | 'visible' | 'internal';
+
+export interface AdminNavigateOptions {
+  audienceSubTab?: 'rules' | 'preview';
+  kbStatusFilter?: KbStatusFilter;
+  kbExpandUnanswered?: boolean;
+}
+
+export type AdminNavigateFn = (tab: AdminTab, options?: AdminNavigateOptions) => void;
+
 export type DataSourceMode = 'remote' | 'mock';
 
 export interface ConfluenceSpace {

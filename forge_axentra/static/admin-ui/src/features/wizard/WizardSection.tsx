@@ -4,8 +4,8 @@ import { Button } from '../../components/ui/Button';
 import { IconCheck, IconRefresh } from '../../components/ui/Icons';
 import { InlineConfirmBar } from '../../components/ui/InlineConfirmBar';
 import type {
+  AdminNavigateFn,
   AdminOverview,
-  AdminTab,
   SyncSummary,
   WizardConfig,
 } from '../../types/admin';
@@ -16,7 +16,7 @@ interface WizardSectionProps {
   overview: AdminOverview;
   onConfigUpdated: (config: WizardConfig) => void;
   onSyncCompleted: (summary: SyncSummary) => void;
-  onNavigate: (tab: AdminTab) => void;
+  onNavigate: AdminNavigateFn;
 }
 
 const STEP_META = [
@@ -151,7 +151,7 @@ export function WizardSection({
     <section aria-labelledby="wizard-heading" className="max-w-2xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-medium text-ax-text-subtle">
+          <p className="text-xs font-medium tabular-nums text-ax-text-subtle">
             Step {step} of {STEP_META.length}
           </p>
           <h1 id="wizard-heading" className="mt-0.5 text-xl font-semibold text-ax-text">
@@ -176,7 +176,7 @@ export function WizardSection({
         className="h-1 w-full overflow-hidden rounded-full bg-ax-border"
       >
         <div
-          className="h-full bg-ax-accent transition-all duration-200"
+          className="h-full bg-ax-accent transition-[width] duration-200"
           style={{ width: `${progressPct}%` }}
         />
       </div>
@@ -245,19 +245,28 @@ export function WizardSection({
                 No Confluence spaces were returned automatically. Enter the numeric Confluence space ID manually.
               </p>
               <label htmlFor="manual-space-id" className="block text-xs font-semibold text-ax-text">
-                Confluence Space ID
+                Confluence Space ID <span className="text-ax-danger-text" aria-hidden="true">*</span>
               </label>
               <input
                 id="manual-space-id"
+                name="kbSpaceIdManual"
                 type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                required
+                aria-describedby="manual-space-id-help"
                 value={config.kbSpaceId}
                 onChange={(e) => {
                   setPendingRisk(null);
                   setConfig({ ...config, kbSpaceId: e.target.value });
                 }}
                 placeholder="e.g. 65538"
-                className="h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-sm text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
+                className="h-9 w-full rounded-[4px] border border-ax-border-control bg-ax-surface px-2.5 text-sm tabular-nums text-ax-text focus-visible:border-ax-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ax-accent"
               />
+              <p id="manual-space-id-help" className="text-xs text-ax-text-subtlest">
+                Numeric ID found in Confluence Space Settings → Space details or the Confluence REST URL.
+              </p>
             </div>
           )}
 
@@ -322,7 +331,10 @@ export function WizardSection({
                 </label>
                 <input
                   id="manual-jsm-key"
+                  name="jsmProjectKeyManual"
                   type="text"
+                  autoComplete="off"
+                  spellCheck={false}
                   value={config.jsmProjectKey}
                   onChange={(e) => {
                     setPendingRisk(null);
@@ -367,12 +379,13 @@ export function WizardSection({
           <div className="space-y-4 rounded-[4px] border border-ax-border bg-ax-surface p-4">
             <div>
               <label htmlFor="portal-title" className="block text-xs font-semibold text-ax-text">
-                Portal display name
+                Portal display name <span className="text-ax-danger-text" aria-hidden="true">*</span>
               </label>
               <input
                 id="portal-title"
                 name="portalTitle"
                 type="text"
+                autoComplete="off"
                 required
                 value={config.portalTitle}
                 aria-invalid={Boolean(titleError)}
@@ -393,7 +406,7 @@ export function WizardSection({
 
             <div>
               <label htmlFor="portal-slug" className="block text-xs font-semibold text-ax-text">
-                Portal URL slug
+                Portal URL slug <span className="text-ax-danger-text" aria-hidden="true">*</span>
               </label>
               <div className="mt-1 flex items-center rounded-[4px] border border-ax-border-control focus-within:border-ax-accent focus-within:ring-1 focus-within:ring-ax-accent">
                 <span className="select-none border-r border-ax-border-control bg-ax-subtle px-2.5 py-1.5 text-xs text-ax-text-subtle">
@@ -414,15 +427,16 @@ export function WizardSection({
                   }}
                   placeholder="nusa"
                   aria-invalid={Boolean(slugError)}
+                  aria-describedby={slugError ? 'portal-slug-error' : 'portal-slug-help'}
                   className="h-9 w-full min-w-0 px-2.5 text-sm text-ax-text focus:outline-none"
                 />
               </div>
               {slugError ? (
-                <p role="alert" className="mt-1 text-xs text-ax-danger-text">
+                <p id="portal-slug-error" role="alert" className="mt-1 text-xs text-ax-danger-text">
                   {slugError}
                 </p>
               ) : (
-                <p className="mt-1 text-xs text-ax-text-subtlest">
+                <p id="portal-slug-help" className="mt-1 text-xs text-ax-text-subtlest">
                   Client sign-in URL: <code className="font-mono">/portal/{config.slug || 'slug'}</code>
                 </p>
               )}
@@ -462,23 +476,25 @@ export function WizardSection({
       {step === 4 && (
         <div className="space-y-4">
           <dl className="divide-y divide-ax-border rounded-[4px] border border-ax-border bg-ax-subtle text-sm">
-            <div className="flex items-center justify-between px-4 py-2.5">
-              <dt className="text-xs font-medium text-ax-text-subtle">Confluence space</dt>
-              <dd className="font-medium text-ax-text">
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">Confluence space</dt>
+              <dd className="min-w-0 truncate text-right font-medium text-ax-text">
                 {selectedSpace ? `${selectedSpace.name} (${selectedSpace.key})` : config.kbSpaceId}
               </dd>
             </div>
-            <div className="flex items-center justify-between px-4 py-2.5">
-              <dt className="text-xs font-medium text-ax-text-subtle">JSM project</dt>
-              <dd className="font-medium text-ax-text">
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">JSM project</dt>
+              <dd className="min-w-0 truncate text-right font-medium text-ax-text">
                 {selectedProject
                   ? `${selectedProject.name} (${selectedProject.key})`
                   : config.jsmProjectKey || 'Not configured'}
               </dd>
             </div>
-            <div className="flex items-center justify-between px-4 py-2.5">
-              <dt className="text-xs font-medium text-ax-text-subtle">Portal URL</dt>
-              <dd className="font-mono text-xs text-ax-text">/portal/{config.slug}</dd>
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <dt className="shrink-0 text-xs font-medium text-ax-text-subtle">Portal URL</dt>
+              <dd className="min-w-0 truncate text-right font-mono text-xs text-ax-text">
+                /portal/{config.slug}
+              </dd>
             </div>
           </dl>
 
