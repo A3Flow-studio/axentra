@@ -402,7 +402,8 @@ export function generateInitialOrgCode(name, existingCodes = new Set()) {
 /**
  * Syncs JSM organizations, users (lowercase email), and memberships into
  * `client_orgs`, `client_users`, and `client_user_orgs` (Task B09, ADR-001).
- * Never alters existing admin-owned `client_orgs.code` and preserves `is_demo = true` rows.
+ * Never alters existing admin-owned `client_orgs.code`, and preserves `is_demo = true` rows and
+ * memberships an admin added by hand (`client_user_orgs.source = 'manual'`).
  */
 export async function syncJsmOrganizationsAndUsers({
   tenantId,
@@ -645,6 +646,7 @@ export async function syncJsmOrganizationsAndUsers({
                WHERE cuo.client_user_id = cu.id
                  AND cuo.client_org_id = $1
                  AND cu.is_demo = false
+                 AND cuo.source = 'sync'
                RETURNING cuo.client_user_id`,
               [clientOrgId]
             )
@@ -654,6 +656,7 @@ export async function syncJsmOrganizationsAndUsers({
                WHERE cuo.client_user_id = cu.id
                  AND cuo.client_org_id = $1
                  AND cu.is_demo = false
+                 AND cuo.source = 'sync'
                  AND NOT (cu.id = ANY($2::int[]))
                RETURNING cuo.client_user_id`,
               [clientOrgId, activeUserIds]

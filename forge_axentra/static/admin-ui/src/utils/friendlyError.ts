@@ -12,6 +12,7 @@ export type AdminErrorContext =
   | 'sync'
   | 'demo'
   | 'orgCode'
+  | 'members'
   | 'generic';
 
 const CONTEXT_FALLBACKS: Record<AdminErrorContext, string> = {
@@ -26,6 +27,7 @@ const CONTEXT_FALLBACKS: Record<AdminErrorContext, string> = {
   sync: 'Synchronization could not be completed right now. Please try again in a moment.',
   demo: 'Unable to update sample data right now. Please try again.',
   orgCode: 'Unable to save the organization code right now. Please try again.',
+  members: 'Unable to load or update members right now. Please try again.',
   generic: 'Something went wrong. Please try again in a moment.',
 };
 
@@ -54,6 +56,14 @@ export function getFriendlyErrorMessage(
         return 'That organization code is already used by another organization.';
       case 'INVALID_ORG_CODE':
         return 'Use lowercase letters, numbers, and hyphens only for the organization code.';
+      case 'INVALID_EMAIL_ADDRESS':
+        return 'Please enter a valid email address.';
+      case 'DEMO_USER_CONFLICT':
+        return 'That email belongs to a sample demo person and cannot be added.';
+      case 'MEMBER_FROM_JSM':
+        return 'This member is synced from Jira Service Management. Remove them there instead.';
+      case 'MEMBER_NOT_FOUND':
+        return 'This member is no longer in the organization. Refresh and try again.';
       case 'ORG_NOT_FOUND':
         return 'This organization could not be found. Refresh the page and try again.';
       case 'TENANT_NOT_FOUND':

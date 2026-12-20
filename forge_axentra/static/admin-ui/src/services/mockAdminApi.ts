@@ -8,6 +8,8 @@ import type {
   DashboardStats,
   DemoActionResult,
   JsmProject,
+  OrgMember,
+  OrgMembersResponse,
   OrgsResponse,
   PreviewArticleItem,
   PreviewSearchResponse,
@@ -299,6 +301,34 @@ export async function mockUpdateOrgCode(orgId: number, newCode: string): Promise
   const updated = orgSeeds.map((o) => (o.id === orgId ? { ...o, code: cleaned } : o));
   saveMockOrgs(updated);
   return mockGetOrgs();
+}
+
+// Sample members live in memory only; the preview mode is not connected to any backend.
+const mockMembers = new Map<number, OrgMember[]>();
+
+export async function mockGetOrgMembers(orgId: number): Promise<OrgMembersResponse> {
+  return { members: [...(mockMembers.get(orgId) ?? [])] };
+}
+
+export async function mockAddOrgMember(
+  orgId: number,
+  email: string,
+  name: string
+): Promise<OrgMembersResponse> {
+  const others = (mockMembers.get(orgId) ?? []).filter((m) => m.email !== email);
+  mockMembers.set(orgId, [...others, { userId: Date.now(), email, name, source: 'manual' }]);
+  return mockGetOrgMembers(orgId);
+}
+
+export async function mockRemoveOrgMember(
+  orgId: number,
+  userId: number
+): Promise<OrgMembersResponse> {
+  mockMembers.set(
+    orgId,
+    (mockMembers.get(orgId) ?? []).filter((m) => m.userId !== userId)
+  );
+  return mockGetOrgMembers(orgId);
 }
 
 export async function mockGetArticles(): Promise<AdminArticle[]> {

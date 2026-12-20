@@ -79,6 +79,17 @@ export interface ClientOrg {
   visibleArticleCount: number;
 }
 
+export interface OrgMember {
+  userId: number;
+  email: string;
+  name: string;
+  source: 'manual' | 'sync';
+}
+
+export interface OrgMembersResponse {
+  members: OrgMember[];
+}
+
 export interface OrgsResponse {
   orgs: ClientOrg[];
   orphanOrgLabels: string[];

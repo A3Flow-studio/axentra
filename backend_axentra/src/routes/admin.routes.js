@@ -8,13 +8,16 @@ import { getAiBudgetSummary } from '../services/aiQuota.service.js';
 import { costAlertService } from '../services/costAlert.service.js';
 import { getSyncHistory } from '../services/sync.service.js';
 import {
+  addOrgMember,
   getAdminArticles,
   getAdminOrgs,
   getAdminOverview,
   getAdminSettings,
   getDashboardStats,
   getUnansweredQuestions,
+  listOrgMembers,
   previewAdminSearch,
+  removeOrgMember,
   updateAdminOrgCode,
   updateAdminSettings,
 } from '../services/admin.service.js';
@@ -39,6 +42,11 @@ const updateOrgSchema = z.object({
   code: z.string().trim().min(1).max(64),
 });
 
+const addMemberSchema = z.object({
+  email: z.string().trim().min(5).max(320),
+  name: z.string().trim().max(120).optional(),
+});
+
 /**
  * Creates the Forge Admin Console router protected by FIT + tenant auto-registration.
  */
@@ -50,6 +58,9 @@ export function createAdminRouter({
   updateAdminSettingsFn = updateAdminSettings,
   getAdminOrgsFn = getAdminOrgs,
   updateAdminOrgCodeFn = updateAdminOrgCode,
+  listOrgMembersFn = listOrgMembers,
+  addOrgMemberFn = addOrgMember,
+  removeOrgMemberFn = removeOrgMember,
   getAdminArticlesFn = getAdminArticles,
   previewAdminSearchFn = previewAdminSearch,
   getUnansweredQuestionsFn = getUnansweredQuestions,
@@ -119,6 +130,44 @@ export function createAdminRouter({
         tenantId,
         orgId: req.body.orgId,
         code: req.body.code,
+      });
+      return res.json(data);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/orgs/:orgId/members', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      return res.json(await listOrgMembersFn({ tenantId, orgId: req.params.orgId }));
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/orgs/:orgId/members', validate(addMemberSchema), async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const data = await addOrgMemberFn({
+        tenantId,
+        orgId: req.params.orgId,
+        email: req.body.email,
+        name: req.body.name,
+      });
+      return res.status(201).json(data);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.delete('/orgs/:orgId/members/:userId', async (req, res, next) => {
+    try {
+      const tenantId = req.tenantId ?? req.tenant?.id;
+      const data = await removeOrgMemberFn({
+        tenantId,
+        orgId: req.params.orgId,
+        userId: req.params.userId,
       });
       return res.json(data);
     } catch (err) {
