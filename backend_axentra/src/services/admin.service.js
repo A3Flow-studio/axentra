@@ -6,9 +6,11 @@ import {
 import { saveSystemToken } from './tenant.service.js';
 import { createAudienceFilter } from './audienceFilter.service.js';
 import { analyzeAudienceLabels } from './labelParser.service.js';
-import { stripTrailingChar } from '../utils/stringSafety.js';
+import { isValidEmailAddress, stripTrailingChar } from '../utils/stringSafety.js';
 
 const DEFAULT_DAILY_AI_LIMIT = 200;
+// PostgreSQL `integer` ceiling: larger ids would raise a 500 in the driver.
+const MAX_INT4 = 2_147_483_647;
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export class AdminServiceError extends Error {
@@ -558,6 +560,116 @@ export function createAdminService({
     return result;
   }
 
+  async function requireTenantOrg(tenantId, orgId) {
+    const id = Number(orgId);
+    if (Number.isInteger(id) && id > 0 && id <= MAX_INT4) {
+      const res = await queryFn(
+        'SELECT id FROM client_orgs WHERE id = $1 AND tenant_id = $2 LIMIT 1',
+        [id, tenantId]
+      );
+      if (res?.rows?.[0]) return id;
+    }
+    throw new AdminServiceError('Organization not found', 404, 'ORG_NOT_FOUND');
+  }
+
+  async function listOrgMembers({ tenantId, orgId }) {
+    const id = await requireTenantOrg(tenantId, orgId);
+    const res = await queryFn(
+      `SELECT cu.id, cu.email, cu.name, cuo.source
+       FROM client_user_orgs cuo
+       JOIN client_users cu ON cu.id = cuo.client_user_id
+       WHERE cuo.client_org_id = $1 AND cu.tenant_id = $2
+       ORDER BY LOWER(cu.email) ASC`,
+      [id, tenantId]
+    );
+    return {
+      members: (res?.rows ?? []).map((row) => ({
+        userId: Number(row.id),
+        email: String(row.email),
+        name: row.name ?? '',
+        source: row.source === 'manual' ? 'manual' : 'sync',
+      })),
+    };
+  }
+
+  // For people the sync cannot import, e.g. Atlassian accounts whose email JSM does not expose.
+  async function addOrgMember({ tenantId, orgId, email, name = '' }) {
+    const id = await requireTenantOrg(tenantId, orgId);
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!isValidEmailAddress(cleanEmail)) {
+      throw new AdminServiceError('Please enter a valid email address', 400, 'INVALID_EMAIL_ADDRESS');
+    }
+    const cleanName = String(name || '').trim() || null;
+
+    const existingRes = await queryFn(
+      `SELECT id, is_demo FROM client_users
+       WHERE tenant_id = $1 AND LOWER(email) = $2
+       ORDER BY id LIMIT 1`,
+      [tenantId, cleanEmail]
+    );
+    let user = existingRes?.rows?.[0];
+    // Demo personas sign in without email proof, so they must never gain a real organization.
+    if (user?.is_demo) {
+      throw new AdminServiceError('This email belongs to a demo persona', 409, 'DEMO_USER_CONFLICT');
+    }
+
+    if (user) {
+      if (cleanName) {
+        await queryFn(
+          `UPDATE client_users SET name = $2 WHERE id = $1 AND COALESCE(name, '') = ''`,
+          [user.id, cleanName]
+        );
+      }
+    } else {
+      const inserted = await queryFn(
+        `INSERT INTO client_users (tenant_id, email, name, is_demo)
+         VALUES ($1, $2, $3, false)
+         ON CONFLICT (tenant_id, email) DO UPDATE SET email = EXCLUDED.email
+         RETURNING id`,
+        [tenantId, cleanEmail, cleanName]
+      );
+      user = inserted.rows[0];
+    }
+
+    await queryFn(
+      `INSERT INTO client_user_orgs (client_user_id, client_org_id, source)
+       VALUES ($1, $2, 'manual')
+       ON CONFLICT (client_user_id, client_org_id) DO UPDATE SET source = 'manual'`,
+      [user.id, id]
+    );
+    return listOrgMembers({ tenantId, orgId: id });
+  }
+
+  // Only manual memberships can be removed here: a synced one would come back on the next sync.
+  async function removeOrgMember({ tenantId, orgId, userId }) {
+    const id = await requireTenantOrg(tenantId, orgId);
+    const cleanUserId = Number(userId);
+    const notFound = () => new AdminServiceError('Member not found', 404, 'MEMBER_NOT_FOUND');
+    if (!Number.isInteger(cleanUserId) || cleanUserId <= 0 || cleanUserId > MAX_INT4) {
+      throw notFound();
+    }
+
+    const res = await queryFn(
+      `SELECT source FROM client_user_orgs WHERE client_user_id = $1 AND client_org_id = $2`,
+      [cleanUserId, id]
+    );
+    const membership = res?.rows?.[0];
+    if (!membership) throw notFound();
+    if (membership.source !== 'manual') {
+      throw new AdminServiceError(
+        'This member is managed in Jira Service Management',
+        409,
+        'MEMBER_FROM_JSM'
+      );
+    }
+
+    await queryFn(
+      'DELETE FROM client_user_orgs WHERE client_user_id = $1 AND client_org_id = $2',
+      [cleanUserId, id]
+    );
+    return listOrgMembers({ tenantId, orgId: id });
+  }
+
   async function getAdminArticles({ tenantId, siteUrl = null }) {
     const [orgsRes, articlesRes] = await Promise.all([
       queryFn('SELECT code FROM client_orgs WHERE tenant_id = $1', [tenantId]),
@@ -880,6 +992,9 @@ export function createAdminService({
     updateAdminSettings,
     getAdminOrgs,
     updateAdminOrgCode,
+    listOrgMembers,
+    addOrgMember,
+    removeOrgMember,
     getAdminArticles,
     previewAdminSearch,
     getUnansweredQuestions,
@@ -895,6 +1010,9 @@ export const {
   updateAdminSettings,
   getAdminOrgs,
   updateAdminOrgCode,
+  listOrgMembers,
+  addOrgMember,
+  removeOrgMember,
   getAdminArticles,
   previewAdminSearch,
   getUnansweredQuestions,

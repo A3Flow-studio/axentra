@@ -4,6 +4,7 @@ import type {
   AdminSettings,
   DashboardStats,
   DemoActionResult,
+  OrgMembersResponse,
   OrgsResponse,
   PreviewSearchResponse,
   RemoteResult,
@@ -229,6 +230,42 @@ export function updateAdminOrgCode(
   return withMockFallback(
     () => callAdminRemote<OrgsResponse>('/forge/admin/orgs', 'PUT', { orgId, code }),
     (mock) => mock.mockUpdateOrgCode(orgId, code)
+  );
+}
+
+export function fetchOrgMembers(orgId: number): Promise<RemoteResult<OrgMembersResponse>> {
+  return withMockFallback(
+    () => callAdminRemote<OrgMembersResponse>(`/forge/admin/orgs/${orgId}/members`, 'GET'),
+    (mock) => mock.mockGetOrgMembers(orgId)
+  );
+}
+
+export function addOrgMember(
+  orgId: number,
+  email: string,
+  name: string
+): Promise<RemoteResult<OrgMembersResponse>> {
+  return withMockFallback(
+    () =>
+      callAdminRemote<OrgMembersResponse>(`/forge/admin/orgs/${orgId}/members`, 'POST', {
+        email,
+        name,
+      }),
+    (mock) => mock.mockAddOrgMember(orgId, email, name)
+  );
+}
+
+export function removeOrgMember(
+  orgId: number,
+  userId: number
+): Promise<RemoteResult<OrgMembersResponse>> {
+  return withMockFallback(
+    () =>
+      callAdminRemote<OrgMembersResponse>(
+        `/forge/admin/orgs/${orgId}/members/${userId}`,
+        'DELETE'
+      ),
+    (mock) => mock.mockRemoveOrgMember(orgId, userId)
   );
 }
 

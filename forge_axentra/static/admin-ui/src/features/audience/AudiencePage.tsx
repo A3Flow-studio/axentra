@@ -31,6 +31,7 @@ import type {
 import { canOrgReadArticle } from '../../utils/audienceFilter';
 import { formatDate } from '../../utils/formatDate';
 import { getFriendlyErrorMessage } from '../../utils/friendlyError';
+import { MembersPanel } from './MembersPanel';
 import { ScopeInspector } from './ScopeInspector';
 
 type AudienceSubTab = 'rules' | 'preview';
@@ -262,6 +263,18 @@ export function AudiencePage({
       active = false;
     };
   }, [subTab, loadingOrgs, activeOrgCodes, debouncedQuery, previewReloadKey, syncVersion]);
+
+  function refreshMemberCounts() {
+    fetchAdminOrgs()
+      .then(({ data }) => {
+        if (!mountedRef.current) return;
+        setOrgs(data.orgs);
+        setPreviewUsers(data.previewUsers ?? []);
+      })
+      .catch(() => {
+        // The member list is already up to date; counts catch up on the next reload.
+      });
+  }
 
   function closeEditAndRestoreFocus(orgId: number) {
     setEditingId(null);
@@ -802,6 +815,15 @@ export function AudiencePage({
                 </tbody>
               </table>
             </div>
+          )}
+
+          {inspectedOrg && (
+            <MembersPanel
+              key={inspectedOrg.id}
+              org={inspectedOrg}
+              syncVersion={syncVersion}
+              onMembersChanged={refreshMemberCounts}
+            />
           )}
 
           {/* Signature Innovation #1 — Interactive Scope Inspector */}

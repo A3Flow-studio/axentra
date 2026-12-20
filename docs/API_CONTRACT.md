@@ -15,6 +15,8 @@ Semua endpoint `/forge/*` wajib melewati middleware `verifyFit` (validasi Bearer
 | `GET` | `/forge/admin/overview` | Ringkasan status untuk wizard & dasbor |
 | `GET`, `PUT` | `/forge/admin/settings` | Baca & ubah pengaturan tenant (slug, bahasa, AI toggle, batas harian) |
 | `GET`, `PUT` | `/forge/admin/orgs` | Daftar organisasi JSM & ubah kode label (`code`) |
+| `GET`, `POST` | `/forge/admin/orgs/:orgId/members` | Daftar anggota organisasi & tambah anggota manual `{email, name?}` |
+| `DELETE` | `/forge/admin/orgs/:orgId/members/:userId` | Hapus anggota manual (anggota hasil sinkron JSM ditolak `409 MEMBER_FROM_JSM`) |
 | `GET` | `/forge/admin/articles` | Daftar artikel, audiens, & filter tanpa label |
 | `GET` | `/forge/admin/preview/search` | Pratinjau pencarian sebagai klien/organisasi tertentu |
 | `GET` | `/forge/admin/questions` | Pertanyaan klien yang tidak terjawab |
