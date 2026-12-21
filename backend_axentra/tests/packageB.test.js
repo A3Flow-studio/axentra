@@ -189,6 +189,56 @@ test('ADM-02c: POST /forge/sync calls ensureJsmRequestTypeFn even without x-forg
   assert.equal(ensureCalls[0].systemToken, null);
 });
 
+test('ADM-02d: ensureJsmRequestType resolves jsm_service_desk_id from jsm_project_key when desk ID is missing', async () => {
+  const updates = [];
+  const queryFn = async (sql, params) => {
+    if (sql.startsWith('SELECT')) {
+      return {
+        rows: [
+          {
+            cloud_id: 'c1',
+            jsm_project_key: 'SUP',
+            jsm_service_desk_id: null,
+            jsm_request_type_id: null,
+          },
+        ],
+      };
+    }
+    if (sql.startsWith('UPDATE')) {
+      updates.push({ sql, params });
+    }
+    return { rows: [] };
+  };
+
+  let requestedDeskId = null;
+  const result = await ensureJsmRequestType({
+    tenantId: 12,
+    apiBaseUrl: 'https://api.atlassian.com/ex/jira/c1',
+    systemToken: 'sys-tok',
+    queryFn,
+    fetchDesksFn: async () => [
+      { id: '3', projectKey: 'ENT', projectName: 'Enterprise' },
+      { id: '7', projectKey: 'SUP', projectName: 'Support' },
+    ],
+    fetchTypesFn: async ({ serviceDeskId }) => {
+      requestedDeskId = serviceDeskId;
+      return [{ id: '55', name: 'Get IT help' }];
+    },
+    log: { info() {}, warn() {} },
+  });
+
+  assert.equal(requestedDeskId, '7');
+  assert.deepEqual(result, {
+    changed: true,
+    requestTypeId: '55',
+    name: 'Get IT help',
+    serviceDeskId: '7',
+  });
+  assert.equal(updates.length, 2);
+  assert.deepEqual(updates[0].params, [12, '7']);
+  assert.deepEqual(updates[1].params, [12, '55']);
+});
+
 test('ADM-03: markSetupCompleted only flips tenants that have a Confluence space', async () => {
   let seen;
   const changed = await markSetupCompleted({

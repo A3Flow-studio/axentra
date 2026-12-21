@@ -453,3 +453,44 @@ test('A05: self-heals missing jsm_request_type_id when jsm_service_desk_id is se
   assert.equal(capturedRequestTypeId, '105');
   assert.equal(created.jsmRequestKey, 'SUP-99');
 });
+
+test('A05: self-heals when jsm_project_key is set and both desk ID and request type ID are null', async () => {
+  const db = createInMemoryRequestDb();
+  db.state.tenants[0].jsm_project_key = 'SUP';
+  db.state.tenants[0].jsm_service_desk_id = null;
+  db.state.tenants[0].jsm_request_type_id = null;
+
+  let captured = null;
+  const svc = createJsmRequestService({
+    queryFn: db.queryFn,
+    getSystemTokenFn: async () => ({
+      apiBaseUrl: 'https://api.atlassian.com/ex/jira/cloud-nusa-1',
+      systemToken: 'mock-sys-token',
+    }),
+    ensureJsmRequestTypeFn: async () => ({
+      changed: true,
+      serviceDeskId: '42',
+      requestTypeId: '108',
+      name: 'General support',
+    }),
+    createJsmRequestFn: async (args) => {
+      captured = args;
+      return {
+        issueId: '1001',
+        issueKey: 'SUP-101',
+        status: 'Waiting for support',
+        usedFallback: false,
+      };
+    },
+  });
+
+  const created = await svc.createEscalationRequest({
+    tenantId: 1,
+    clientUserId: 101,
+    summary: 'Cannot reach portal SSO',
+  });
+
+  assert.equal(captured.serviceDeskId, '42');
+  assert.equal(captured.requestTypeId, '108');
+  assert.equal(created.jsmRequestKey, 'SUP-101');
+});
