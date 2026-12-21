@@ -72,9 +72,11 @@ export function createForgeRouter({
       await markSetupCompletedFn({ tenantId }).catch((err) =>
         logger.warn({ tenantId, err: err?.message }, 'Could not mark setup completed')
       );
-      if (systemToken) {
-        await ensureJsmRequestTypeFn({ tenantId, apiBaseUrl: req.forgeContext.apiBaseUrl, systemToken });
-      }
+      await ensureJsmRequestTypeFn({
+        tenantId,
+        apiBaseUrl: req.forgeContext.apiBaseUrl,
+        systemToken,
+      });
 
       return res.json(summary);
     } catch (err) {

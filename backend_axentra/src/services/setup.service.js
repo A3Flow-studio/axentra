@@ -1,6 +1,7 @@
 import { fetchJsmRequestTypes } from '../clients/atlassian.client.js';
 import { logger } from '../config/logger.js';
 import { query } from '../db/pool.js';
+import { getSystemToken } from './tenant.service.js';
 
 // Names a customer-facing "ask for help" request type usually has, in priority order.
 const PREFERRED_REQUEST_TYPE_PATTERNS = [
@@ -47,10 +48,11 @@ export async function markSetupCompleted({ tenantId, queryFn = query } = {}) {
  */
 export async function ensureJsmRequestType({
   tenantId,
-  apiBaseUrl,
-  systemToken,
+  apiBaseUrl = null,
+  systemToken = null,
   queryFn = query,
   fetchTypesFn = fetchJsmRequestTypes,
+  getSystemTokenFn = getSystemToken,
   log = logger,
 } = {}) {
   try {
@@ -63,10 +65,39 @@ export async function ensureJsmRequestType({
       return { changed: false, reason: tenant?.jsm_request_type_id ? 'already_set' : 'no_service_desk' };
     }
 
+    let effectiveToken =
+      typeof systemToken === 'string' && systemToken.trim() ? systemToken.trim() : null;
+    let effectiveApiBaseUrl =
+      typeof apiBaseUrl === 'string' && apiBaseUrl.trim() ? apiBaseUrl.trim() : null;
+
+    if (!effectiveToken) {
+      try {
+        const stored = await getSystemTokenFn(tenantId);
+        effectiveToken = stored?.systemToken || null;
+        if (!effectiveApiBaseUrl) {
+          effectiveApiBaseUrl = stored?.apiBaseUrl || null;
+        }
+      } catch (err) {
+        log.warn(
+          { tenantId, code: err?.code ?? null, err: err?.message ?? null },
+          'Skipping JSM request type auto-selection: no valid system token available'
+        );
+        return { changed: false, reason: 'no_system_token' };
+      }
+
+      if (!effectiveToken) {
+        log.warn(
+          { tenantId, code: null, err: null },
+          'Skipping JSM request type auto-selection: no valid system token available'
+        );
+        return { changed: false, reason: 'no_system_token' };
+      }
+    }
+
     const types = await fetchTypesFn({
-      apiBaseUrl,
+      apiBaseUrl: effectiveApiBaseUrl,
       cloudId: tenant.cloud_id,
-      systemToken,
+      systemToken: effectiveToken,
       serviceDeskId: tenant.jsm_service_desk_id,
     });
     const chosen = pickRequestType(types);
@@ -83,7 +114,8 @@ export async function ensureJsmRequestType({
     log.info({ tenantId, requestTypeId: chosen.id, name: chosen.name }, 'Auto-selected JSM request type');
     return { changed: true, requestTypeId: String(chosen.id), name: chosen.name };
   } catch (err) {
-    log.warn({ tenantId, err: err?.message }, 'Could not auto-select JSM request type');
+    const status = err?.status ?? err?.statusCode ?? null;
+    log.warn({ tenantId, status, err: err?.message }, 'Could not auto-select JSM request type');
     return { changed: false, reason: 'error' };
   }
 }
