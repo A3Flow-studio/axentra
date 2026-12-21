@@ -54,6 +54,7 @@ permissions:
     - read:space:confluence
     - read:label:confluence
     - read:servicedesk:jira-service-management
+    - read:requesttype:jira-service-management
     - read:organization:jira-service-management
     - read:servicedesk.organization:jira-service-management
     - read:organization.user:jira-service-management

@@ -4,6 +4,7 @@ import http from 'node:http';
 import express from 'express';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { createAdminRouter } from '../src/routes/admin.routes.js';
+import { createForgeRouter } from '../src/routes/forge.routes.js';
 import { createPortalRouter } from '../src/routes/portal.routes.js';
 import { createDemoSession, listDemoPersonas } from '../src/services/auth.service.js';
 import {
@@ -105,6 +106,87 @@ test('ADM-02: ensureJsmRequestType stores a request type only when a desk exists
     fetchTypesFn: async () => { throw new Error('403'); },
   });
   assert.equal(failing.changed, false, 'a failing lookup must never break the sync');
+});
+
+test('ADM-02b: ensureJsmRequestType falls back to stored system token and warns when unavailable', async () => {
+  const warnings = [];
+  const log = { info() {}, warn(meta, msg) { warnings.push({ meta, msg }); } };
+  const queryFn = async (sql) => {
+    if (sql.startsWith('SELECT')) {
+      return { rows: [{ cloud_id: 'c1', jsm_service_desk_id: '7', jsm_request_type_id: null }] };
+    }
+    return { rows: [] };
+  };
+
+  let fetchedAuth = null;
+  const fallbackOk = await ensureJsmRequestType({
+    tenantId: 9,
+    systemToken: null,
+    apiBaseUrl: null,
+    queryFn,
+    getSystemTokenFn: async () => ({
+      apiBaseUrl: 'https://api.atlassian.com/ex/jira/c1',
+      systemToken: 'stored-sys-token',
+    }),
+    fetchTypesFn: async (args) => {
+      fetchedAuth = args;
+      return [{ id: '88', name: 'General support' }];
+    },
+    log,
+  });
+  assert.deepEqual(fallbackOk, { changed: true, requestTypeId: '88', name: 'General support' });
+  assert.equal(fetchedAuth.systemToken, 'stored-sys-token');
+  assert.equal(fetchedAuth.apiBaseUrl, 'https://api.atlassian.com/ex/jira/c1');
+
+  const noToken = await ensureJsmRequestType({
+    tenantId: 9,
+    systemToken: null,
+    queryFn,
+    getSystemTokenFn: async () => {
+      const err = new Error('missing');
+      err.code = 'SYSTEM_TOKEN_MISSING';
+      throw err;
+    },
+    fetchTypesFn: async () => { throw new Error('must not be called'); },
+    log,
+  });
+  assert.deepEqual(noToken, { changed: false, reason: 'no_system_token' });
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].meta.code, 'SYSTEM_TOKEN_MISSING');
+});
+
+test('ADM-02c: POST /forge/sync calls ensureJsmRequestTypeFn even without x-forge-oauth-system header', async () => {
+  const ensureCalls = [];
+  const router = createForgeRouter({
+    verifyFitMiddleware: (req, _res, next) => {
+      req.forgeContext = { cloudId: 'c1', apiBaseUrl: 'https://api.atlassian.com/ex/confluence/c1' };
+      next();
+    },
+    ensureTenantMiddleware: (req, _res, next) => {
+      req.tenantId = 1;
+      req.tenant = { id: 1 };
+      next();
+    },
+    runTenantSyncFn: async () => ({ ok: true, articlesFound: 2, orgsFound: 1 }),
+    markSetupCompletedFn: async () => true,
+    ensureJsmRequestTypeFn: async (args) => {
+      ensureCalls.push(args);
+      return { changed: true, requestTypeId: '12', name: 'Get IT help' };
+    },
+  });
+  const app = express();
+  app.use(express.json());
+  app.use('/forge', router);
+  app.use(errorHandler);
+
+  await withServer(app, async (base) => {
+    const res = await fetch(`${base}/forge/sync`, { method: 'POST' });
+    assert.equal(res.status, 200);
+  });
+
+  assert.equal(ensureCalls.length, 1);
+  assert.equal(ensureCalls[0].tenantId, 1);
+  assert.equal(ensureCalls[0].systemToken, null);
 });
 
 test('ADM-03: markSetupCompleted only flips tenants that have a Confluence space', async () => {

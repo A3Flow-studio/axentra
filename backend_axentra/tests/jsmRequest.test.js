@@ -410,3 +410,46 @@ test('CodeRabbit: rotates forced status refresh candidates across >10 open reque
   await svc.listClientRequests({ tenantId: 1, clientUserId: 101, forceRefresh: true });
   assert.equal(fetchedKeys.includes('SUP-110'), true);
 });
+
+test('A05: self-heals missing jsm_request_type_id when jsm_service_desk_id is set', async () => {
+  const db = createInMemoryRequestDb();
+  db.state.tenants[0].jsm_request_type_id = null;
+
+  let ensureCalled = false;
+  let capturedRequestTypeId = null;
+
+  const svc = createJsmRequestService({
+    queryFn: db.queryFn,
+    getSystemTokenFn: async () => ({
+      apiBaseUrl: 'https://api.atlassian.com/ex/jira/cloud-nusa-1',
+      systemToken: 'mock-sys-token',
+    }),
+    ensureJsmRequestTypeFn: async ({ tenantId, apiBaseUrl, systemToken }) => {
+      ensureCalled = true;
+      assert.equal(tenantId, 1);
+      assert.equal(apiBaseUrl, 'https://api.atlassian.com/ex/jira/cloud-nusa-1');
+      assert.equal(systemToken, 'mock-sys-token');
+      db.state.tenants[0].jsm_request_type_id = '105';
+      return { changed: true, requestTypeId: '105', name: 'Get IT help' };
+    },
+    createJsmRequestFn: async (args) => {
+      capturedRequestTypeId = args.requestTypeId;
+      return {
+        issueId: '999',
+        issueKey: 'SUP-99',
+        status: 'Waiting for support',
+        usedFallback: false,
+      };
+    },
+  });
+
+  const created = await svc.createEscalationRequest({
+    tenantId: 1,
+    clientUserId: 101,
+    summary: 'Need help with SSO login',
+  });
+
+  assert.equal(ensureCalled, true);
+  assert.equal(capturedRequestTypeId, '105');
+  assert.equal(created.jsmRequestKey, 'SUP-99');
+});

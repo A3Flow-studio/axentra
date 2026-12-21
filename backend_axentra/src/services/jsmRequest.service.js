@@ -2,6 +2,7 @@ import { query } from '../db/pool.js';
 import { logger } from '../config/logger.js';
 import { createJsmRequest, fetchJsmRequestStatus } from '../clients/atlassian.client.js';
 import { getSystemToken } from './tenant.service.js';
+import { ensureJsmRequestType } from './setup.service.js';
 
 const DEFAULT_REQUEST_LIMIT = 50;
 const MAX_REQUEST_LIMIT = 100;
@@ -92,6 +93,7 @@ export function createJsmRequestService({
   getSystemTokenFn = getSystemToken,
   createJsmRequestFn = createJsmRequest,
   fetchRequestStatusFn = fetchJsmRequestStatus,
+  ensureJsmRequestTypeFn = ensureJsmRequestType,
   now = () => Date.now(),
 } = {}) {
   // issueKey -> last time JSM was asked, so opening the list repeatedly does not hammer Atlassian.
@@ -157,7 +159,7 @@ export function createJsmRequestService({
 
     const userRow = userRes?.rows?.[0] || null;
     const isDemoMode = Boolean(tenantRow.demo_mode);
-    const hasJsmConfig = Boolean(tenantRow.jsm_service_desk_id && tenantRow.jsm_request_type_id);
+    const hasServiceDesk = Boolean(tenantRow.jsm_service_desk_id);
 
     const storedDetails = cleanDetails || transcript || '';
     const upstreamDescription = buildUpstreamDescription({
@@ -170,7 +172,7 @@ export function createJsmRequestService({
     let created = null;
     let demoSimulated = false;
 
-    if (!hasJsmConfig) {
+    if (!hasServiceDesk) {
       if (!isDemoMode) {
         throw new JsmRequestError(
           'JSM support integration is not configured yet for this portal.',
@@ -192,18 +194,41 @@ export function createJsmRequestService({
       }
 
       if (!demoSimulated) {
-        created = await createJsmRequestFn({
-          apiBaseUrl: tokenCtx.apiBaseUrl,
-          cloudId: tenantRow.cloud_id,
-          systemToken: tokenCtx.systemToken,
-          serviceDeskId: tenantRow.jsm_service_desk_id,
-          requestTypeId: tenantRow.jsm_request_type_id,
-          summary: cleanSummary,
-          description: upstreamDescription,
-          raiseOnBehalfOf: userRow?.jsm_account_id || null,
-          reporterName: userRow?.name || null,
-          reporterEmail: userRow?.email || null,
-        });
+        let requestTypeId = tenantRow.jsm_request_type_id;
+        if (!requestTypeId) {
+          const resolved = await ensureJsmRequestTypeFn({
+            tenantId,
+            apiBaseUrl: tokenCtx.apiBaseUrl,
+            systemToken: tokenCtx.systemToken,
+            queryFn,
+          });
+          requestTypeId = resolved?.requestTypeId || null;
+        }
+
+        if (!requestTypeId) {
+          if (isDemoMode) {
+            demoSimulated = true;
+          } else {
+            throw new JsmRequestError(
+              'JSM support integration is not configured yet for this portal.',
+              409,
+              'JSM_NOT_CONFIGURED'
+            );
+          }
+        } else {
+          created = await createJsmRequestFn({
+            apiBaseUrl: tokenCtx.apiBaseUrl,
+            cloudId: tenantRow.cloud_id,
+            systemToken: tokenCtx.systemToken,
+            serviceDeskId: tenantRow.jsm_service_desk_id,
+            requestTypeId,
+            summary: cleanSummary,
+            description: upstreamDescription,
+            raiseOnBehalfOf: userRow?.jsm_account_id || null,
+            reporterName: userRow?.name || null,
+            reporterEmail: userRow?.email || null,
+          });
+        }
       }
     }
 

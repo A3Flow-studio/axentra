@@ -7,6 +7,7 @@ import { clearDemoData, loadDemoData } from '../services/demo.service.js';
 import { getAiBudgetSummary } from '../services/aiQuota.service.js';
 import { costAlertService } from '../services/costAlert.service.js';
 import { getSyncHistory } from '../services/sync.service.js';
+import { ensureJsmRequestType } from '../services/setup.service.js';
 import {
   addOrgMember,
   getAdminArticles,
@@ -69,6 +70,7 @@ export function createAdminRouter({
   getAiBudgetSummaryFn = getAiBudgetSummary,
   loadDemoDataFn = loadDemoData,
   clearDemoDataFn = clearDemoData,
+  ensureJsmRequestTypeFn = ensureJsmRequestType,
 } = {}) {
   const router = Router();
 
@@ -107,6 +109,19 @@ export function createAdminRouter({
     try {
       const tenantId = req.tenantId ?? req.tenant?.id;
       const updated = await updateAdminSettingsFn({ tenantId, patch: req.body });
+      if (updated?.jsmServiceDeskId && !updated?.jsmRequestTypeId) {
+        const rawSystemToken = req.headers['x-forge-oauth-system'];
+        const systemToken =
+          typeof rawSystemToken === 'string' && rawSystemToken.trim() ? rawSystemToken.trim() : null;
+        const resolved = await ensureJsmRequestTypeFn({
+          tenantId,
+          apiBaseUrl: req.forgeContext?.apiBaseUrl || null,
+          systemToken,
+        });
+        if (resolved?.changed && resolved.requestTypeId) {
+          updated.jsmRequestTypeId = resolved.requestTypeId;
+        }
+      }
       return res.json(updated);
     } catch (err) {
       return next(err);
