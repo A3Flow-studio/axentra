@@ -109,7 +109,10 @@ export function createAdminRouter({
     try {
       const tenantId = req.tenantId ?? req.tenant?.id;
       const updated = await updateAdminSettingsFn({ tenantId, patch: req.body });
-      if (updated?.jsmServiceDeskId && !updated?.jsmRequestTypeId) {
+      if (
+        (updated?.jsmServiceDeskId || updated?.jsmProjectKey) &&
+        (!updated?.jsmServiceDeskId || !updated?.jsmRequestTypeId)
+      ) {
         const rawSystemToken = req.headers['x-forge-oauth-system'];
         const systemToken =
           typeof rawSystemToken === 'string' && rawSystemToken.trim() ? rawSystemToken.trim() : null;
@@ -118,7 +121,10 @@ export function createAdminRouter({
           apiBaseUrl: req.forgeContext?.apiBaseUrl || null,
           systemToken,
         });
-        if (resolved?.changed && resolved.requestTypeId) {
+        if (resolved?.serviceDeskId) {
+          updated.jsmServiceDeskId = resolved.serviceDeskId;
+        }
+        if (resolved?.requestTypeId) {
           updated.jsmRequestTypeId = resolved.requestTypeId;
         }
       }

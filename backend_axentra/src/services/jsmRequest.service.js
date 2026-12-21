@@ -137,7 +137,7 @@ export function createJsmRequestService({
 
     const [tenantRes, userRes] = await Promise.all([
       queryFn(
-        `SELECT id, cloud_id, jsm_service_desk_id, jsm_request_type_id, demo_mode
+        `SELECT id, cloud_id, jsm_project_key, jsm_service_desk_id, jsm_request_type_id, demo_mode
          FROM tenants
          WHERE id = $1
          LIMIT 1`,
@@ -159,7 +159,7 @@ export function createJsmRequestService({
 
     const userRow = userRes?.rows?.[0] || null;
     const isDemoMode = Boolean(tenantRow.demo_mode);
-    const hasServiceDesk = Boolean(tenantRow.jsm_service_desk_id);
+    const hasJsmTarget = Boolean(tenantRow.jsm_service_desk_id || tenantRow.jsm_project_key);
 
     const storedDetails = cleanDetails || transcript || '';
     const upstreamDescription = buildUpstreamDescription({
@@ -172,8 +172,17 @@ export function createJsmRequestService({
     let created = null;
     let demoSimulated = false;
 
-    if (!hasServiceDesk) {
+    if (!hasJsmTarget) {
       if (!isDemoMode) {
+        logger.warn(
+          {
+            tenantId,
+            hasServiceDesk: false,
+            hasProjectKey: false,
+            hasRequestType: Boolean(tenantRow.jsm_request_type_id),
+          },
+          'Escalation blocked: JSM service desk and project key are both unset'
+        );
         throw new JsmRequestError(
           'JSM support integration is not configured yet for this portal.',
           409,
@@ -194,21 +203,34 @@ export function createJsmRequestService({
       }
 
       if (!demoSimulated) {
-        let requestTypeId = tenantRow.jsm_request_type_id;
-        if (!requestTypeId) {
-          const resolved = await ensureJsmRequestTypeFn({
+        let serviceDeskId = tenantRow.jsm_service_desk_id || null;
+        let requestTypeId = tenantRow.jsm_request_type_id || null;
+        let resolved = null;
+        if (!serviceDeskId || !requestTypeId) {
+          resolved = await ensureJsmRequestTypeFn({
             tenantId,
             apiBaseUrl: tokenCtx.apiBaseUrl,
             systemToken: tokenCtx.systemToken,
             queryFn,
           });
-          requestTypeId = resolved?.requestTypeId || null;
+          serviceDeskId = serviceDeskId || resolved?.serviceDeskId || null;
+          requestTypeId = requestTypeId || resolved?.requestTypeId || null;
         }
 
-        if (!requestTypeId) {
+        if (!serviceDeskId || !requestTypeId) {
           if (isDemoMode) {
             demoSimulated = true;
           } else {
+            logger.warn(
+              {
+                tenantId,
+                hasServiceDesk: Boolean(serviceDeskId),
+                hasProjectKey: Boolean(tenantRow.jsm_project_key),
+                hasRequestType: Boolean(requestTypeId),
+                reason: resolved?.reason ?? null,
+              },
+              'Escalation blocked: could not resolve JSM service desk or request type'
+            );
             throw new JsmRequestError(
               'JSM support integration is not configured yet for this portal.',
               409,
@@ -220,7 +242,7 @@ export function createJsmRequestService({
             apiBaseUrl: tokenCtx.apiBaseUrl,
             cloudId: tenantRow.cloud_id,
             systemToken: tokenCtx.systemToken,
-            serviceDeskId: tenantRow.jsm_service_desk_id,
+            serviceDeskId,
             requestTypeId,
             summary: cleanSummary,
             description: upstreamDescription,
