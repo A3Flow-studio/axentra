@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "project-motion-video": {
+      "commit": "354fd375d29deea34aa9e60a2517bb74fee6c273",
+      "computedHash": "36da4548faca8a83394ed2dc5186603e23c6a393f96cb809b3ff368daebcb18c",
+      "skillPath": "skills/project-motion-video/SKILL.md",
+      "source": "itsmoeenahmad/project-motion-video",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

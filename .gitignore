@@ -28,3 +28,8 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Remotion demo video workspace
+video_axentra/
+
+.agents/
