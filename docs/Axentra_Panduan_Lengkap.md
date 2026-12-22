@@ -1,5 +1,15 @@
 # Axentra: Panduan Lengkap Proyek
 
+## Status Implementasi Final (Desember 2026)
+
+> Dokumen ini mempertahankan rancangan awal proyek beserta catatan historisnya. Untuk referensi kontrak API dan panduan uji juri terbaru, gunakan [`API_CONTRACT.md`](./API_CONTRACT.md) dan [`JUDGING_INSTRUCTIONS.md`](./JUDGING_INSTRUCTIONS.md).
+
+- **Portal Produksi:** `https://axentra.a3flow.studio` (Vercel)
+- **Backend Produksi:** `https://axentra-backend-0kv9.onrender.com` (Render + PostgreSQL, 10 migrasi SQL `001`–`010`)
+- **Aplikasi Forge (`forge_axentra/manifest.yml`):** modul UI `confluence:globalPage` (`Axentra Admin`), `scheduledTrigger` (`kb-sync-hourly`), `webtrigger` (`kb-sync-now`), `endpoint` (`kb-endpoint-sync`, `kb-endpoint-admin`). `compatibility`: Confluence `required: true`, Jira `required: false`.
+- **Fitur tambahan yang selesai diimplementasikan:** Landing page launcher (`/`), **Demo access** 1-klik (`/auth/demo-personas`, `/auth/demo-login`), pengelolaan anggota organisasi manual (`orgs/:orgId/members`, dipertahankan saat sync JSM), riwayat sinkronisasi (`/forge/admin/sync-runs`), pemantau anggaran AI (`/forge/admin/budget`), health check DB (`/health/db`), pemantauan otomatis 5-menitan via GitHub Actions, antarmuka & AI dwibahasa (EN/ID), serta pesan error ramah pengguna.
+- **Kategori submission final:** **Apps for Business Teams** (tanpa modul Rovo agent atau MCP di `manifest.yml`).
+
 Dokumen induk untuk Codegeist 2026. Dokumen ini menggantikan semua dokumen sebelumnya (ScopeGuard, ClientKB_Codegeist_2026, ClientKB_Alur_dan_Todo, dan ClientKB_Panduan_Lengkap). Tugas harian ada di file Axentra_Tugas_Notion.csv: 105 tugas lengkap dengan kolom Person, tanggal, deskripsi, dan tutorial.
 
 Dibuat 3 Desember 2026. Deadline submit: 22 Desember 2026 pukul 12.00 PST (23 Desember 2026 pukul 03.00 WIB). Target submit tim: 21 Desember.
@@ -567,38 +577,50 @@ LIMIT 10;
 
 ## 10. Daftar API backend
 
+> Detail lengkap payload, validasi, dan kode error stabil tersedia di [`API_CONTRACT.md`](./API_CONTRACT.md).
+
 Panggilan dari Forge (selalu membawa kartu identitas FIT yang diperiksa dulu):
 
 | Alamat | Fungsi |
 |---|---|
-| POST /forge/sync | Sinkron artikel dan organisasi. Dipicu tiap jam, lewat web trigger, atau lewat tombol |
-| POST /forge/token-refresh | Menyegarkan token sistem (bisa digabung dengan sinkron) |
-| GET /forge/admin/overview | Ringkasan untuk wizard dan dasbor |
-| GET dan PUT /forge/admin/settings | Baca dan ubah pengaturan |
-| GET dan PUT /forge/admin/orgs | Daftar organisasi dan perubahan kode |
-| GET /forge/admin/articles | Daftar artikel dan audiensnya |
-| GET /forge/admin/preview/search | Pratinjau pencarian sebagai klien tertentu |
-| GET /forge/admin/questions | Pertanyaan tak terjawab |
-| GET /forge/admin/stats | Angka dasbor |
-| POST /forge/admin/demo/load dan /demo/clear | Muat dan hapus data demo |
+| `GET`, `POST /forge/ping` | Cek konektivitas & validasi FIT |
+| `POST /forge/sync` | Sinkron artikel dan organisasi (scheduled / webtrigger / manual); menyimpan token sistem & menyelesaikan setup |
+| `POST /forge/token-refresh` | Menyegarkan token sistem (`x-forge-oauth-system`) |
+| `GET /forge/admin/overview` | Ringkasan untuk wizard dan dasbor |
+| `GET`, `PUT /forge/admin/settings` | Baca dan ubah pengaturan tenant |
+| `GET`, `PUT /forge/admin/orgs` | Daftar organisasi dan perubahan kode |
+| `GET`, `POST /forge/admin/orgs/:orgId/members` | Daftar & tambah anggota organisasi manual |
+| `DELETE /forge/admin/orgs/:orgId/members/:userId` | Hapus anggota manual (anggota JSM dilindungi `409`) |
+| `GET /forge/admin/articles` | Daftar artikel dan audiensnya |
+| `GET /forge/admin/preview/search` | Pratinjau pencarian sebagai klien tertentu |
+| `GET /forge/admin/questions` | Pertanyaan tak terjawab |
+| `GET /forge/admin/stats` | Angka dasbor 7 hari |
+| `GET /forge/admin/sync-runs` | Riwayat eksekusi sinkronisasi tenant |
+| `GET /forge/admin/budget` | Ringkasan anggaran LLM bulanan & kuota harian tenant |
+| `POST /forge/admin/demo/load` dan `/demo/clear` | Muat dan hapus data demo |
 
-Panggilan dari portal (semua diawali /portal/{slug}):
+Panggilan dari portal (semua diawali `/portal/{slug}` kecuali health check):
 
 | Alamat | Fungsi |
 |---|---|
-| POST /auth/request-link | Kirim link masuk |
-| GET /auth/verify | Tukar link dengan sesi |
-| POST /auth/logout | Keluar |
-| GET /me | Data pengguna, organisasi, bahasa |
-| GET /home | Isi beranda |
-| GET /search | Pencarian |
-| GET /articles/{id} | Isi artikel |
-| POST /articles/{id}/feedback | Membantu atau tidak |
-| POST /chat | Kirim pertanyaan ke asisten |
-| GET /conversations | Riwayat percakapan |
-| POST /requests | Buat permintaan ke JSM |
-| GET /requests | Daftar permintaan |
-| GET /health | Cek kesehatan server (tanpa awalan slug) |
+| `GET /public-info` | Metadata publik portal (validasi slug) |
+| `POST /auth/request-link` | Kirim link masuk (respons netral) |
+| `GET /auth/verify` | Tukar link dengan sesi (`httpOnly` cookie) |
+| `GET /auth/demo-personas` | Daftar persona demo (khusus tenant `demo_mode`) |
+| `POST /auth/demo-login` | Masuk 1-klik sebagai persona demo (`is_demo = true`) |
+| `POST /auth/logout` | Keluar |
+| `GET /me` | Data pengguna, organisasi, bahasa |
+| `PATCH /me` | Perbarui preferensi bahasa (`en` / `id`) |
+| `GET /home` | Isi beranda |
+| `GET /search` | Pencarian tersaring audiens |
+| `GET /articles/{id}` | Isi artikel + status feedback |
+| `POST /articles/{id}/feedback` | Membantu atau tidak |
+| `POST /chat` | Kirim pertanyaan ke asisten AI (multi-turn, konteks tersaring) |
+| `GET /conversations` | Riwayat percakapan |
+| `POST /requests` | Buat permintaan ke JSM (`201`) |
+| `GET /requests` | Daftar permintaan (`refresh=1` untuk status live JSM) |
+| `GET /health` | Cek kesehatan server (tanpa awalan slug) |
+| `GET /health/db` | Cek konektivitas database PostgreSQL (tanpa awalan slug) |
 
 ## 11. Sambungan ke Atlassian
 
@@ -1046,7 +1068,9 @@ Aturan kerja bersama:
 
 ## 19. Bahan untuk juri (wajib bahasa Inggris)
 
-Instruksi instalasi untuk juri (kerangka):
+> Panduan instalasi dan pengujian final untuk juri tersedia di [`JUDGING_INSTRUCTIONS.md`](./JUDGING_INSTRUCTIONS.md).
+
+Instruksi instalasi untuk juri (kerangka awal):
 1. Prasyarat: site Atlassian Cloud dengan Confluence dan Jira Service Management, dan akun yang menjadi admin site. Instalasi butuh admin site.
 2. Buka link instalasi di browser dan pilih site. Pasang di Confluence dan JSM jika diminta memilih kedua produk.
 3. Buka Axentra dari menu aplikasi Confluence. Ikuti wizard dengan empat langkah.
@@ -1067,7 +1091,7 @@ Skrip video (kurang dari 5 menit, bahasa Inggris):
 - 4:30 sampai 5:00: dampak dan siapa yang menggunakannya.
 - Hindari logo atau musik berhak cipta. Gunakan musik bebas hak cipta atau tanpa musik.
 
-Kategori: Apps for Business Teams. Bonus yang dicoba: Best Agents dan Best App with Atlassian MCP, hanya jika modulnya benar-benar selesai.
+Kategori final: **Apps for Business Teams**. *(Bonus Rovo agent dan Atlassian MCP tidak disertakan pada submission ini karena modul tersebut tidak dibangun di `forge_axentra/manifest.yml`.)*
 
 ## 20. Risiko dan rencana cadangan
 
@@ -1102,25 +1126,19 @@ Risiko lain:
 
 Urutan pemotongan bila mundur: lewati dulu tugas prioritas Rendah (D05 dan D14 desain akhir di Figma, D12 tampilan bahasa Indonesia, K07 dasbor lengkap, J08 Rovo agent dan MCP, S7 event Confluence). Setelah itu sederhanakan wizard menjadi dua langkah dan dasbor menjadi tiga kartu, lalu lewati K06 (pertanyaan tak terjawab), pencarian makna, dan branding klien. Yang tidak boleh dipotong: penyaring audiens, tes kebocoran, login lewat link, eskalasi ke JSM, data demo, link instalasi yang sudah teruji, dan video.
 
-## 21. Hal yang belum terverifikasi
+## 21. Status Verifikasi Teknis (Riwayat Spike)
 
-Cek di minggu pertama, catat hasilnya di database Uji coba cepat:
-- Apakah server (lewat token sistem) boleh membaca daftar organisasi dan anggota JSM, dan izin apa yang diperlukan di JSM.
-- Nama pasti scope untuk membaca label Confluence dan untuk membuat request JSM atas nama pelanggan.
-- Apakah token sistem boleh disimpan dan dipakai ulang oleh server selama masa berlakunya, atau harus diminta ulang tiap panggilan.
-- Cara resmi memeriksa FIT (sumber kunci publik, klaim yang dicek).
-- Modul halaman admin Confluence yang paling cocok dan cara memanggil server dari tampilan Forge.
-- Cara membedakan alamat server development dan production di manifest.
-- Event Confluence yang tersedia untuk memicu sinkron.
-- Batas waktu dan batas jumlah panggilan web trigger dan invokeRemote.
-- Cara membuat data demo di Confluence dan JSM lewat API dan scope yang diperlukan.
-- Jawaban Devpost atas pertanyaan soal Forge Remote.
-- Apakah ada app Marketplace yang sudah menutup gap ini sebelum klaim dipakai di video.
-- Status terbaru issue Atlassian yang dijadikan bukti gap (JSDCLOUD-8006, JSDCLOUD-14138, ROVO-231, JSDCLOUD-16707, I18N-4658, ROVO-347) menjelang submit.
-- Perilaku Rovo untuk Bahasa Indonesia. Jangan menyatakan Rovo tidak mendukung Bahasa Indonesia selama belum diuji.
-- Siapa yang membayar Render dan layanan LLM, serta harga terbaru Render sebelum membayar.
-- Batas agent JSM pada site developer dan cara membaginya untuk tiga orang.
-- Apakah Notion mencocokkan kolom Person dengan nama lengkap di CSV.
+Catatan awal minggu pertama yang telah diperbarui sesuai status implementasi aktual:
+- [x] **Verifikasi FIT:** Server memvalidasi Forge Invocation Token (RS256 JWKS Atlassian) beserta kecocokan `appId` melalui middleware `verifyFit`.
+- [x] **Persistensi token sistem:** Header `x-forge-oauth-system` diterima pada `/forge/sync` dan `/forge/token-refresh`, dienkripsi, dan disimpan di database untuk panggilan API Atlassian.
+- [x] **Scope Confluence & JSM di `manifest.yml`:** Daftar scope `read:page:confluence`, `read:space:confluence`, `read:label:confluence`, serta scope organisasi/customer/request JSM telah terpasang dan digunakan pada production build.
+- [x] **Modul UI admin Confluence:** Menggunakan `confluence:globalPage` (`Axentra Admin`) dengan `resolver.endpoint: kb-endpoint-admin` untuk komunikasi ke backend via Forge Remote.
+- [x] **Mode demo aman:** Data demo disimpan terisolasi di PostgreSQL dengan flag `is_demo = true` (3 organisasi, 4 persona, 8 artikel berlabel campuran) dan tidak menyentuh data pelanggan asli.
+- [x] **Link instalasi production:** Telah dibuat dan tercantum di [`JUDGING_INSTRUCTIONS.md`](./JUDGING_INSTRUCTIONS.md).
+- [ ] **Item verifikasi lanjutan menjelang submit final:**
+  - Pastikan status terbaru issue Atlassian yang dirujuk (`JSDCLOUD-8006`, `JSDCLOUD-14138`, `ROVO-231`, `JSDCLOUD-16707`, `I18N-4658`, `ROVO-347`) dan klaim Marketplace sebelum teks submission dipublikasikan.
+  - Ganti placeholder `<INSERT_YOUTUBE_URL>` di [`JUDGING_INSTRUCTIONS.md`](./JUDGING_INSTRUCTIONS.md) setelah video demo diunggah.
+  - Pantau batas anggaran & billing Render/LLM harian sampai 15 Februari 2027 sesuai [`SERVER_MONITORING.md`](./SERVER_MONITORING.md) dan [`COST_AND_ABUSE_PROTECTION.md`](./COST_AND_ABUSE_PROTECTION.md).
 
 ## 22. Referensi
 

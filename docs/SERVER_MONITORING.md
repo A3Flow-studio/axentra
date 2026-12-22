@@ -7,7 +7,7 @@ Dokumen ini merangkum sistem pemantauan uptime 5-menitan, keterbacaan log error 
 ## 1. Pemantauan `/health` & `/health/db` Tiap 5 Menit
 
 ### A. Monitor Otomatis via GitHub Actions (Sudah Terpasang di Repo)
-Workflow [.github/workflows/health-monitor.yml](file:///d:/Project/axentra/.github/workflows/health-monitor.yml) menjalankan [checkServerHealth.js](file:///d:/Project/axentra/backend_axentra/scripts/checkServerHealth.js) setiap **5 menit** (`*/5 * * * *`):
+Workflow [health-monitor.yml](../.github/workflows/health-monitor.yml) menjalankan [checkServerHealth.js](../backend_axentra/scripts/checkServerHealth.js) setiap **5 menit** (`*/5 * * * *`):
 - Memeriksa `GET /health` dan `GET /health/db` dengan timeout 15 detik + 1 kali retry (menghindari *false positive* cold start Render).
 - Jika gagal setelah retry, otomatis mengirim notifikasi **critical** ke:
   1. **Email tim** via Resend (`COST_ALERT_EMAIL`)
@@ -21,7 +21,7 @@ Workflow [.github/workflows/health-monitor.yml](file:///d:/Project/axentra/.gith
 | `COST_ALERT_EMAIL` | `a3flow.studio@gmail.com` | Disarankan |
 | `COST_ALERT_WEBHOOK_URL` | `https://discord.com/api/webhooks/...` | Disarankan |
 | `EMAIL_API_KEY` | `re_...` *(Resend API key)* | Jika pakai `COST_ALERT_EMAIL` |
-| `EMAIL_FROM` | `Axentra Alert <no-reply@domain-anda.com>` | Jika pakai `COST_ALERT_EMAIL` |
+| `EMAIL_FROM` | `Axentra Alert <no-reply@a3flow.studio>` | Jika pakai `COST_ALERT_EMAIL` |
 
 ### B. Monitor Cadangan Opsional (UptimeRobot Free Tier)
 Untuk redundansi tambahan di luar GitHub Actions:
@@ -32,7 +32,7 @@ Untuk redundansi tambahan di luar GitHub Actions:
 
 ### C. Cek Manual Kapan Saja dari Terminal
 ```powershell
-cd d:\Project\axentra\backend_axentra
+cd backend_axentra
 npm run monitor:health
 ```
 
@@ -40,7 +40,7 @@ npm run monitor:health
 
 ## 2. Keterbacaan Log Error di Render
 
-[logger.js](file:///d:/Project/axentra/backend_axentra/src/config/logger.js) dan [errorHandler.js](file:///d:/Project/axentra/backend_axentra/src/middleware/errorHandler.js) sudah dikonfigurasi agar mudah dibaca & dicari di **Render Dashboard → `axentra-backend` → Logs**:
+[logger.js](../backend_axentra/src/config/logger.js) dan [errorHandler.js](../backend_axentra/src/middleware/errorHandler.js) sudah dikonfigurasi agar mudah dibaca & dicari di **Render Dashboard → `axentra-backend` → Logs**:
 - **Level teks terbaca:** `"level":"error"`, `"level":"warn"`, `"level":"info"` *(bukan kode angka Pino `50`/`40`/`30`)*.
 - **Timestamp ISO-8601 UTC:** `"time":"2026-12-14T..."`.
 - **Konteks request error lengkap:** setiap error menyertakan `event`, `method`, `path`, `status`, `code`, dan `errMessage`.
@@ -58,7 +58,7 @@ npm run monitor:health
 Tersedia 3 cara cepat (< 30 detik):
 1. **CLI lokal/CI:**
    ```powershell
-   cd d:\Project\axentra\backend_axentra
+   cd backend_axentra
    npm run check:cost
    ```
 2. **Endpoint Admin Forge:** `GET /forge/admin/budget` (menampilkan pemakaian bulanan global, estimasi USD, persentase anggaran, dan kuota harian tenant).
